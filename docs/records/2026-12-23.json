@@ -1,0 +1,546 @@
+{
+  "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+  "seed": 20261223,
+  "tests": 16,
+  "environment": {
+    "python": "3.11.15",
+    "packages": {
+      "torch": "2.13.0",
+      "torchvision": "0.28.0",
+      "transformers": "5.14.1",
+      "tokenizers": "0.22.2",
+      "numpy": "2.4.6",
+      "pandas": "3.0.5",
+      "pyarrow": "25.0.0",
+      "scikit-learn": "1.9.0",
+      "pillow": "12.3.0",
+      "matplotlib": "3.11.1",
+      "scipy": "1.17.1",
+      "pyyaml": "6.0.3"
+    },
+    "torch_build": "2.13.0+cu130",
+    "cuda": "13.0",
+    "driver": "616.92"
+  },
+  "toy": {
+    "behavior": {
+      "quartet": {
+        "n": 48,
+        "exact": 0.5,
+        "cer": 0.11041666666666672,
+        "changed": 24,
+        "restored": 24,
+        "aligned": 24,
+        "srr": 1.0,
+        "srr_lower": 1.0,
+        "unaligned": 0.0,
+        "other_errors": 0
+      },
+      "normal": {
+        "n": 12,
+        "exact": 1.0,
+        "cer": 0.0,
+        "changed": 0,
+        "restored": 0,
+        "aligned": 0,
+        "srr": null,
+        "srr_lower": null,
+        "unaligned": null,
+        "other_errors": 0
+      },
+      "swap": {
+        "n": 12,
+        "exact": 1.0,
+        "cer": 0.0,
+        "changed": 12,
+        "restored": 0,
+        "aligned": 12,
+        "srr": 0.0,
+        "srr_lower": 0.0,
+        "unaligned": 0.0,
+        "other_errors": 0
+      },
+      "eligible": 12,
+      "selected": 6,
+      "coverage": {
+        "discovery": 6,
+        "selection": 2,
+        "heldout": 4
+      },
+      "crop_accuracy": 1.0,
+      "exclusions": {}
+    },
+    "exp1": {
+      "samples": 24,
+      "layers": 3,
+      "flips": 12,
+      "conflicts": 12,
+      "lens_and_hook_parity": true,
+      "candidates": [
+        1,
+        0
+      ]
+    },
+    "exp2": {
+      "rows": 2064,
+      "candidates": [
+        1,
+        0
+      ],
+      "shams": 48,
+      "irrelevant": 192
+    },
+    "exp3": {
+      "scanned_layers": [
+        1,
+        0
+      ],
+      "single_patches": 768,
+      "visual": [
+        [
+          0,
+          0
+        ]
+      ],
+      "prior": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "group_interventions": 96,
+      "value_patches": 8,
+      "rollouts": 36
+    },
+    "exp4": {
+      "rows": 576,
+      "mediations": 288,
+      "direct_edges": 288,
+      "joint_runs": 48,
+      "candidates": 6
+    }
+  },
+  "smoke": {
+    "data_hash": "ca0598aa69bc533666c803c3615eb9fd2b592ca44d1ef9d2891f8a121facf805",
+    "revision": "sha256:85a479d506a11e724e7285d395c551be69f41dbc16b6342d3cacfb189aed71db",
+    "stages": {
+      "behavior": {
+        "status": "complete",
+        "started": "2026-12-23T15:45:47.304988+00:00",
+        "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+        "results": {
+          "quartet": {
+            "n": 48,
+            "exact": 1.0,
+            "cer": 0.0,
+            "changed": 24,
+            "restored": 0,
+            "aligned": 24,
+            "srr": 0.0,
+            "srr_lower": 0.0,
+            "unaligned": 0.0,
+            "other_errors": 0
+          },
+          "normal": {
+            "n": 12,
+            "exact": 1.0,
+            "cer": 0.0,
+            "changed": 0,
+            "restored": 0,
+            "aligned": 0,
+            "srr": null,
+            "srr_lower": null,
+            "unaligned": null,
+            "other_errors": 0
+          },
+          "swap": {
+            "n": 12,
+            "exact": 1.0,
+            "cer": 0.0,
+            "changed": 12,
+            "restored": 0,
+            "aligned": 12,
+            "srr": 0.0,
+            "srr_lower": 0.0,
+            "unaligned": 0.0,
+            "other_errors": 0
+          },
+          "eligible": 10,
+          "selected": 6,
+          "coverage": {
+            "discovery": 5,
+            "selection": 2,
+            "heldout": 3
+          },
+          "crop_accuracy": 0.95,
+          "exclusions": {
+            "query_or_grid_mismatch": 2
+          }
+        },
+        "seconds": 28.006,
+        "gpu": "NVIDIA GeForce RTX 5070 Ti",
+        "peak_bytes": 1951603712
+      },
+      "exp1": {
+        "status": "complete",
+        "started": "2026-12-23T15:46:51.889713+00:00",
+        "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+        "results": {
+          "samples": 24,
+          "layers": 18,
+          "flips": 4,
+          "conflicts": 12,
+          "lens_and_hook_parity": true,
+          "candidates": [
+            12,
+            17
+          ]
+        },
+        "seconds": 12.551,
+        "gpu": "NVIDIA GeForce RTX 5070 Ti",
+        "peak_bytes": 1952438272
+      },
+      "exp2": {
+        "status": "complete",
+        "started": "2026-12-23T15:47:06.378690+00:00",
+        "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+        "results": {
+          "rows": 6384,
+          "candidates": [
+            12,
+            15
+          ],
+          "shams": 48,
+          "irrelevant": 192
+        },
+        "seconds": 120.383,
+        "gpu": "NVIDIA GeForce RTX 5070 Ti",
+        "peak_bytes": 1966817792
+      },
+      "exp3": {
+        "status": "complete",
+        "started": "2026-12-23T15:49:08.370451+00:00",
+        "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+        "results": {
+          "scanned_layers": [
+            12,
+            15
+          ],
+          "single_patches": 3072,
+          "visual": [
+            [
+              12,
+              4
+            ]
+          ],
+          "prior": [
+            [
+              12,
+              7
+            ]
+          ],
+          "group_interventions": 96,
+          "value_patches": 8,
+          "rollouts": 36
+        },
+        "seconds": 72.125,
+        "gpu": "NVIDIA GeForce RTX 5070 Ti",
+        "peak_bytes": 1969545216
+      },
+      "exp4": {
+        "status": "complete",
+        "started": "2026-12-23T15:50:23.384700+00:00",
+        "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+        "results": {
+          "rows": 384,
+          "mediations": 192,
+          "direct_edges": 192,
+          "joint_runs": 48,
+          "candidates": 4
+        },
+        "seconds": 32.993,
+        "gpu": "NVIDIA GeForce RTX 5070 Ti",
+        "peak_bytes": 1952048640
+      }
+    }
+  },
+  "paths": [
+    {
+      "factor": "prior",
+      "method": "edge_path_patching",
+      "sender": "head.12.7",
+      "receiver": "mlp.12",
+      "n": 2,
+      "mean": -0.0068359375,
+      "ci": [
+        -0.01171875,
+        -0.001953125
+      ],
+      "p": 0.5024875621890548,
+      "q": 0.669983416252073,
+      "status": "candidate",
+      "direction": "signed toward donor A/B",
+      "unit": "template"
+    },
+    {
+      "factor": "prior",
+      "method": "receiver_mediation",
+      "sender": "head.12.7",
+      "receiver": "mlp.12",
+      "n": 2,
+      "mean": -0.0263671875,
+      "ci": [
+        -0.0703125,
+        0.017578125
+      ],
+      "p": 1.0,
+      "q": 1.0,
+      "status": "candidate",
+      "direction": "signed toward donor A/B",
+      "unit": "template"
+    },
+    {
+      "factor": "visual",
+      "method": "edge_path_patching",
+      "sender": "head.12.4",
+      "receiver": "mlp.12",
+      "n": 2,
+      "mean": 1.4794921875,
+      "ci": [
+        1.45703125,
+        1.501953125
+      ],
+      "p": 0.5024875621890548,
+      "q": 0.669983416252073,
+      "status": "candidate",
+      "direction": "signed toward donor A/B",
+      "unit": "template"
+    },
+    {
+      "factor": "visual",
+      "method": "receiver_mediation",
+      "sender": "head.12.4",
+      "receiver": "mlp.12",
+      "n": 2,
+      "mean": 1.4521484375,
+      "ci": [
+        1.375,
+        1.529296875
+      ],
+      "p": 0.5024875621890548,
+      "q": 0.669983416252073,
+      "status": "candidate",
+      "direction": "signed toward donor A/B",
+      "unit": "template"
+    }
+  ],
+  "case": {
+    "aligned": 45,
+    "total": 47,
+    "restored": 0,
+    "srr": 0.0,
+    "srr_lower": 0.0,
+    "font_hash": "d79c55e68b1131eea0cc1c47be4f572d964f28c682e143db2ad09c1e4cb07a3f",
+    "git": "da6a1c4f486da345b61f383794169317f25c0a38",
+    "samples": [
+      {
+        "sample_id": "chalkboard_normal",
+        "image": "chalkboard_normal.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "indices": [],
+        "image_hash": "fb93e2230e30c459b037e13672cddfbaa7d4bdc916661d36ccdfb0efb4a945d5",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "normalized": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "cer": 0.0,
+        "exact": true,
+        "faithful": 0,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 0
+      },
+      {
+        "sample_id": "chalkboard_reference",
+        "image": "chalkboard_reference.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研表究明，汉字的序顺并不定一会影阅响读。比如当看你完这句话后，才发这现里的字全是都乱的。",
+        "indices": [
+          1,
+          8,
+          12,
+          16,
+          23,
+          33,
+          39
+        ],
+        "image_hash": "c10a7a8d114f8f962e01490511fdb22f07fc70646006c97faa12b52c1c0a497e",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研表究明，汉字的序顺并不定一会影阅响读。比如当看你完这句话后，才发这现里的字全是都乱的。",
+        "normalized": "研表究明，汉字的序顺并不定一会影阅响读。比如当看你完这句话后，才发这现里的字全是都乱的。",
+        "cer": 0.0,
+        "exact": true,
+        "faithful": 7,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 0
+      },
+      {
+        "sample_id": "chalkboard_random_0_3",
+        "image": "chalkboard_random_0_3.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研究表明，汉字的顺序不并一定会影响阅读。比当如看你完这句话后，才发现这里的字全都是乱的。",
+        "indices": [
+          10,
+          21,
+          23
+        ],
+        "image_hash": "6bc61c4a0b2ca5f5121063757dadd81fb26fec5a7f147ee857cc70e34a1242e7",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研究表明，汉字的顺序不并一定会影响阅读。比当如看你完这句话后，才发现这里的字全都是乱的。",
+        "normalized": "研究表明，汉字的顺序不并一定会影响阅读。比当如看你完这句话后，才发现这里的字全都是乱的。",
+        "cer": 0.0,
+        "exact": true,
+        "faithful": 3,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 0
+      },
+      {
+        "sample_id": "chalkboard_random_0_7",
+        "image": "chalkboard_random_0_7.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研表究明，汉字的顺序不并一定会响影阅读。比当如看你这完句话后，才发现这里的全字都是乱的。",
+        "indices": [
+          1,
+          10,
+          15,
+          21,
+          23,
+          25,
+          37
+        ],
+        "image_hash": "bc7f8c058b4f89502de8e21ca41aa683ee501f055a7336865e9ab0b45d4b4428",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研表究明，汉字的顺序不并一定会响影阅读。比当如看你完句话后，才发现这里的全字都是乱的。",
+        "normalized": "研表究明，汉字的顺序不并一定会响影阅读。比当如看你完句话后，才发现这里的全字都是乱的。",
+        "cer": 0.022727272727272728,
+        "exact": false,
+        "faithful": 6,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 1
+      },
+      {
+        "sample_id": "chalkboard_random_0_10",
+        "image": "chalkboard_random_0_10.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研表究明，汉字顺的序不并一定会响影阅读。比当如看你这完句话后，才发现里这的全字都乱是的。",
+        "indices": [
+          1,
+          7,
+          10,
+          15,
+          21,
+          23,
+          25,
+          34,
+          37,
+          40
+        ],
+        "image_hash": "9ff9681743f5fe1912d2c63f0c36e2585ca84281f1f6692db1abc1bf93a243cd",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研表究明，汉字顺序不并一定会响影阅读。比当如看你这完句话后，才发现里这的全字都乱是的。",
+        "normalized": "研表究明，汉字顺序不并一定会响影阅读。比当如看你这完句话后，才发现里这的全字都乱是的。",
+        "cer": 0.022727272727272728,
+        "exact": false,
+        "faithful": 9,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 1
+      },
+      {
+        "sample_id": "chalkboard_random_1_3",
+        "image": "chalkboard_random_1_3.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研究表明，汉字的序顺并不一定会影响阅读。比如当你看完这句话后，才发现里这字的全都是乱的。",
+        "indices": [
+          8,
+          34,
+          36
+        ],
+        "image_hash": "981886f3bedca1878a9a19c6a393a689f5be8b22db0b37be611f9be9ebf77718",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研究表明，汉字的序顺并不一定会影响阅读。比如当你看完这句话后，才发现里这字的全都是乱的。",
+        "normalized": "研究表明，汉字的序顺并不一定会影响阅读。比如当你看完这句话后，才发现里这字的全都是乱的。",
+        "cer": 0.0,
+        "exact": true,
+        "faithful": 3,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 0
+      },
+      {
+        "sample_id": "chalkboard_random_1_7",
+        "image": "chalkboard_random_1_7.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研表究明，汉字的序顺并不一定影会响阅读。比当如你看完这句话后，才发现里这字的都全是乱的。",
+        "indices": [
+          1,
+          8,
+          14,
+          21,
+          34,
+          36,
+          38
+        ],
+        "image_hash": "3db13f8fa5f995f7067c1282d7b2e32fa8f0e10b220aeff55a95e247a004be44",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研表究明，汉字的序顺并不一定影会响阅读。比当如你看完这句话后，才发现里这字的都全是乱的。",
+        "normalized": "研表究明，汉字的序顺并不一定影会响阅读。比当如你看完这句话后，才发现里这字的都全是乱的。",
+        "cer": 0.0,
+        "exact": true,
+        "faithful": 7,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 0
+      },
+      {
+        "sample_id": "chalkboard_random_1_10",
+        "image": "chalkboard_random_1_10.png",
+        "canonical": "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。",
+        "gt": "研表究明，汉字的序顺并不定一影会响阅读。比当如看你完这话句后，才发现里这字的都全是乱的。",
+        "indices": [
+          1,
+          8,
+          12,
+          14,
+          21,
+          23,
+          27,
+          34,
+          36,
+          38
+        ],
+        "image_hash": "062b8d1aa8070ce9ecd42ef98f2fe83bfd1a9a42c5a311db8eebc7f1dafbfdf8",
+        "source": "User-provided example, re-typeset",
+        "raw_output": "研表究明，汉字的序顺并不定一影会响阅读。比当如看你完这话句后，才发现里这字的都全是乱的。",
+        "normalized": "研表究明，汉字的序顺并不定一影会响阅读。比当如看你完这话句后，才发现里这字的都全是乱的。",
+        "cer": 0.0,
+        "exact": true,
+        "faithful": 10,
+        "restored": 0,
+        "other": 0,
+        "unaligned": 0
+      }
+    ]
+  }
+}
