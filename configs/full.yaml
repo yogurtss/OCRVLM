@@ -1,0 +1,12 @@
+extends: pilot.yaml
+output_root: runs/full
+limits:
+  groups: 1200
+  mech_groups: 400
+  head_layers: 8
+  head_k: [1, 5, 10, 20]
+  random_controls: 10
+  rollout_groups: 30
+  path_pairs: 10
+  value_heads: 10
+  bootstrap: 5000

@@ -1,0 +1,19 @@
+language: en
+font: null
+cell: 40
+font_size: 30
+blur: {clear: 0, mild: 1.2, strong: 2.0}
+separator: ":"
+families:
+  - [cat, "ca", t, "do", g, "a cute kitten"]
+  - [sea, "se", a, "sk", y, "clear blue sky"]
+  - [sun, "su", n, "mo", o, "the moon shines"]
+  - [fox, "fo", x, "he", n, "a red fox"]
+  - [bee, "be", e, "fl", y, "a bee flies"]
+  - [book, "boo", k, "pen", s, "i love books"]
+  - [fish, "fis", h, "bir", d, "a little fish"]
+  - [hand, "han", d, "foo", t, "my left hand"]
+  - [milk, "mil", k, "sou", p, "a cup of milk"]
+  - [blue, "blu", e, "gol", d, "a pink coat"]
+  - [tree, "tre", e, "lea", f, "green leaves"]
+  - [rain, "rai", n, "sno", w, "winter snow"]

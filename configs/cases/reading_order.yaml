@@ -1,0 +1,19 @@
+id: reading_order
+seed: 20261223
+columns: 9
+cell: 62
+font_size: 46
+language: zh
+background: "#264d49"
+foreground: "#e2efdf"
+max_new_tokens: 128
+# Half-open [i, i+2), indexed by Unicode code point before line wrapping.
+texts:
+  - id: chalkboard
+    canonical: "研究表明，汉字的顺序并不一定会影响阅读。比如当你看完这句话后，才发现这里的字全都是乱的。"
+    swaps: [1, 8, 12, 16, 23, 33, 39]
+    source: "User-provided example, re-typeset"
+sample_count: 1
+random_counts: [3, 7, 10]
+replicates: 2
+preserve_clause_ends: true

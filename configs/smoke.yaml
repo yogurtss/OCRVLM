@@ -1,0 +1,22 @@
+seed: 20261223
+model_config: models/paddleocr_vl16.yaml
+dataset_config: datasets/text_counterfactual.yaml
+output_root: runs/smoke
+experiments: [behavior, exp1, exp2, exp3, exp4]
+limits:
+  groups: 12
+  mech_groups: 6
+  evidence: [clear]
+  head_layers: 2
+  head_k: [1, 3]
+  random_controls: 2
+  path_pairs: 2
+  rollout_groups: 1
+  value_heads: 1
+  bootstrap: 200
+probe:
+  regularization: [0.01, 0.1, 1.0, 10.0]
+  flip_layers: 2
+patch:
+  min_recovery_gap: 0.1
+  factors: [visual, prior, image, prefix]

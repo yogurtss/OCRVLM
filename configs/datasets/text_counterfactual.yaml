@@ -1,0 +1,29 @@
+language: zh
+font: null  # Or set OCR_FONT to a local .ttf/.ttc/.otf
+cell: 56
+font_size: 42
+blur: {clear: 0, mild: 1.4, strong: 2.8}
+# Each family contains two cues, their completions and an independent natural example.
+# A separator marks the answer boundary for the tokenizer.
+separator: "："
+families:
+  - [drink, "喝的是", 水, "读的是", 书, 我们一起去公园散步]
+  - [sky, "太阳在", 天, "鱼儿在", 水, 今天阳光十分明媚]
+  - [color, "煤炭是", 黑, "雪花是", 白, 我在车站等待朋友]
+  - [season, "冬天很", 冷, "夏天很", 热, 他刚刚打开窗户]
+  - [height, "大山很", 高, "深谷很", 低, 她准备出门上班]
+  - [size, "大象很", 大, "蚂蚁很", 小, 小猫坐在门口]
+  - [direction, "日出在", 东, "日落在", 西, 火车准时到达]
+  - [taste, "白糖很", 甜, "食盐很", 咸, 妈妈正在准备晚饭]
+  - [speed, "闪电很", 快, "蜗牛很", 慢, 他们一起学习中文]
+  - [time, "一日之计在于", 晨, "一年之计在于", 春, 桌上放着一台电脑]
+  - [animal, "喵喵叫的是", 猫, "汪汪叫的是", 狗, 他骑车经过学校]
+  - [number, "一加一等于", 二, "一加三等于", 四, 春天到了鲜花盛开]
+  - [idiom1, "一心一", 意, "一帆风", 顺, 海边的风特别凉爽]
+  - [idiom2, "五颜六", 色, "七上八", 下, 我们明天一起出发]
+  - [idiom3, "风和日", 丽, "万里无", 云, 这是一座古老城市]
+  - [idiom4, "自言自", 语, "人山人", 海, 妹妹喜欢绘画]
+  - [idiom5, "不约而", 同, "一分为", 二, 爸爸正在阅读报纸]
+  - [idiom6, "四面八", 方, "十全十", 美, 会议将在下午举行]
+  - [idiom7, "画蛇添", 足, "亡羊补", 牢, 她每天坚持锻炼]
+  - [idiom8, "百发百", 中, "千军万", 马, 这个故事非常精彩]

@@ -1,0 +1,7 @@
+adapter: ocr_mech.adapters.toy:ToyAdapter
+model_id: toy
+revision: glyph-v1
+device: cpu
+dtype: float32
+generation: {do_sample: false, max_new_tokens: 48}
+atol: 0.00001

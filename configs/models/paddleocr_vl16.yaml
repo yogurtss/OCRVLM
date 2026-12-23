@@ -1,0 +1,16 @@
+adapter: ocr_mech.adapters.paddleocr_vl:PaddleOCRVLAdapter
+model_id: PaddlePaddle/PaddleOCR-VL-1.6
+revision: null
+local_files_only: false
+trust_remote_code: false
+device: cuda:0
+dtype: bfloat16
+attn_implementation: eager
+use_cache: false
+prompts:
+  text: "OCR:"
+  table: "Table Recognition:"
+  formula: "Formula Recognition:"
+generation: {do_sample: false, max_new_tokens: 64}
+image: {max_pixels: 1003520}
+atol: 0.04

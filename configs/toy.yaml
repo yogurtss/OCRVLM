@@ -1,0 +1,4 @@
+extends: smoke.yaml
+model_config: models/toy.yaml
+dataset_config: datasets/english.yaml
+output_root: runs/toy
