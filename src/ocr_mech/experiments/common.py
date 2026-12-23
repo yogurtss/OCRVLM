@@ -116,20 +116,27 @@ def write(rows, path):
     return df
 
 
-def checkpointed_groups(ctx, out, *tables, rng=None):
-    """Commit a whole quartet only after all its directions and controls have completed."""
+def checkpoint_dir(ctx, out, *, selected):
     from hashlib import sha256
-    from ..config import save
 
     source = Path(__file__).resolve().parents[1]
     version = sha256()
     for path in sorted(source.rglob("*.py")):
         version.update(path.read_bytes())
-    version.update((ctx.root / "behavior/groups.json").read_bytes())
+    if selected:
+        version.update((ctx.root / "behavior/groups.json").read_bytes())
     state = read(ctx.root / "run_manifest.json")
-    for key in ("config", "data_hash", "revision"):
+    for key in ("config", "data_hash"):
         version.update(json.dumps(state[key], sort_keys=True).encode())
-    folder = out / "checkpoints" / version.hexdigest()
+    version.update(json.dumps(ctx.adapter.revision).encode())
+    return out / "checkpoints" / version.hexdigest()
+
+
+def checkpointed_groups(ctx, out, *tables, rng=None):
+    """Commit a whole quartet only after all its directions and controls have completed."""
+    from ..config import save
+
+    folder = checkpoint_dir(ctx, out, selected=True)
     for q in ctx.groups():
         key = q.rows["AA"]["group_id"]
         file = folder / (key + ".json")

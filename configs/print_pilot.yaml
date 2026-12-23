@@ -1,0 +1,7 @@
+extends: print_smoke.yaml
+output_root: runs/print_pilot
+print:
+  sizes: [12, 16, 24]
+  size_contrast: [12, 24]
+  positions_per_poem: 2
+  shuffled_context: true

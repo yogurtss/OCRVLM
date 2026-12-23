@@ -4,6 +4,7 @@ limits:
   groups: 240
   mech_groups: 30
   evidence: [clear, mild, strong]
+  cross_evidence: true
   head_layers: 4
   head_k: [1, 3, 5]
   random_controls: 5

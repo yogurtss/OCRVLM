@@ -93,3 +93,23 @@ def test_resume_at_group_boundary(cfg, tmp_path):
     for q in checkpointed_groups(ctx, tmp_path, recovered, rng=restored):
         recovered.append(restored.random())
     assert recovered == [rows[0], rng.random(), rng.random()]
+
+
+def test_resume_behavior_decoding(cfg, monkeypatch):
+    from ocr_mech.adapters.toy import ToyAdapter
+
+    calls = 0
+    original = ToyAdapter.generate
+
+    def interrupt(self, *args):
+        nonlocal calls
+        calls += 1
+        if calls == 26:  # 24 images, then interrupt on the second crop.
+            raise RuntimeError("interrupted")
+        return original(self, *args)
+
+    monkeypatch.setattr(ToyAdapter, "generate", interrupt)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        execute("run", cfg, "behavior")
+    execute("run", cfg, "behavior")
+    assert calls == 24 + 8 + 1

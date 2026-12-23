@@ -3,18 +3,28 @@ from itertools import zip_longest
 
 from PIL import Image
 
-from .common import Quartet, write
-from ..config import save
+from .common import Quartet, write, checkpoint_dir
+from ..config import save, read
 from ..metrics.behavior import score, summarize
 from ..metrics.causal import logits, contrasts, sign
 from ..data.align import AlignmentError, overlay
 
 
 def run(ctx, out):
+    cache = checkpoint_dir(ctx, out, selected=False)
+
+    def transcribe(key, prepare):
+        path = cache / (key + ".json")
+        if path.exists():
+            return read(path)["output"]
+        output = ctx.adapter.generate(prepare())
+        save(path, dict(output=output))
+        return output
+
     rows, by_group, eligible = [], defaultdict(dict), defaultdict(list)
     effects, excluded = [], {}
     for r in ctx.samples():
-        result = score(r, ctx.adapter.generate(ctx.prepare(r, "")))
+        result = score(r, transcribe(r["sample_id"], lambda: ctx.prepare(r, "")))
         record = {
             k: r[k]
             for k in (
@@ -67,8 +77,9 @@ def run(ctx, out):
                     if len(effects) < 3:
                         overlay(image, r["target_bbox"], p.mapping, out / (r["sample_id"] + ".png"))
                     crop = image.crop(r["target_bbox"])
-                    rec["crop_output"] = ctx.adapter.generate(
-                        ctx.adapter.prepare(crop, (0, 0, *crop.size))
+                    rec["crop_output"] = transcribe(
+                        r["sample_id"] + "_crop",
+                        lambda: ctx.adapter.prepare(crop, (0, 0, *crop.size)),
                     )
                     rec["crop_correct"] = rec["crop_output"] == r["gt"][-1]
         effects.append(dict(**q.meta("AA"), **contrasts(scores)))

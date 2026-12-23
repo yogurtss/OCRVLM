@@ -1,0 +1,7 @@
+extends: print_pilot.yaml
+output_root: runs/print_full
+dataset_config: datasets/poems_validation.yaml
+print:
+  sizes: [10, 12, 14, 16, 20, 24]
+  positions_per_poem: 5
+  bootstrap: 5000

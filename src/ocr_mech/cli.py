@@ -58,10 +58,14 @@ def environment():
     )
 
 
-def execute(action, cfg, stage=None, case=None, prepare_only=False):
+def execute(action, cfg, stage=None, case=None, prepare_only=False, mode="run", index=0, count=1):
     model = cfg.get("model", cfg)
     if model["model_id"] != "toy" and os.getenv("OCR_MODEL_PATH"):
         model.update(model_id=os.environ["OCR_MODEL_PATH"], local_files_only=True, revision=None)
+    if action == "print-study":
+        from .experiments.print_study import run
+
+        return run(cfg, mode, index, count)
     if action == "case":
         from .experiments.case import run
 
@@ -175,9 +179,13 @@ def execute(action, cfg, stage=None, case=None, prepare_only=False):
 def main():
     parser = argparse.ArgumentParser(prog="ocr-mech")
     sub = parser.add_subparsers(dest="action", required=True)
-    for action in ("inspect-model", "prepare", "run", "report", "case"):
+    for action in ("inspect-model", "prepare", "run", "report", "case", "print-study"):
         p = sub.add_parser(action)
         p.add_argument("--config", required=True)
+        if action == "print-study":
+            p.add_argument("--mode", choices=["plan", "prepare", "run", "report"], default="run")
+            p.add_argument("--shard-index", type=int, default=0)
+            p.add_argument("--num-shards", type=int, default=1)
         if action == "case":
             p.add_argument("--case", required=True)
             p.add_argument("--prepare-only", action="store_true")
@@ -190,4 +198,7 @@ def main():
         getattr(args, "stage", None),
         getattr(args, "case", None),
         getattr(args, "prepare_only", False),
+        getattr(args, "mode", "run"),
+        getattr(args, "shard_index", 0),
+        getattr(args, "num_shards", 1),
     )

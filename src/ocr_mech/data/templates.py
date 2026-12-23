@@ -8,6 +8,10 @@ def groups(cfg):
     n = len(families)
     if n < 3 or len({row[0] for row in families}) != n:
         raise ValueError("Need at least three unique template families")
+    levels = limits["evidence"]
+    cross = limits.get("cross_evidence", False)
+    if not levels or (cross and limits["groups"] % (len(levels) * n)):
+        raise ValueError("Use complete blocks of families and evidence levels")
     rng = random.Random(cfg["seed"])
     rng.shuffle(families)
     n_discovery = min(n - 2, round(n * 0.5))
@@ -30,8 +34,9 @@ def groups(cfg):
         for key in (a, b, normal, tuple(sorted((ca, cb)))):
             if seen.setdefault(key, split) != split:
                 raise ValueError(f"Lexical leakage for {key}")
-        tag = f"{variant:03d} " if variant else ""
-        level = limits["evidence"][variant % len(limits["evidence"])]
+        block = variant // len(levels) if cross else variant
+        tag = f"{block:03d} " if block else ""
+        level = levels[(variant + (index if cross else 0)) % len(levels)]
         prefixes = [tag + x + dataset["separator"] for x in (a, b)]
         common = dict(
             template_id=family,
@@ -66,7 +71,8 @@ def groups(cfg):
         yield quartet
 
         group = f"n{i:05d}"
-        normal = tag + normal
+        # Natural controls are always clear, so use a unique prefix on each pass.
+        normal = (f"{variant:03d} " if variant else "") + normal
         swapped = normal[:-2] + normal[-2:][::-1]
         yield [
             dict(

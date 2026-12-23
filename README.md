@@ -4,7 +4,7 @@
 
 **生成式 OCR 在视觉证据与语言先验冲突时，会照着读，还是顺手改写？**
 
-[实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [中文错序案例](docs/READING_ORDER.md) · [实测记录](docs/records/2026-12-23.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
+[服务器指南](docs/SERVER_RUNS.md) · [实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [中文错序案例](docs/READING_ORDER.md) · [印刷体复现](docs/records/2026-12-24-print.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-frozen%20weights-EE4C2C)
@@ -19,7 +19,14 @@
 
 右图开头是「研表究明」。模型若输出「研究表明」，意思通顺，却改动了原文。本项目固定 OCR 模型权重，分别测量**自然转录、逐层偏好、组件因果效应和通路效应**。所有实验由 YAML 配置，输出逐样本 Parquet、统计表、可视化和运行记录。
 
-**本地 smoke**　PaddleOCR-VL-1.6 在 RTX 5070 Ti 上完成基线与四个实验。72 张短文本图全部转录正确。上图两种长文本也都读对，另 6 个随机版本中有 2 个各漏一字。此次没有观察到明确的语序恢复。小样本仅用于检查实现。[查看实测数据和限制](docs/records/2026-12-23.md)
+**印刷体复现**　PaddleOCR-VL-1.6 在 24 张换位图中恢复了 1 处原序，24 张正常图全部正确。第二次运行逐图得到相同输出。单例可确认现象存在，无法据此推断字号效应。[查看原图与逐图记录](docs/records/2026-12-24-print.md)
+
+| 《春晓》换位图 | 图中末句 | 模型输出 |
+|---|---|---|
+| ![12 px](data/examples/chunxiao/02_12_swap.png) | 花落知少多 | 花落知**多少** |
+| ![24 px](data/examples/chunxiao/02_24_swap.png) | 花落知少多 | 花落知**少多** |
+
+**机制实验 smoke**　PaddleOCR-VL-1.6 在 RTX 5070 Ti 上完成基线与四个实验。72 张短文本图全部转录正确。上图两种黑板长文本也都读对，另 6 个随机版本中有 2 个各漏一字。[查看实测数据和限制](docs/records/2026-12-23.md)
 
 **外部手写样例**　PaddleOCR-VL-1.6 将 VisCGEC 的「一周右左」读成「一周左右」。同句排印成单行或多行时均保留原序。[查看 104 条外部样本的筛选和复测结果](docs/records/2026-12-24.md)
 
@@ -27,6 +34,7 @@
 
 | 阶段 | 回答的问题 | 主要产物 |
 |---|---|---|
+| [print-study](src/ocr_mech/experiments/print_study.py) | 保持目标字格相同，周围语境会改变恢复率吗？ | 换位图、逐图输出、按诗聚类的配对差异 |
 | [behavior](src/ocr_mech/experiments/behavior.py) | 真的改写了吗，还是漏读、重复或错序？ | 转录、CER、SRR、候选 margin、对齐图 |
 | [exp1](src/ocr_mech/experiments/exp1_probe.py) | 哪些层能读出字符身份，何时偏好翻转？ | Logit Lens、线性探针、逐层曲线 |
 | [exp2](src/ocr_mech/experiments/exp2_patch.py) | 换入反事实激活会改变预测吗？ | 双向效应、空间和随机对照、层候选 |
@@ -35,10 +43,10 @@
 
 ## 快速开始
 
-若通过离线 Git 包迁移到服务器，先将 `OCRVLM.bundle` 复制到服务器，然后执行以下命令。已有工作树可直接进入项目根目录。
+使用有仓库权限的账号克隆。离线迁移时可将下面的仓库地址替换成本地 `OCRVLM.bundle`。
 
 ```bash
-git clone -b main OCRVLM.bundle OCRVLM
+git clone -b main https://github.com/yogurtss/OCRVLM.git
 cd OCRVLM
 ```
 
@@ -101,6 +109,25 @@ ocr-mech case --config configs/smoke.yaml --case configs/cases/reading_order.yam
 
 ## 服务器运行
 
+### 印刷体换位实验
+
+| 配置 | 图片数 | 换位图数 | 语境 |
+|---|---:|---:|---|
+| [print_smoke](configs/print_smoke.yaml) | 48 | 24 | 12 首开发诗句，复现《春晓》 |
+| [print_pilot](configs/print_pilot.yaml) | 252 | 144 | 同批诗句，增加打乱语境对照 |
+| [print_full](configs/print_full.yaml) | 4,608 | 2,880 | 48 首留出诗句，6 个字号，5 个位置，成对语境 |
+
+```bash
+bash scripts/run_print.sh configs/print_smoke.yaml
+bash scripts/run_print.sh configs/print_pilot.yaml
+# 双卡示例，单卡改为 CUDA_VISIBLE_DEVICES=0
+CUDA_VISIBLE_DEVICES=0,1 bash scripts/run_print.sh configs/print_full.yaml
+```
+
+按图保存进度，重启同一命令可续跑。查看 `runs/print_full/summary.md` 和 `restorations.csv`。[服务器指南](docs/SERVER_RUNS.md)说明采样规则、配对统计、分片与复核方法。
+
+### 机制实验 1–4
+
 | 配置 | 四图组 + 自然对 | 机制组上限 | 候选层数 | 随机对照次数 |
 |---|---:|---:|---:|---:|
 | [toy](configs/toy.yaml) | 12 + 12 | 6 | 2 | 2 |
@@ -118,7 +145,7 @@ bash scripts/run_server.sh configs/full.yaml
 bash scripts/run_server.sh configs/full.yaml --continue
 ```
 
-**规模说明**　内置中文数据有 20 个模板族。pilot 和 full 使用编号和局部模糊构造重复条件。独立模板数决定统计解释范围。服务器正式研究建议先补充并审核[模板](configs/datasets/text_counterfactual.yaml)。本地仅执行了 toy 和 smoke，未运行 pilot 或 full。
+**规模说明**　内置中文数据有 20 个模板族。pilot 和 full 中每个编号条件都覆盖三档局部模糊。独立模板数决定统计解释范围。服务器正式研究建议先补充并审核[模板](configs/datasets/text_counterfactual.yaml)。两条实验线的 pilot 和 full 已验证全量渲染，尚未执行大规模模型推理。
 
 运行配置继承自 [smoke.yaml](configs/smoke.yaml)，模型和数据集路径相对于 YAML 所在目录。修改配置后使用新的 `output_root` 末级名称。该名称同时标识数据目录。中断时以相同配置重跑脚本，成功阶段自动跳过。[恢复粒度与统计定义](docs/EXPERIMENT_PROTOCOL.md)
 

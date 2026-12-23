@@ -1,0 +1,12 @@
+seed: 20261223
+model_config: models/paddleocr_vl16.yaml
+dataset_config: datasets/poems_replay.yaml
+output_root: runs/print_smoke
+print:
+  sizes: [12, 24]
+  line_spacing: 1.2
+  font: null
+  positions_per_poem: 1
+  shuffled_context: false
+  max_new_tokens: 128
+  bootstrap: 1000

@@ -70,3 +70,19 @@ def test_disallow_overlapping_or_impossible_swaps():
         swap("甲，乙", [0])
     with pytest.raises(ValueError):
         draw_indices("甲乙，丙丁", 1, random.Random(0), True)
+
+
+@pytest.mark.parametrize("profile,blocks", [("pilot", 80), ("full", 400)])
+def test_evidence_crossed_with_prompt(profile, blocks):
+    cfg = load(ROOT / f"configs/{profile}.yaml")
+    by_text, normal = {}, []
+    for group in groups(cfg):
+        if len(group) == 4:
+            by_text.setdefault(tuple(row["gt"] for row in group), []).append(
+                group[0]["evidence_level"]
+            )
+        else:
+            normal.append(group[0]["gt"])
+    assert len(by_text) == blocks
+    assert all(sorted(values) == sorted(cfg["limits"]["evidence"]) for values in by_text.values())
+    assert len(set(normal)) == len(normal) == cfg["limits"]["groups"]
