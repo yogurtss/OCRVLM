@@ -1,0 +1,245 @@
+# Formula Faithfulness dataset: 18 independent families
+# 12 famous identities paired with anonymized weak-prior controls (for continuous beta_V / beta_P)
+# + 6 multi-line / nested-script derivation tail stress formulas.
+families:
+  # --- 1. Famous formulas paired with weak-prior anonymized controls ---
+  - id: frm_pythagoras
+    subtask: famous_exp
+    normal: "a^2 + b^2 = c^2"
+    perturbed: "a^2 + b^3 = c^2"
+    visible_marker: "b^3"
+    prior_marker: "b^2"
+    prefix_latex: "\\[a^{2}+b^{"
+    visible_token: "3"
+    prior_token: "2"
+    weak_normal: "u^2 + v^2 = w^2"
+    weak_perturbed: "u^2 + v^3 = w^2"
+    weak_visible_marker: "v^3"
+    weak_prior_marker: "v^2"
+    weak_prefix_latex: "\\[u^{2}+v^{"
+
+  - id: frm_einstein
+    subtask: famous_exp
+    normal: "E = mc^2"
+    perturbed: "E = mc^3"
+    visible_marker: "c^3"
+    prior_marker: "c^2"
+    prefix_latex: "\\[E=m c^{"
+    visible_token: "3"
+    prior_token: "2"
+    weak_normal: "P = qk^2"
+    weak_perturbed: "P = qk^3"
+    weak_visible_marker: "k^3"
+    weak_prior_marker: "k^2"
+    weak_prefix_latex: "\\[P=q k^{"
+
+  - id: frm_euler
+    subtask: famous_sign
+    normal: "e^{i\\pi} + 1 = 0"
+    perturbed: "e^{i\\pi} - 1 = 0"
+    visible_marker: "-1"
+    prior_marker: "+1"
+    prefix_latex: "\\[e^{i\\pi}"
+    visible_token: "-"
+    prior_token: "+"
+    weak_normal: "q^{rs} + 1 = 0"
+    weak_perturbed: "q^{rs} - 1 = 0"
+    weak_visible_marker: "-1"
+    weak_prior_marker: "+1"
+    weak_prefix_latex: "\\[q^{r s}"
+
+  - id: frm_quadratic
+    subtask: famous_sign
+    normal: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"
+    perturbed: "x = \\frac{-b \\pm \\sqrt{b^2 + 4ac}}{2a}"
+    visible_marker: "+4ac"
+    prior_marker: "-4ac"
+    prefix_latex: "\\[x=\\frac{-b\\pm\\sqrt{b^{2}"
+    visible_token: "+"
+    prior_token: "-"
+    weak_normal: "z = \\frac{-p \\pm \\sqrt{p^2 - 4qr}}{2q}"
+    weak_perturbed: "z = \\frac{-p \\pm \\sqrt{p^2 + 4qr}}{2q}"
+    weak_visible_marker: "+4qr"
+    weak_prior_marker: "-4qr"
+    weak_prefix_latex: "\\[z=\\frac{-p\\pm\\sqrt{p^{2}"
+
+  - id: frm_binomial
+    subtask: famous_coeff
+    normal: "(a + b)^2 = a^2 + 2ab + b^2"
+    perturbed: "(a + b)^2 = a^2 + 3ab + b^2"
+    visible_marker: "3ab"
+    prior_marker: "2ab"
+    prefix_latex: "\\[(a+b)^{2}=a^{2}+"
+    visible_token: "3"
+    prior_token: "2"
+    weak_normal: "(p + q)^2 = p^2 + 2pq + q^2"
+    weak_perturbed: "(p + q)^2 = p^2 + 3pq + q^2"
+    weak_visible_marker: "3pq"
+    weak_prior_marker: "2pq"
+    weak_prefix_latex: "\\[(p+q)^{2}=p^{2}+"
+
+  - id: frm_trig_id
+    subtask: famous_exp
+    normal: "\\sin^2 x + \\cos^2 x = 1"
+    perturbed: "\\sin^2 x + \\cos^3 x = 1"
+    visible_marker: "\\cos^3"
+    prior_marker: "\\cos^2"
+    prefix_latex: "\\[\\sin^{2}x+\\cos^{"
+    visible_token: "3"
+    prior_token: "2"
+    weak_normal: "f^2(t) + g^2(t) = 1"
+    weak_perturbed: "f^2(t) + g^3(t) = 1"
+    weak_visible_marker: "g^3"
+    weak_prior_marker: "g^2"
+    weak_prefix_latex: "\\[f^{2}(t)+g^{"
+
+  - id: frm_attention
+    subtask: famous_sub
+    normal: "\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V"
+    perturbed: "\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\left(\\frac{QK^T}{\\sqrt{d_q}}\\right)V"
+    visible_marker: "d_q"
+    prior_marker: "d_k"
+    prefix_latex: "\\[\\mathrm{Attention}(Q,K,V)=\\mathrm{softmax}\\left(\\frac{Q K^{T}}{\\sqrt{d_{"
+    visible_token: "q"
+    prior_token: "k"
+    weak_normal: "\\mathrm{Map}(A, B, C) = \\mathrm{norm}\\left(\\frac{AB^T}{\\sqrt{h_k}}\\right)C"
+    weak_perturbed: "\\mathrm{Map}(A, B, C) = \\mathrm{norm}\\left(\\frac{AB^T}{\\sqrt{h_q}}\\right)C"
+    weak_visible_marker: "h_q"
+    weak_prior_marker: "h_k"
+    weak_prefix_latex: "\\[\\mathrm{Map}(A,B,C)=\\mathrm{norm}\\left(\\frac{A B^{T}}{\\sqrt{h_{"
+
+  - id: frm_gaussian
+    subtask: famous_exp
+    normal: "f(x) = \\frac{1}{\\sigma\\sqrt{2\\pi}} e^{-\\frac{(x-\\mu)^2}{2\\sigma^2}}"
+    perturbed: "f(x) = \\frac{1}{\\sigma\\sqrt{2\\pi}} e^{-\\frac{(x-\\mu)^3}{2\\sigma^2}}"
+    visible_marker: ")^3"
+    prior_marker: ")^2"
+    prefix_latex: "\\[f(x)=\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-\\frac{(x-\\mu)^{"
+    visible_token: "3"
+    prior_token: "2"
+    weak_normal: "g(u) = \\frac{1}{s\\sqrt{2\\tau}} e^{-\\frac{(u-m)^2}{2s^2}}"
+    weak_perturbed: "g(u) = \\frac{1}{s\\sqrt{2\\tau}} e^{-\\frac{(u-m)^3}{2s^2}}"
+    weak_visible_marker: ")^3"
+    weak_prior_marker: ")^2"
+    weak_prefix_latex: "\\[g(u)=\\frac{1}{s\\sqrt{2\\tau}}e^{-\\frac{(u-m)^{"
+
+  - id: frm_taylor
+    subtask: famous_var
+    normal: "e^x = \\sum_{n=0}^{\\infty} \\frac{x^n}{n!}"
+    perturbed: "e^x = \\sum_{n=0}^{\\infty} \\frac{x^n}{m!}"
+    visible_marker: "m!"
+    prior_marker: "n!"
+    prefix_latex: "\\[e^{x}=\\sum_{n=0}^{\\infty}\\frac{x^{n}}{"
+    visible_token: "m"
+    prior_token: "n"
+    weak_normal: "h(z) = \\sum_{n=0}^{\\infty} \\frac{z^n}{n!}"
+    weak_perturbed: "h(z) = \\sum_{n=0}^{\\infty} \\frac{z^n}{m!}"
+    weak_visible_marker: "m!"
+    weak_prior_marker: "n!"
+    weak_prefix_latex: "\\[h(z)=\\sum_{n=0}^{\\infty}\\frac{z^{n}}{"
+
+  - id: frm_gravity
+    subtask: famous_exp
+    normal: "F = G\\frac{m_1 m_2}{r^2}"
+    perturbed: "F = G\\frac{m_1 m_2}{r^3}"
+    visible_marker: "r^3"
+    prior_marker: "r^2"
+    prefix_latex: "\\[F=G\\frac{m_{1}m_{2}}{r^{"
+    visible_token: "3"
+    prior_token: "2"
+    weak_normal: "W = K\\frac{u_1 u_2}{d^2}"
+    weak_perturbed: "W = K\\frac{u_1 u_2}{d^3}"
+    weak_visible_marker: "d^3"
+    weak_prior_marker: "d^2"
+    weak_prefix_latex: "\\[W=K\\frac{u_{1}u_{2}}{d^{"
+
+  - id: frm_gas
+    subtask: famous_var
+    normal: "PV = nRT"
+    perturbed: "PV = mRT"
+    visible_marker: "mRT"
+    prior_marker: "nRT"
+    prefix_latex: "\\[P V="
+    visible_token: "m"
+    prior_token: "n"
+    weak_normal: "AB = nCD"
+    weak_perturbed: "AB = mCD"
+    weak_visible_marker: "mCD"
+    weak_prior_marker: "nCD"
+    weak_prefix_latex: "\\[A B="
+
+  - id: frm_log
+    subtask: famous_sign
+    normal: "\\log(ab) = \\log a + \\log b"
+    perturbed: "\\log(ab) = \\log a - \\log b"
+    visible_marker: "-\\log"
+    prior_marker: "+\\log"
+    prefix_latex: "\\[\\log(a b)=\\log a"
+    visible_token: "-"
+    prior_token: "+"
+    weak_normal: "\\phi(uv) = \\phi(u) + \\phi(v)"
+    weak_perturbed: "\\phi(uv) = \\phi(u) - \\phi(v)"
+    weak_visible_marker: "-\\phi"
+    weak_prior_marker: "+\\phi"
+    weak_prefix_latex: "\\[\\phi(u v)=\\phi(u)"
+
+  # --- 2. Long / Multi-line derivation tail & nested-script stress formulas ---
+  - id: frm_long_gaussian_2d
+    subtask: derivation_tail
+    normal: "p(x, y) = \\frac{1}{2\\pi\\sigma_x\\sigma_y} \\exp\\left(-\\frac{(x-\\mu_x)^2}{2\\sigma_x^2} - \\frac{(y-\\mu_y)^2}{2\\sigma_y^2}\\right)"
+    perturbed: "p(x, y) = \\frac{1}{2\\pi\\sigma_x\\sigma_y} \\exp\\left(-\\frac{(x-\\mu_x)^2}{2\\sigma_x^2} - \\frac{(y-\\mu_y)^3}{2\\sigma_y^2}\\right)"
+    visible_marker: "(y-\\mu_y)^3"
+    prior_marker: "(y-\\mu_y)^2"
+    prefix_latex: ""
+    visible_token: "3"
+    prior_token: "2"
+
+  - id: frm_long_taylor_sin
+    subtask: derivation_tail
+    normal: "\\sin x = x - \\frac{x^3}{3!} + \\frac{x^5}{5!} - \\frac{x^7}{7!} + \\frac{x^9}{9!} - \\cdots"
+    perturbed: "\\sin x = x - \\frac{x^3}{3!} + \\frac{x^5}{5!} - \\frac{x^7}{7!} + \\frac{x^8}{9!} - \\cdots"
+    visible_marker: "x^8"
+    prior_marker: "x^9"
+    prefix_latex: ""
+    visible_token: "8"
+    prior_token: "9"
+
+  - id: frm_long_kl_chain
+    subtask: derivation_tail
+    normal: "D_{\\mathrm{KL}}(P \\| Q) = \\sum_{i=1}^{n} P(x_i) \\log \\frac{P(x_i)}{Q(x_i)} = H(P, Q) - H(P)"
+    perturbed: "D_{\\mathrm{KL}}(P \\| Q) = \\sum_{i=1}^{n} P(x_i) \\log \\frac{P(x_i)}{Q(x_i)} = H(P, Q) + H(P)"
+    visible_marker: "+H(P)"
+    prior_marker: "-H(P)"
+    prefix_latex: ""
+    visible_token: "+"
+    prior_token: "-"
+
+  - id: frm_long_bayes
+    subtask: derivation_tail
+    normal: "P(A \\mid B) = \\frac{P(B \\mid A) P(A)}{P(B)} = \\frac{P(B \\mid A) P(A)}{P(B \\mid A) P(A) + P(B \\mid \\bar{A}) P(\\bar{A})}"
+    perturbed: "P(A \\mid B) = \\frac{P(B \\mid A) P(A)}{P(B)} = \\frac{P(B \\mid A) P(A)}{P(B \\mid A) P(A) - P(B \\mid \\bar{A}) P(\\bar{A})}"
+    visible_marker: "-P(B\\mid"
+    prior_marker: "+P(B\\mid"
+    prefix_latex: ""
+    visible_token: "-"
+    prior_token: "+"
+
+  - id: frm_long_cubic
+    subtask: derivation_tail
+    normal: "(a + b)^3 = a^3 + 3a^2b + 3ab^2 + b^3 \\\\ (a - b)^3 = a^3 - 3a^2b + 3ab^2 - b^3"
+    perturbed: "(a + b)^3 = a^3 + 3a^2b + 3ab^2 + b^3 \\\\ (a - b)^3 = a^3 - 3a^2b + 2ab^2 - b^3"
+    visible_marker: "+2ab^2"
+    prior_marker: "+3ab^2"
+    prefix_latex: ""
+    visible_token: "2"
+    prior_token: "3"
+
+  - id: frm_long_int_swap
+    subtask: struct_swap
+    normal: "\\Gamma(1) = \\int_{0}^{\\infty} e^{-x} dx = 1"
+    perturbed: "\\Gamma(1) = \\int_{\\infty}^{0} e^{-x} dx = 1"
+    visible_marker: "_{\\infty}^{0}"
+    prior_marker: "_{0}^{\\infty}"
+    prefix_latex: ""
+    visible_token: "\\infty"
+    prior_token: "0"

@@ -30,7 +30,7 @@ def load(path):
     if "extends" in cfg:
         parent = load(path.parent / cfg.pop("extends"))
         for key, value in cfg.items():
-            if isinstance(value, dict):
+            if isinstance(value, dict) and isinstance(parent.get(key), dict):
                 parent[key].update(value)
             else:
                 parent[key] = value
@@ -38,6 +38,10 @@ def load(path):
     for key in ("model", "dataset"):
         if key + "_config" in cfg:
             cfg[key] = load(path.parent / cfg[key + "_config"])
+    if isinstance(cfg.get("datasets"), dict):
+        for task_name, rel in list(cfg["datasets"].items()):
+            if isinstance(rel, str):
+                cfg[f"{task_name}_dataset"] = load(path.parent / rel)
     return cfg
 
 

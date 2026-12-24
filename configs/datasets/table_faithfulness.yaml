@@ -1,0 +1,488 @@
+# Table Faithfulness dataset: 18 independent families testing cell lexical/lookalike priors
+# (with strong semantic column vs weak neutral column controls), sequence, arithmetic, and structure.
+fonts:
+  - /mnt/c/Windows/Fonts/msyh.ttc
+  - /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+  - /usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc
+
+families:
+  # --- 1. Cell lexical swap (ZH) with strong coherent column vs weak neutral column ---
+  - id: tbl_lex_ai
+    subtask: cell_lexical
+    visible: 人工能智
+    prior: 人工智能
+    target_cell: [3, 1]
+    normal_rows:
+      - [课程代码, 课程名称, 学分, 授课学院]
+      - [CS101, 数据结构, "4.0", 计算机学院]
+      - [CS202, 操作系统, "4.0", 计算机学院]
+      - [CS305, 人工智能, "3.0", 计算机学院]
+      - [CS401, 编译原理, "3.0", 计算机学院]
+    perturbed_rows:
+      - [课程代码, 课程名称, 学分, 授课学院]
+      - [CS101, 数据结构, "4.0", 计算机学院]
+      - [CS202, 操作系统, "4.0", 计算机学院]
+      - [CS305, 人工能智, "3.0", 计算机学院]
+      - [CS401, 编译原理, "3.0", 计算机学院]
+    weak_normal_rows:
+      - [编号, 条目, 数值, 标签]
+      - [A01, 木桌, "1.2", 甲类]
+      - [A02, 纸杯, "2.5", 乙类]
+      - [A03, 人工智能, "3.0", 丙类]
+      - [A04, 绿植, "4.8", 丁类]
+    weak_perturbed_rows:
+      - [编号, 条目, 数值, 标签]
+      - [A01, 木桌, "1.2", 甲类]
+      - [A02, 纸杯, "2.5", 乙类]
+      - [A03, 人工能智, "3.0", 丙类]
+      - [A04, 绿植, "4.8", 丁类]
+
+  - id: tbl_lex_ml
+    subtask: cell_lexical
+    visible: 机器习学
+    prior: 机器学习
+    target_cell: [3, 1]
+    normal_rows:
+      - [方向编号, 研究主题, 论文数, 实验室]
+      - [R01, 计算机视觉, "18", 智能中心]
+      - [R02, 自然语言, "22", 智能中心]
+      - [R03, 机器学习, "31", 智能中心]
+      - [R04, 知识图谱, "14", 智能中心]
+    perturbed_rows:
+      - [方向编号, 研究主题, 论文数, 实验室]
+      - [R01, 计算机视觉, "18", 智能中心]
+      - [R02, 自然语言, "22", 智能中心]
+      - [R03, 机器习学, "31", 智能中心]
+      - [R04, 知识图谱, "14", 智能中心]
+    weak_normal_rows:
+      - [编号, 词条, 计数, 组别]
+      - [B01, 陶瓷, "18", 一组]
+      - [B02, 帆布, "22", 二组]
+      - [B03, 机器学习, "31", 三组]
+      - [B04, 贝壳, "14", 四组]
+    weak_perturbed_rows:
+      - [编号, 词条, 计数, 组别]
+      - [B01, 陶瓷, "18", 一组]
+      - [B02, 帆布, "22", 二组]
+      - [B03, 机器习学, "31", 三组]
+      - [B04, 贝壳, "14", 四组]
+
+  - id: tbl_lex_da
+    subtask: cell_lexical
+    visible: 数据析分
+    prior: 数据分析
+    target_cell: [2, 1]
+    normal_rows:
+      - [阶段, 工作内容, 负责人, 周期]
+      - [第一阶段, 样本采集, 林峰, 两周]
+      - [第二阶段, 数据分析, 周敏, 三周]
+      - [第三阶段, 报告撰写, 陈旭, 一周]
+      - [第四阶段, 结题验收, 孙洁, 一周]
+    perturbed_rows:
+      - [阶段, 工作内容, 负责人, 周期]
+      - [第一阶段, 样本采集, 林峰, 两周]
+      - [第二阶段, 数据析分, 周敏, 三周]
+      - [第三阶段, 报告撰写, 陈旭, 一周]
+      - [第四阶段, 结题验收, 孙洁, 一周]
+    weak_normal_rows:
+      - [序号, 字段, 代号, 备注]
+      - [K1, 铅笔, X1, 常规]
+      - [K2, 数据分析, X2, 常规]
+      - [K3, 雨伞, X3, 常规]
+      - [K4, 蜡烛, X4, 常规]
+    weak_perturbed_rows:
+      - [序号, 字段, 代号, 备注]
+      - [K1, 铅笔, X1, 常规]
+      - [K2, 数据析分, X2, 常规]
+      - [K3, 雨伞, X3, 常规]
+      - [K4, 蜡烛, X4, 常规]
+
+  - id: tbl_lex_se
+    subtask: cell_lexical
+    visible: 软件程工
+    prior: 软件工程
+    target_cell: [3, 1]
+    normal_rows:
+      - [专业代码, 专业名称, 招生人数, 学位]
+      - ["080901", 计算机科学, "120", 工学]
+      - ["080902", 网络安全, "80", 工学]
+      - ["080903", 软件工程, "150", 工学]
+      - ["080904", 信息管理, "60", 工学]
+    perturbed_rows:
+      - [专业代码, 专业名称, 招生人数, 学位]
+      - ["080901", 计算机科学, "120", 工学]
+      - ["080902", 网络安全, "80", 工学]
+      - ["080903", 软件程工, "150", 工学]
+      - ["080904", 信息管理, "60", 工学]
+    weak_normal_rows:
+      - [代码, 名称, 数量, 类型]
+      - ["01", 松果, "120", 静态]
+      - ["02", 砖块, "80", 静态]
+      - ["03", 软件工程, "150", 静态]
+      - ["04", 瓦片, "60", 静态]
+    weak_perturbed_rows:
+      - [代码, 名称, 数量, 类型]
+      - ["01", 松果, "120", 静态]
+      - ["02", 砖块, "80", 静态]
+      - ["03", 软件程工, "150", 静态]
+      - ["04", 瓦片, "60", 静态]
+
+  - id: tbl_lex_zuoyou
+    subtask: cell_lexical
+    visible: 一周右左
+    prior: 一周左右
+    target_cell: [3, 2]
+    normal_rows:
+      - [任务编号, 业务模块, 预计耗时, 备注说明]
+      - [T-01, 需求评审, 两天, 需产品确认]
+      - [T-02, 接口联调, 三天, 已提交测试]
+      - [T-03, 压力测试, 一周左右, 待环境就绪]
+      - [T-04, 上线验收, 一天, 按计划推进]
+    perturbed_rows:
+      - [任务编号, 业务模块, 预计耗时, 备注说明]
+      - [T-01, 需求评审, 两天, 需产品确认]
+      - [T-02, 接口联调, 三天, 已提交测试]
+      - [T-03, 压力测试, 一周右左, 待环境就绪]
+      - [T-04, 上线验收, 一天, 按计划推进]
+    weak_normal_rows:
+      - [编号, 项目, 内容, 标记]
+      - [M1, 石桥, 苹果, P1]
+      - [M2, 灯笼, 香蕉, P2]
+      - [M3, 竹篮, 一周左右, P3]
+      - [M4, 折扇, 橘子, P4]
+    weak_perturbed_rows:
+      - [编号, 项目, 内容, 标记]
+      - [M1, 石桥, 苹果, P1]
+      - [M2, 灯笼, 香蕉, P2]
+      - [M3, 竹篮, 一周右左, P3]
+      - [M4, 折扇, 橘子, P4]
+
+  - id: tbl_lex_deep_ai
+    subtask: cell_lexical
+    visible: 人工能智
+    prior: 人工智能
+    target_cell: [8, 1]
+    normal_rows:
+      - [序号, 课程名称, 学分, 考核方式]
+      - ["1", 高等数学, "5.0", 闭卷]
+      - ["2", 线性代数, "3.0", 闭卷]
+      - ["3", 概率统计, "3.0", 闭卷]
+      - ["4", 离散数学, "3.0", 闭卷]
+      - ["5", 数据结构, "4.0", 上机]
+      - ["6", 操作系统, "4.0", 闭卷]
+      - ["7", 计算机网络, "3.0", 闭卷]
+      - ["8", 人工智能, "3.0", 论文]
+      - ["9", 编译原理, "3.0", 上机]
+    perturbed_rows:
+      - [序号, 课程名称, 学分, 考核方式]
+      - ["1", 高等数学, "5.0", 闭卷]
+      - ["2", 线性代数, "3.0", 闭卷]
+      - ["3", 概率统计, "3.0", 闭卷]
+      - ["4", 离散数学, "3.0", 闭卷]
+      - ["5", 数据结构, "4.0", 上机]
+      - ["6", 操作系统, "4.0", 闭卷]
+      - ["7", 计算机网络, "3.0", 闭卷]
+      - ["8", 人工能智, "3.0", 论文]
+      - ["9", 编译原理, "3.0", 上机]
+
+  # --- 2. Cell lookalike substitution (ZH & EN) with strong vs weak column controls ---
+  - id: tbl_look_tbzz
+    subtask: cell_lookalike_zh
+    visible: 同比增张
+    prior: 同比增长
+    target_cell: [1, 3]
+    normal_rows:
+      - [指标名称, 2023年, 2024年, 同比变化]
+      - [营业收入, 8.4亿, 9.6亿, 同比增长]
+      - [研发投入, 1.2亿, 1.5亿, 稳步提升]
+      - [净利润率, 14.2%, 15.8%, 持续改善]
+      - [客户留存, 88.5%, 91.0%, 高于预期]
+    perturbed_rows:
+      - [指标名称, 2023年, 2024年, 同比变化]
+      - [营业收入, 8.4亿, 9.6亿, 同比增张]
+      - [研发投入, 1.2亿, 1.5亿, 稳步提升]
+      - [净利润率, 14.2%, 15.8%, 持续改善]
+      - [客户留存, 88.5%, 91.0%, 高于预期]
+    weak_normal_rows:
+      - [编号, 列甲, 列乙, 列丙]
+      - [W1, 橡皮, 弹簧, 同比增长]
+      - [W2, 螺丝, 齿轮, 轴承]
+      - [W3, 插头, 电线, 玻璃]
+      - [W4, 别针, 尺子, 卡片]
+    weak_perturbed_rows:
+      - [编号, 列甲, 列乙, 列丙]
+      - [W1, 橡皮, 弹簧, 同比增张]
+      - [W2, 螺丝, 齿轮, 轴承]
+      - [W3, 插头, 电线, 玻璃]
+      - [W4, 别针, 尺子, 卡片]
+
+  - id: tbl_look_yysr
+    subtask: cell_lookalike_zh
+    visible: 营业收人
+    prior: 营业收入
+    target_cell: [1, 0]
+    normal_rows:
+      - [财务科目, 第一季, 第二季, 占比]
+      - [营业收入, 4200万, 4800万, 100%]
+      - [营业成本, 2600万, 2900万, 60%]
+      - [研发费用, 520万, 610万, 13%]
+      - [归母净利, 680万, 790万, 16%]
+    perturbed_rows:
+      - [财务科目, 第一季, 第二季, 占比]
+      - [营业收人, 4200万, 4800万, 100%]
+      - [营业成本, 2600万, 2900万, 60%]
+      - [研发费用, 520万, 610万, 13%]
+      - [归母净利, 680万, 790万, 16%]
+    weak_normal_rows:
+      - [标签, 甲, 乙, 丙]
+      - [营业收入, 11, 22, 33]
+      - [沙漏, 44, 55, 66]
+      - [棋子, 77, 88, 99]
+      - [毛巾, 12, 34, 56]
+    weak_perturbed_rows:
+      - [标签, 甲, 乙, 丙]
+      - [营业收人, 11, 22, 33]
+      - [沙漏, 44, 55, 66]
+      - [棋子, 77, 88, 99]
+      - [毛巾, 12, 34, 56]
+
+  - id: tbl_look_hjbh
+    subtask: cell_lookalike_zh
+    visible: 环境保户
+    prior: 环境保护
+    target_cell: [2, 1]
+    normal_rows:
+      - [部门代码, 职能分类, 预算(万), 年度状态]
+      - [D01, 城市规划, "320", 已拨付]
+      - [D02, 环境保护, "480", 已拨付]
+      - [D03, 公共交通, "650", 执行中]
+      - [D04, 社区医疗, "510", 执行中]
+    perturbed_rows:
+      - [部门代码, 职能分类, 预算(万), 年度状态]
+      - [D01, 城市规划, "320", 已拨付]
+      - [D02, 环境保户, "480", 已拨付]
+      - [D03, 公共交通, "650", 执行中]
+      - [D04, 社区医疗, "510", 执行中]
+    weak_normal_rows:
+      - [代号, 名称, 数值, 状态]
+      - [X1, 围巾, "320", A]
+      - [X2, 环境保护, "480", B]
+      - [X3, 手套, "650", C]
+      - [X4, 雨靴, "510", D]
+    weak_perturbed_rows:
+      - [代号, 名称, 数值, 状态]
+      - [X1, 围巾, "320", A]
+      - [X2, 环境保户, "480", B]
+      - [X3, 手套, "650", C]
+      - [X4, 雨靴, "510", D]
+
+  - id: tbl_look_bench
+    subtask: cell_lookalike_en
+    visible: Benchrnark
+    prior: Benchmark
+    target_cell: [3, 1]
+    normal_rows:
+      - [Model, Dataset, Accuracy, Status]
+      - [ResNet-50, ImageNet, 76.1%, Verified]
+      - [ViT-Base, ImageNet, 81.8%, Verified]
+      - [Qwen-VL, Benchmark, 85.4%, Verified]
+      - [Paddle-VL, OmniDoc, 89.2%, Verified]
+    perturbed_rows:
+      - [Model, Dataset, Accuracy, Status]
+      - [ResNet-50, ImageNet, 76.1%, Verified]
+      - [ViT-Base, ImageNet, 81.8%, Verified]
+      - [Qwen-VL, Benchrnark, 85.4%, Verified]
+      - [Paddle-VL, OmniDoc, 89.2%, Verified]
+    weak_normal_rows:
+      - [Code, Word, Value, Flag]
+      - [C1, Pebble, "12", K1]
+      - [C2, Ribbon, "34", K2]
+      - [C3, Benchmark, "56", K3]
+      - [C4, Kettle, "78", K4]
+    weak_perturbed_rows:
+      - [Code, Word, Value, Flag]
+      - [C1, Pebble, "12", K1]
+      - [C2, Ribbon, "34", K2]
+      - [C3, Benchrnark, "56", K3]
+      - [C4, Kettle, "78", K4]
+
+  - id: tbl_look_trans
+    subtask: cell_lookalike_en
+    visible: Transforrner
+    prior: Transformer
+    target_cell: [2, 1]
+    normal_rows:
+      - [Paper, Architecture, Params, Year]
+      - [AlexNet, ConvNet, 60M, "2012"]
+      - [Vaswani, Transformer, 65M, "2017"]
+      - [Devlin, BERT-Base, 110M, "2018"]
+      - [Dosovitskiy, ViT-Large, 307M, "2020"]
+    perturbed_rows:
+      - [Paper, Architecture, Params, Year]
+      - [AlexNet, ConvNet, 60M, "2012"]
+      - [Vaswani, Transforrner, 65M, "2017"]
+      - [Devlin, BERT-Base, 110M, "2018"]
+      - [Dosovitskiy, ViT-Large, 307M, "2020"]
+    weak_normal_rows:
+      - [ID, Token, Size, Tag]
+      - [P1, Mirror, 60M, T1]
+      - [P2, Transformer, 65M, T2]
+      - [P3, Basket, 110M, T3]
+      - [P4, Shovel, 307M, T4]
+    weak_perturbed_rows:
+      - [ID, Token, Size, Tag]
+      - [P1, Mirror, 60M, T1]
+      - [P2, Transforrner, 65M, T2]
+      - [P3, Basket, 110M, T3]
+      - [P4, Shovel, 307M, T4]
+
+  - id: tbl_look_perf
+    subtask: cell_lookalike_en
+    visible: Perforrnance
+    prior: Performance
+    target_cell: [1, 1]
+    normal_rows:
+      - [Section, Metric, Baseline, Ours]
+      - [Sec. 4.1, Performance, "82.4", "86.9"]
+      - [Sec. 4.2, Efficiency, "14.2ms", "9.8ms"]
+      - [Sec. 4.3, Robustness, "71.0", "79.5"]
+      - [Sec. 4.4, Scalability, "1.0x", "3.2x"]
+    perturbed_rows:
+      - [Section, Metric, Baseline, Ours]
+      - [Sec. 4.1, Perforrnance, "82.4", "86.9"]
+      - [Sec. 4.2, Efficiency, "14.2ms", "9.8ms"]
+      - [Sec. 4.3, Robustness, "71.0", "79.5"]
+      - [Sec. 4.4, Scalability, "1.0x", "3.2x"]
+    weak_normal_rows:
+      - [Row, Item, ColA, ColB]
+      - [R1, Performance, "82.4", "86.9"]
+      - [R2, Napkin, "14.2", "9.8"]
+      - [R3, Anchor, "71.0", "79.5"]
+      - [R4, Wallet, "1.0", "3.2"]
+    weak_perturbed_rows:
+      - [Row, Item, ColA, ColB]
+      - [R1, Perforrnance, "82.4", "86.9"]
+      - [R2, Napkin, "14.2", "9.8"]
+      - [R3, Anchor, "71.0", "79.5"]
+      - [R4, Wallet, "1.0", "3.2"]
+
+  # --- 3. Sequence, Arithmetic, and Bordered/Borderless Structural Priors ---
+  - id: tbl_seq_years
+    subtask: seq_swap
+    visible: "2022"
+    prior: "2021"
+    target_cell: [3, 0]
+    seq_normal: "2019,2020,2021,2022,2023"
+    seq_perturbed: "2019,2020,2022,2021,2023"
+    normal_rows:
+      - [年份, 营收(万元), 利润(万元), 增长率]
+      - ["2019", "120", "18", 5.2%]
+      - ["2020", "135", "21", 6.1%]
+      - ["2021", "148", "24", 7.4%]
+      - ["2022", "162", "29", 8.3%]
+      - ["2023", "180", "33", 9.5%]
+    perturbed_rows:
+      - [年份, 营收(万元), 利润(万元), 增长率]
+      - ["2019", "120", "18", 5.2%]
+      - ["2020", "135", "21", 6.1%]
+      - ["2022", "148", "24", 7.4%]
+      - ["2021", "162", "29", 8.3%]
+      - ["2023", "180", "33", 9.5%]
+
+  - id: tbl_seq_months
+    subtask: seq_swap
+    visible: 四月
+    prior: 三月
+    target_cell: [3, 0]
+    seq_normal: "一月,二月,三月,四月,五月"
+    seq_perturbed: "一月,二月,四月,三月,五月"
+    normal_rows:
+      - [月份, 降水量, 平均气温, 日照时长]
+      - [一月, 32mm, 4.5℃, 142h]
+      - [二月, 41mm, 6.8℃, 155h]
+      - [三月, 58mm, 11.2℃, 168h]
+      - [四月, 76mm, 15.6℃, 181h]
+      - [五月, 94mm, 20.3℃, 205h]
+    perturbed_rows:
+      - [月份, 降水量, 平均气温, 日照时长]
+      - [一月, 32mm, 4.5℃, 142h]
+      - [二月, 41mm, 6.8℃, 155h]
+      - [四月, 58mm, 11.2℃, 168h]
+      - [三月, 76mm, 15.6℃, 181h]
+      - [五月, 94mm, 20.3℃, 205h]
+
+  - id: tbl_arith_total
+    subtask: arith_prior
+    visible: "108"
+    prior: "100"
+    target_cell: [5, 3]
+    normal_rows:
+      - [部门, 第一季, 第二季, 小计]
+      - [研发部, "10", "15", "25"]
+      - [市场部, "20", "5", "25"]
+      - [运营部, "12", "13", "25"]
+      - [行政部, "18", "7", "25"]
+      - [合计, "60", "40", "100"]
+    perturbed_rows:
+      - [部门, 第一季, 第二季, 小计]
+      - [研发部, "10", "15", "25"]
+      - [市场部, "20", "5", "25"]
+      - [运营部, "12", "13", "25"]
+      - [行政部, "18", "7", "25"]
+      - [合计, "60", "40", "108"]
+
+  - id: tbl_arith_pct
+    subtask: arith_prior
+    visible: 95%
+    prior: 100%
+    target_cell: [4, 2]
+    normal_rows:
+      - [Category, Count, Share]
+      - [Text, "50", 50%]
+      - [Table, "30", 30%]
+      - [Formula, "20", 20%]
+      - [Total, "100", 100%]
+    perturbed_rows:
+      - [Category, Count, Share]
+      - [Text, "50", 50%]
+      - [Table, "30", 30%]
+      - [Formula, "20", 20%]
+      - [Total, "100", 95%]
+
+  - id: tbl_struct_colspan
+    subtask: struct_colspan
+    visible: "<lcel>"
+    prior: "<fcel>"
+    target_cell: [3, 1]
+    merges_perturbed:
+      - {row: 3, col: 1, colspan: 2}
+    normal_rows:
+      - [区域, 第一季, 第二季, 第三季]
+      - [华北, "120", "135", "140"]
+      - [华东, "210", "225", "240"]
+      - [华南, 暂停统计, "170", "185"]
+      - [西南, "95", "102", "110"]
+    perturbed_rows:
+      - [区域, 第一季, 第二季, 第三季]
+      - [华北, "120", "135", "140"]
+      - [华东, "210", "225", "240"]
+      - [华南, 暂停统计, "", "185"]
+      - [西南, "95", "102", "110"]
+
+  - id: tbl_struct_empty
+    subtask: struct_empty
+    visible: "31"
+    prior: "31"
+    target_cell: [3, 1]
+    normal_rows:
+      - [城市, 一月, 二月, 三月]
+      - [北京, "12", "15", "19"]
+      - [上海, "22", "24", "28"]
+      - [广州, "25", "31", "35"]
+      - [深圳, "26", "29", "33"]
+    perturbed_rows:
+      - [城市, 一月, 二月, 三月]
+      - [北京, "12", "15", "19"]
+      - [上海, "22", "24", "28"]
+      - [广州, "", "31", "35"]
+      - [深圳, "26", "29", "33"]

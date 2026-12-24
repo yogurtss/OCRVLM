@@ -105,7 +105,7 @@ class ToyAdapter(BaseAdapter):
     def encode(self, text):
         return [self.vocab.index(c) for c in text]
 
-    def prepare(self, image, box, prefix=""):
+    def prepare(self, image, box, prefix="", task="text"):
         cell = self.ds["cell"]
         n = image.width // cell
         tiles = (

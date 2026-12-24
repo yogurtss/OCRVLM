@@ -110,13 +110,16 @@ class PaddleOCRVLAdapter(BaseAdapter):
     def encode(self, text):
         return self.processor.tokenizer.encode(text, add_special_tokens=False)
 
-    def prepare(self, image, box, prefix=""):
+    def prepare(self, image, box, prefix="", task="text"):
+        prompts = self.config["prompts"]
+        if task not in prompts:
+            raise ValueError(f"Unsupported task {task!r}; expected one of {sorted(prompts)}")
         messages = [
             dict(
                 role="user",
                 content=[
                     dict(type="image", image=image.convert("RGB")),
-                    dict(type="text", text=self.config["prompts"]["text"]),
+                    dict(type="text", text=prompts[task]),
                 ],
             )
         ]
@@ -155,7 +158,11 @@ class PaddleOCRVLAdapter(BaseAdapter):
             ):
                 tensors[key] = torch.cat((tensors[key], extra.to(tensors[key])), dim=1)
         return PreparedInput(
-            tensors, tensors["input_ids"].size(1) - 1, mapping, prefix, dict(prompt=prompt)
+            tensors,
+            tensors["input_ids"].size(1) - 1,
+            mapping,
+            prefix,
+            dict(prompt=prompt, task=task),
         )
 
     def append_ids(self, prepared, ids):
@@ -172,12 +179,13 @@ class PaddleOCRVLAdapter(BaseAdapter):
             prepared.query + len(ids),
             prepared.mapping,
             self.processor.decode(ids),
-            dict(prompt=prepared.meta["prompt"]),
+            dict(prompt=prepared.meta["prompt"], task=prepared.meta.get("task", "text")),
         )
 
-    def text_only(self, prepared):
+    def text_only(self, prepared, task=None):
+        task = task or prepared.meta.get("task", "text")
         messages = [
-            dict(role="user", content=[dict(type="text", text=self.config["prompts"]["text"])])
+            dict(role="user", content=[dict(type="text", text=self.config["prompts"][task])])
         ]
         prompt = self.processor.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True
@@ -228,14 +236,17 @@ class PaddleOCRVLAdapter(BaseAdapter):
         return self.unembed(out.last_hidden_state[:, -1:])[0, 0]
 
     @torch.inference_mode()
-    def generate(self, prepared, edits=None):
+    def generate(self, prepared, edits=None, max_new_tokens=None):
         if edits:
-            return self.target_rollout(prepared, edits)
+            return self.target_rollout(prepared, edits, max_new_tokens=max_new_tokens)
         if prepared.prefix:
             raise ValueError("Free generation starts at the prompt")
+        gen = dict(self.config["generation"])
+        if max_new_tokens is not None:
+            gen["max_new_tokens"] = max_new_tokens
         out = self.model.generate(
             **prepared.tensors,
-            **self.config["generation"],
+            **gen,
             use_cache=False,
             return_dict_in_generate=True,
             output_logits=True,
@@ -246,17 +257,18 @@ class PaddleOCRVLAdapter(BaseAdapter):
         ended = ids[-1] in (eos if isinstance(eos, list) else [eos])
         prepared.meta.update(
             generated_ids=ids[:-1] if ended else ids,
-            truncated=not ended and len(ids) >= self.config["generation"]["max_new_tokens"],
+            truncated=not ended and len(ids) >= gen["max_new_tokens"],
         )
         return self.processor.decode(ids, skip_special_tokens=True)
 
-    def target_rollout(self, prepared, edits):
+    def target_rollout(self, prepared, edits, max_new_tokens=None):
         # Greedy from the prompt. Conditional patch fires once on an exact token prefix.
         prepared.meta["fired"] = False
         inp = prepared.tensors
         start = prepared.meta["prompt"]
         tokens = inp["input_ids"][:, :start]
-        for _ in range(self.config["generation"]["max_new_tokens"]):
+        limit = max_new_tokens or self.config["generation"]["max_new_tokens"]
+        for _ in range(limit):
             args = inp.copy()
             args["input_ids"] = tokens
             args["attention_mask"] = torch.ones_like(tokens)

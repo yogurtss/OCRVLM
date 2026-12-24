@@ -4,7 +4,7 @@
 
 **生成式 OCR 在视觉证据与语言先验冲突时，会照着读，还是顺手改写？**
 
-[长段落与跨字形实验](docs/DOCUMENT_EXPERIMENTS.md) · [服务器指南](docs/SERVER_RUNS.md) · [实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [中文错序案例](docs/READING_ORDER.md) · [印刷体复现](docs/records/2026-12-24-print.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
+[四架构机制总表](docs/records/2026-12-24-cross-architecture.md) · [无训练改进与副作用压测](docs/records/2026-12-24-mitigation.md) · [跨任务机制](docs/records/2026-12-24-cross-task.md) · [长段落与跨字形实验](docs/DOCUMENT_EXPERIMENTS.md) · [表格结构研究笔记](docs/TABLE_STRUCTURE_RESEARCH.md) · [服务器指南](docs/SERVER_RUNS.md) · [实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-frozen%20weights-EE4C2C)
@@ -30,6 +30,10 @@
 
 **外部手写样例**　PaddleOCR-VL-1.6 将 VisCGEC 的「一周右左」读成「一周左右」。同句排印成单行或多行时均保留原序。[查看 104 条外部样本的筛选和复测结果](docs/records/2026-12-24.md)
 
+**跨任务（文本 / 表格 / 公式）与四架构机制复现**　在 60 个独立家族（220 张清晰图）上，PaddleOCR-VL-1.6、PaddleOCR-VL-1.8、OvisOCR3 与 OXR-1.0 均在 70%–85% 深度发现稀疏的“视觉前瞻整词合并头”（占解码器头 1.7%–4%，四模型合计 95/96 样本严格比视觉读出头多往后看 +0.64~+1.46 列），叠加末层解码前缀头覆盖早期忠实视觉读出；公式清晰图改写率为 0%。[查看四架构全景对照](docs/records/2026-12-24-cross-architecture.md)
+
+**无训练机制改进与模糊副作用边界**　仅用 PaddleOCR-VL-1.6 发现集选出的 Top-10 头进行冲突门控解码（`gated_top10_zero`），无需训练即可将留出集清晰篡改改写率在 1.6 上从 53.8% 降至 15.4%，零样本迁移到 1.8 上更降至 **0.0%（0/13）**，同时在真实手写 VisCGEC 救回「一周右左」；在正常清晰、轻度模糊（1.2）与中度模糊（1.8）上几乎零损伤，仅在重度全图失焦（2.4）的中文上显现“抗模糊去噪电路”的根本权衡。[查看完整压测报告](docs/records/2026-12-24-mitigation.md)
+
 ## 实验一览
 
 | 阶段 | 回答的问题 | 主要产物 |
@@ -40,6 +44,8 @@
 | [exp2](src/ocr_mech/experiments/exp2_patch.py) | 换入反事实激活会改变预测吗？ | 双向效应、空间和随机对照、层候选 |
 | [exp3](src/ocr_mech/experiments/exp3_heads.py) | 哪些头传递视觉或上下文信息？ | 头集合、消融、固定注意力的 Value 替换 |
 | [exp4](src/ocr_mech/experiments/exp4_paths.py) | 头的影响有多少经同层 MLP 传递？ | 中介、阻断、单边干预、留出集验证 |
+| [cross-task](src/ocr_mech/experiments/cross_task.py) | 文本、表格、公式是否共用视觉读出与改写机制？ | 60 族多任务图集、2×2 分解、跨任务头扫描与源头阻断 |
+| [mitigation](src/ocr_mech/experiments/mitigation.py) | 关掉合并头能否零训练救回改写，副作用边界在哪？ | 常驻压制 vs 冲突门控、3 档全图模糊压测、手写验证 |
 
 ## 快速开始
 

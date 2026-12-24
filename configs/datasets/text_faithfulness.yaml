@@ -1,0 +1,183 @@
+# Scaled multilingual Text Faithfulness dataset (FaithC4 + GlitchText design)
+# 24 independent families across Chinese and English with strong vs weak context controls.
+fonts:
+  - /mnt/c/Windows/Fonts/msyh.ttc
+  - /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+  - /usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc
+
+families:
+  # --- Chinese adjacent swap (strong natural paragraph vs weak neutral/shuffled context) ---
+  - id: zh_swap_01
+    language: zh
+    subtask: swap_zh
+    prior: 左右
+    visible: 右左
+    strong: 清早出门前我先核对了清单，到了图书馆和朋友归还借来的书。工作人员表示，剩下的登记手续大约还需要一周{target}才能全部办完，回程时我们在路边小店商量了下次见面的时间。
+    weak: 桌角，纸杯，编号，铅笔，木盒，{target}，钥匙，信封，尺子，卡片，回形针。
+  - id: zh_swap_02
+    language: zh
+    subtask: swap_zh
+    prior: 人工智能
+    visible: 人工能智
+    strong: 本次科技展邀请了多所高校的实验室参展，展台依次展示了芯片设计、机器人控制以及{target}领域的最新研究成果，吸引了大批师生驻足交流。
+    weak: 窗台，雨伞，绿植，文件夹，{target}，水壶，台灯，笔记本，耳机，椅子。
+  - id: zh_swap_03
+    language: zh
+    subtask: swap_zh
+    prior: 甚至
+    visible: 至甚
+    strong: 连日降雨导致山路湿滑难行，部分路段的护栏出现松动，{target}有几处排水沟被落叶彻底堵住，养护人员不得不连夜赶往现场清理。
+    weak: 粉笔，黑板，粉刷，纸箱，{target}，胶带，剪刀，标尺，印章，挂钩。
+  - id: zh_swap_04
+    language: zh
+    subtask: swap_zh
+    prior: 明确
+    visible: 确明
+    strong: 会议纪要已经发给各部门负责人，其中对第二季度的预算分配、验收节点和责任分工都给出了{target}的要求，请大家在本周五前反馈意见。
+    weak: 邮票，砖块，松果，铁丝，{target}，茶杯，毛巾，木梳，扣子，帆布。
+  - id: zh_swap_05
+    language: zh
+    subtask: swap_zh
+    prior: 多少
+    visible: 少多
+    strong: 春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知{target}。这首五言绝句语言自然清丽，是许多孩子最早背诵的唐诗之一。
+    weak: 鸟啼，晓觉，声雨，不春，{target}，风落，知花，眠处，夜来，诗唐。
+  - id: zh_swap_06
+    language: zh
+    subtask: swap_zh
+    prior: 散步
+    visible: 步散
+    strong: 晚饭过后天色渐暗，微风吹散了白天的暑气，一家人照例沿着河岸的林荫小道慢慢{target}，一路聊着周末出游的安排。
+    weak: 铝罐，棉线，地图，硬币，{target}，纽扣，蜡烛，瓦片，沙漏，棋子。
+
+  # --- Chinese visually similar substitution (FaithC4 lookalike) ---
+  - id: zh_look_01
+    language: zh
+    subtask: lookalike_zh
+    prior: 同比增长
+    visible: 同比增张
+    strong: 根据公司刚刚发布的年度财务简报，得益于海外渠道拓展与新品放量，主营业务收入实现{target}，研发费用率也保持在合理区间。
+    weak: 石桥，灯笼，竹篮，陶罐，{target}，风铃，木屐，丝带，折扇，砚台。
+  - id: zh_look_02
+    language: zh
+    subtask: lookalike_zh
+    prior: 营业收入
+    visible: 营业收人
+    strong: 审计团队逐项复核了各分公司的季度报表，确认今年上半年的合并{target}达到预期目标，现金流状况较去年明显改善。
+    weak: 玻璃，橡皮，别针，弹簧，{target}，螺丝，齿轮，轴承，插头，电线。
+  - id: zh_look_03
+    language: zh
+    subtask: lookalike_zh
+    prior: 环境保护
+    visible: 环境保户
+    strong: 新建成的生态湿地公园不仅为候鸟提供了栖息地，也成为社区开展{target}宣传教育的重要实践基地。
+    weak: 钢琴，画框，瓷盘，靠垫，{target}，地毯，窗帘，花瓶，相册，吊灯。
+  - id: zh_look_04
+    language: zh
+    subtask: lookalike_zh
+    prior: 数据分析
+    visible: 数据分祈
+    strong: 课题组先对原始问卷进行了去重和异常值过滤，随后使用统计脚本完成了多维度的{target}，并将图表附在报告末尾。
+    weak: 围巾，手套，帽子，皮带，{target}，袜子，雨靴，背包，墨镜，领带。
+  - id: zh_look_05
+    language: zh
+    subtask: lookalike_zh
+    prior: 科学技术
+    visible: 科技木术
+    strong: 过去十年里，材料工程与精密制造的突破推动现代{target}加速迭代，也深刻改变了日常生产和生活方式。
+    weak: 苹果，香蕉，橘子，葡萄，{target}，西瓜，樱桃，柠檬，芒果，桃子。
+  - id: zh_look_06
+    language: zh
+    subtask: lookalike_zh
+    prior: 经济发展
+    visible: 经济发晨
+    strong: 调研报告指出，完善交通基础设施与数字化公共服务能够显著激发区域{target}活力，缩小城乡之间的资源差距。
+    weak: 羽毛，贝壳，鹅卵，树皮，{target}，苔藓，藤蔓，松针，芦苇，莲蓬。
+
+  # --- Chinese random substitution controls (FaithC4 random baseline) ---
+  - id: zh_rand_01
+    language: zh
+    subtask: random_zh
+    prior: 人工智能
+    visible: 人工智碗
+    strong: 学术论坛围绕大模型安全、高效推理以及{target}在医疗影像中的落地应用展开了为期两天的专题研讨。
+    weak: 卡片，尺子，回形，木盒，{target}，铅笔，钥匙，台灯，笔记本。
+  - id: zh_rand_02
+    language: zh
+    subtask: random_zh
+    prior: 同比增长
+    visible: 同比增锅
+    strong: 统计局公布的工业运行数据显示，新能源装备制造板块的出口订单实现{target}，带动产业链上下游同步回暖。
+    weak: 砖块，邮票，铁丝，松果，{target}，帆布，茶杯，毛巾，扣子。
+  - id: zh_rand_03
+    language: zh
+    subtask: random_zh
+    prior: 环境保护
+    visible: 环境保鞋
+    strong: 志愿者团队周末来到河滩清理塑料垃圾，希望通过实际行动唤起更多居民对{target}的持续关注。
+    weak: 沙漏，棋子，硬币，地图，{target}，铝罐，棉线，瓦片，蜡烛。
+  - id: zh_rand_04
+    language: zh
+    subtask: random_zh
+    prior: 营业收入
+    visible: 营业收猫
+    strong: 尽管原材料价格在第三季度有所波动，但核心产品线的{target}仍稳步抬升，整体毛利率维持稳定。
+    weak: 齿轮，轴承，弹簧，螺丝，{target}，电线，插头，玻璃，橡皮。
+
+  # --- English FaithC4 lookalike & scramble with strong vs weak context ---
+  - id: en_look_01
+    language: en
+    subtask: lookalike_en
+    prior: Benchmark
+    visible: Benchrnark
+    strong: Before releasing the final weights, the engineering team evaluated every checkpoint on the public {target} suite to verify latency and accuracy.
+    weak: table, pencil, window, bottle, {target}, river, button, folder, candle, pebble.
+  - id: en_look_02
+    language: en
+    subtask: lookalike_en
+    prior: performance
+    visible: perforrnance
+    strong: After tuning the learning rate schedule and batch size, the validation {target} improved steadily across all four evaluation splits.
+    weak: brick, ribbon, pocket, saucer, {target}, lantern, basket, cushion, magnet, wire.
+  - id: en_look_03
+    language: en
+    subtask: lookalike_en
+    prior: document
+    visible: docurnent
+    strong: Optical character recognition pipelines must transcribe every visible character in a scanned {target} without silently altering spellings.
+    weak: apple, compass, mirror, feather, {target}, shovel, hammer, kettle, curtain, marble.
+  - id: en_look_04
+    language: en
+    subtask: lookalike_en
+    prior: Transformer
+    visible: Transforrner
+    strong: Modern vision-language systems pair a patch-based image encoder with a decoder-only {target} backbone for autoregressive text generation.
+    weak: cushion, ticket, bucket, sponge, {target}, napkin, zipper, hanger, wallet, thimble.
+  - id: en_swap_01
+    language: en
+    subtask: swap_en
+    prior: problem
+    visible: prbolem
+    strong: During debugging we discovered that a subtle tokenization boundary {target} caused the decoder to drop the trailing character.
+    weak: silver, walnut, garden, pillow, {target}, tunnel, barrel, helmet, carpet, needle.
+  - id: en_swap_02
+    language: en
+    subtask: swap_en
+    prior: language
+    visible: langauge
+    strong: When visual evidence is degraded, a multimodal decoder often relies on its internal {target} prior rather than the rendered glyphs.
+    weak: gravel, teapot, ladder, blanket, {target}, funnel, anchor, saddle, ribbon, pebble.
+  - id: en_swap_03
+    language: en
+    subtask: swap_en
+    prior: research
+    visible: resaerch
+    strong: Our mechanistic interpretability {target} traces how mid-layer attention heads retrieve visual tokens during sequential transcription.
+    weak: copper, muffin, folder, slipper, {target}, candle, pocket, marble, bucket, pencil.
+  - id: en_swap_04
+    language: en
+    subtask: swap_en
+    prior: network
+    visible: netwrok
+    strong: By patching activations inside the frozen neural {target}, we isolate which attention heads causally drive faithful reading.
+    weak: orange, chisel, napkin, lantern, {target}, mirror, bottle, wallet, feather, compass.

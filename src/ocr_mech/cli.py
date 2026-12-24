@@ -66,6 +66,10 @@ def execute(action, cfg, stage=None, case=None, prepare_only=False, mode="run", 
         from .experiments.documents import run
 
         return run(cfg, mode)
+    if action == "cross-task":
+        from .experiments.cross_task import run
+
+        return run(cfg, mode)
     if action == "print-study":
         from .experiments.print_study import run
 
@@ -183,9 +187,24 @@ def execute(action, cfg, stage=None, case=None, prepare_only=False, mode="run", 
 def main():
     parser = argparse.ArgumentParser(prog="ocr-mech")
     sub = parser.add_subparsers(dest="action", required=True)
-    for action in ("inspect-model", "prepare", "run", "report", "case", "print-study", "documents"):
+    for action in (
+        "inspect-model",
+        "prepare",
+        "run",
+        "report",
+        "case",
+        "print-study",
+        "documents",
+        "cross-task",
+    ):
         p = sub.add_parser(action)
         p.add_argument("--config", required=True)
+        if action == "cross-task":
+            p.add_argument(
+                "--mode",
+                choices=["prepare", "behavior", "mechanism", "prior-scan", "l13-dissect", "report", "all"],
+                default="all",
+            )
         if action == "documents":
             p.add_argument(
                 "--mode",

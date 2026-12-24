@@ -1,0 +1,22 @@
+extends: cross_task_pilot.yaml
+output_root: runs/cross_task_full
+study:
+  tasks: [text, table, formula]
+  styles:
+    text: [clear, small, lblur, blur]
+    table: [clear, small, lblur, borderless]
+    formula: [clear, small, blur, tiny_blur]
+  limits:
+    text: null
+    table: null
+    formula: null
+  max_new_tokens:
+    text: 384
+    table: 640
+    formula: 256
+  mechanism:
+    layer: 12
+    visual_heads: [4, 13, 12]
+    prior_heads: [0, 5, 11]
+    styles: [clear, small, lblur, blur, tiny_blur]
+    patch_per_task: 60

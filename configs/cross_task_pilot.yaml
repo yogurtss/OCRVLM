@@ -1,0 +1,27 @@
+seed: 20261223
+model_config: models/paddleocr_vl16.yaml
+output_root: runs/cross_task_pilot
+datasets:
+  text: datasets/text_faithfulness.yaml
+  table: datasets/table_faithfulness.yaml
+  formula: datasets/formula_faithfulness.yaml
+study:
+  tasks: [text, table, formula]
+  styles:
+    text: [clear, small, lblur]
+    table: [clear, small, lblur, borderless]
+    formula: [clear, small, tiny_blur]
+  limits:
+    text: 24
+    table: 18
+    formula: 18
+  max_new_tokens:
+    text: 256
+    table: 512
+    formula: 160
+  mechanism:
+    layer: 12
+    visual_heads: [4, 13, 12]
+    prior_heads: [0, 5, 11]
+    styles: [clear, small, lblur, tiny_blur]
+    patch_per_task: 14
