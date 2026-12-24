@@ -1,0 +1,11 @@
+extends: smoke.yaml
+output_root: runs/doc_hand
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  patch_states: [swap]
+  experiments: [external]
+  external: runs/related/data.json
+  styles: [clear, small, local]
+  patch_styles: [clear, hand, small, local, neat, cursive, photo]

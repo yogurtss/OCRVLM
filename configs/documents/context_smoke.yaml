@@ -1,0 +1,12 @@
+extends: smoke.yaml
+output_root: runs/doc_context_smoke
+study:
+  experiments: [context]
+  context_pairs: 1
+  styles: [clear, mask]
+  patch_styles: [clear]
+  patch_states: [B]
+  trace_groups: null
+  window: 0
+  compare_text_only: true
+  rollout: true

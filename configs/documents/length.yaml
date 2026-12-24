@@ -1,0 +1,9 @@
+extends: smoke.yaml
+output_root: runs/doc_length
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  patch_states: [swap]
+  experiments: [length]
+  articles: 3

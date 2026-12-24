@@ -1,0 +1,9 @@
+extends: smoke.yaml
+output_root: runs/doc_probe
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [probe]
+  styles: [clear, local]
+  patch_states: [A, B]

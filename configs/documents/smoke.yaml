@@ -1,0 +1,29 @@
+seed: 20261223
+model_config: ../models/paddleocr_vl16.yaml
+dataset_config: ../datasets/documents.yaml
+output_root: runs/doc_smoke
+study:
+  experiments: [history]
+  articles: 1
+  columns: 18
+  cell: 32
+  sizes: {clear: 0.76, small: 0.44}
+  styles: [clear, local]
+  blur: {local: 1.4, mild: 1.4, medium: 2.8, strong: 4.2, severe: 5.6}
+  global_blur: 1.4
+  lengths: [10, 30, 50, 100, 200, 500]
+  positions: [0, 0.25, 0.5, 0.75, 1]
+  gaps: [10]
+  max_new_tokens: 768
+  window: 1
+  layers: [12, 15]
+  heads: [4, 13, 12]
+  compensation: [15, 4]
+  scales: [0, 0.2, 0.4, 0.6, 0.8, 1]
+  random_controls: 2
+  trace_groups: 1
+  patch_groups: 1
+  patch_styles: [clear, local]
+  patch_states: [B]
+  all_targets: false
+  rollout: false

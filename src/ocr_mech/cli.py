@@ -62,6 +62,10 @@ def execute(action, cfg, stage=None, case=None, prepare_only=False, mode="run", 
     model = cfg.get("model", cfg)
     if model["model_id"] != "toy" and os.getenv("OCR_MODEL_PATH"):
         model.update(model_id=os.environ["OCR_MODEL_PATH"], local_files_only=True, revision=None)
+    if action == "documents":
+        from .experiments.documents import run
+
+        return run(cfg, mode)
     if action == "print-study":
         from .experiments.print_study import run
 
@@ -179,9 +183,24 @@ def execute(action, cfg, stage=None, case=None, prepare_only=False, mode="run", 
 def main():
     parser = argparse.ArgumentParser(prog="ocr-mech")
     sub = parser.add_subparsers(dest="action", required=True)
-    for action in ("inspect-model", "prepare", "run", "report", "case", "print-study"):
+    for action in ("inspect-model", "prepare", "run", "report", "case", "print-study", "documents"):
         p = sub.add_parser(action)
         p.add_argument("--config", required=True)
+        if action == "documents":
+            p.add_argument(
+                "--mode",
+                choices=[
+                    "plan",
+                    "prepare",
+                    "behavior",
+                    "trace",
+                    "patch",
+                    "probe",
+                    "replay",
+                    "report",
+                ],
+                required=True,
+            )
         if action == "print-study":
             p.add_argument("--mode", choices=["plan", "prepare", "run", "report"], default="run")
             p.add_argument("--shard-index", type=int, default=0)

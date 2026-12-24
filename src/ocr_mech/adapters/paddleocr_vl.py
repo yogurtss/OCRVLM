@@ -81,6 +81,8 @@ class PaddleOCRVLAdapter(BaseAdapter):
                 post=Site(layer),
                 attn=Site(attn),
                 head=Site(attn.o_proj, True),
+                query=Site(attn.q_proj),
+                key=Site(attn.k_proj),
                 value=Site(attn.v_proj),
                 weights=Site(attn, slot=1),
                 mlp=Site(layer.mlp),
@@ -156,6 +158,47 @@ class PaddleOCRVLAdapter(BaseAdapter):
             tensors, tensors["input_ids"].size(1) - 1, mapping, prefix, dict(prompt=prompt)
         )
 
+    def append_ids(self, prepared, ids):
+        """Replay a recorded token prefix without re-tokenizing a decoded string."""
+        if prepared.query + 1 != prepared.meta["prompt"]:
+            raise ValueError("Expected prompt-only input")
+        args = prepared.tensors.copy()
+        tail = args["input_ids"].new_tensor([ids])
+        args["input_ids"] = torch.cat((args["input_ids"], tail), dim=1)
+        args["attention_mask"] = torch.ones_like(args["input_ids"])
+        args["mm_token_type_ids"] = F.pad(args["mm_token_type_ids"], (0, len(ids)))
+        return PreparedInput(
+            args,
+            prepared.query + len(ids),
+            prepared.mapping,
+            self.processor.decode(ids),
+            dict(prompt=prepared.meta["prompt"]),
+        )
+
+    def text_only(self, prepared):
+        messages = [
+            dict(role="user", content=[dict(type="text", text=self.config["prompts"]["text"])])
+        ]
+        prompt = self.processor.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True
+        )
+        tail = prepared.tensors["input_ids"][:, prepared.meta["prompt"] :]
+        ids = torch.cat([tail.new_tensor([self.encode(prompt)]), tail], dim=1)
+        # Use ordinary positions even if an earlier image forward cached mRoPE deltas.
+        pos = torch.arange(ids.size(1), device=ids.device).view(1, 1, -1).expand(3, 1, -1)
+        return (
+            self.model(
+                input_ids=ids,
+                attention_mask=torch.ones_like(ids),
+                position_ids=pos,
+                use_cache=False,
+                logits_to_keep=1,
+            )
+            .logits[0, -1]
+            .float()
+            .cpu()
+        )
+
     def run_model(self, prepared):
         return self.model(**prepared.tensors, use_cache=False, logits_to_keep=1).logits[0, -1]
 
@@ -198,9 +241,14 @@ class PaddleOCRVLAdapter(BaseAdapter):
             output_logits=True,
         )
         same_logits(out.logits[0][0].float(), self.run_model(prepared).float(), self.atol)
-        return self.processor.decode(
-            out.sequences[0, prepared.meta["prompt"] :], skip_special_tokens=True
+        ids = out.sequences[0, prepared.meta["prompt"] :].tolist()
+        eos = self.model.generation_config.eos_token_id
+        ended = ids[-1] in (eos if isinstance(eos, list) else [eos])
+        prepared.meta.update(
+            generated_ids=ids[:-1] if ended else ids,
+            truncated=not ended and len(ids) >= self.config["generation"]["max_new_tokens"],
         )
+        return self.processor.decode(ids, skip_special_tokens=True)
 
     def target_rollout(self, prepared, edits):
         # Greedy from the prompt. Conditional patch fires once on an exact token prefix.

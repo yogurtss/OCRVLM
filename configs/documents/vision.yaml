@@ -1,0 +1,12 @@
+extends: smoke.yaml
+output_root: runs/doc_vision
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [main]
+  styles: [clear, small, global, mild, medium, strong, severe, mask]
+  patch_styles: [clear, small, global, mild, medium, strong, severe, mask]
+  patch_controls: true
+  heads: [4, 13, 12, 2]
+  patch_states: [middle, normal]

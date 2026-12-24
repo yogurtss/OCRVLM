@@ -1,0 +1,9 @@
+extends: smoke.yaml
+output_root: runs/doc_types
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [types]
+  articles: 3
+  patch_states: [edit]

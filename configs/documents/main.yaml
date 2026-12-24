@@ -1,0 +1,11 @@
+extends: smoke.yaml
+output_root: runs/doc_main
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [main]
+  articles: 30
+  styles: [clear, small, local]
+  patch_styles: [clear, small, local]
+  patch_states: [middle, early, late, n3, n5, n10]

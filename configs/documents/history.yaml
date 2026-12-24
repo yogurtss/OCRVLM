@@ -1,0 +1,10 @@
+extends: smoke.yaml
+output_root: runs/doc_history
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [history]
+  articles: 3
+  gaps: [5, 10, 20, 50, 100, 200]
+  patch_states: [A, B, AB]

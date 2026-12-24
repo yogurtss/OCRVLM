@@ -4,7 +4,7 @@
 
 **生成式 OCR 在视觉证据与语言先验冲突时，会照着读，还是顺手改写？**
 
-[服务器指南](docs/SERVER_RUNS.md) · [实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [中文错序案例](docs/READING_ORDER.md) · [印刷体复现](docs/records/2026-12-24-print.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
+[长段落与跨字形实验](docs/DOCUMENT_EXPERIMENTS.md) · [服务器指南](docs/SERVER_RUNS.md) · [实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [中文错序案例](docs/READING_ORDER.md) · [印刷体复现](docs/records/2026-12-24-print.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-frozen%20weights-EE4C2C)

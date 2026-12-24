@@ -9,7 +9,16 @@ def positions(name, prepared, length):
         target = mapping.raw
     elif name.startswith("projector"):
         target = mapping.merged
-    elif name.startswith("value"):
+    elif name.endswith(":all"):
+        return list(range(length))
+    elif name.endswith(":visual"):
+        target = mapping.target
+    elif name.endswith(":far"):
+        outside = [i for i in mapping.image_ids if i not in mapping.target]
+        return sorted(outside, key=lambda i: -min(abs(i - j) for j in mapping.target))[
+            : len(mapping.target)
+        ]
+    elif name.startswith(("value", "key")):
         return list(mapping.target)
     else:
         return [prepared.query]

@@ -1,0 +1,10 @@
+extends: smoke.yaml
+output_root: runs/doc_remote
+study:
+  experiments: [remote]
+  articles: 1
+  styles: [clear]
+  patch_styles: [clear]
+  patch_states: [middle, before, after, both]
+  guard: 12
+  window: 3

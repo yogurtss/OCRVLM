@@ -1,0 +1,10 @@
+extends: smoke.yaml
+output_root: runs/doc_context
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [context]
+  styles: [clear, mild, medium, strong, severe, mask]
+  patch_styles: [clear, mild, medium, strong, severe, mask]
+  patch_states: [A, B]

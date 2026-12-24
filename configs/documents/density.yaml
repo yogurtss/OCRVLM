@@ -1,0 +1,9 @@
+extends: smoke.yaml
+output_root: runs/doc_density
+study:
+  window: 10
+  trace_groups: null
+  patch_groups: null
+  experiments: [density]
+  articles: 5
+  patch_states: [middle, n2, n5, n10, n20]

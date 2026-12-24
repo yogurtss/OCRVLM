@@ -1,0 +1,7 @@
+extends: main.yaml
+output_root: runs/doc_long_smoke
+study:
+  articles: 1
+  styles: [clear]
+  window: 2
+  patch_states: [middle]
