@@ -108,6 +108,11 @@ def diagnose(model, batch, rows, route=False):
 
 def matched_pair(ids, tags):
     """Locate the first repeated same-column decision using the generated grid only."""
+    return next(matched_pairs(ids, tags), None)
+
+
+def matched_pairs(ids, tags):
+    """Yield all eligible repeated decisions, updating history on the original grid."""
     row = col = 0
     previous = {}
     for i, t in enumerate(ids):
@@ -123,12 +128,11 @@ def matched_pair(ids, tags):
                 # Require a new anchor between vertical continuations.
                 options = {ids[j], t}
                 if tags["lcel"] in options and tags["ucel"] not in options:
-                    return j, i, (tags["ecel"], tags["lcel"])
+                    yield j, i, (tags["ecel"], tags["lcel"])
                 if tags["lcel"] not in options and row > r + 1:
-                    return j, i, (tags["ecel"], tags["ucel"])
+                    yield j, i, (tags["ecel"], tags["ucel"])
             previous[col] = (row, i)
         col += 1
-    return None
 
 
 def rerank_table(model, batch, ids):
