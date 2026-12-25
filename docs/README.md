@@ -1,6 +1,6 @@
 # OCR 研究文档
 
-[dev 分支方法清单、数据迁移与多卡批量测试](DEV_MATRIX.md)
+[dev 分支方法清单、数据迁移与多卡批量测试](DEV_MATRIX.md) · [YAML 配置、抽样与实验追溯](EXPERIMENT_TRACKING.md)
 
 [项目首页与安装](../README.md) · [**DS-DCD+ 三任务统一去偏**](records/2026-12-25-ds-dcd-unified.md) · [对比解码消融与算法改进](records/2026-12-25-hncd-v2-ablation.md) · [结果复核](records/2026-12-24-review.md) · [表格结构研究方案](TABLE_STRUCTURE_RESEARCH.md)
 

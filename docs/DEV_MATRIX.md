@@ -1,6 +1,6 @@
 # dev 分支的 OCR 方法与服务器批量测试
 
-[统一入口](../scripts/run_matrix.py) · [配置与参数](../configs/server.yaml) · [原始实验记录](README.md) · [分阶段机制实验](SERVER_RUNS.md)
+[统一入口](../scripts/run_matrix.py) · [配置与参数](../configs/server.yaml) · [原始实验记录](README.md) · [分阶段机制实验](SERVER_RUNS.md) · [YAML 配置、抽样与实验追溯](EXPERIMENT_TRACKING.md)
 
 ## 建议先跑哪组
 
@@ -122,7 +122,7 @@ python scripts/run_matrix.py --suites dev,mini,full,cf,real,context --dry-run
 | `context` | 160 | 家族 4–7 的 128 个嵌套公式、32 个跨行表格。 |
 | `virgin` / `virgin_v2` | 240 / 232 | 历史盲测子集，已用于研究。`mini`、`virgin` 和 `virgin_v2` 的组均包含在 `full` 内，不合并统计。 |
 
-**接入自有大清单**时，在 `configs/server.yaml` 的 `suites` 下加一项，`manifest` 与 `exclude` 相对 `bench_root`。文件为逐行 JSON，要求唯一 `sample_id`、文档级 `group_id`、`image`、`source`、`task`、`quadrant` 和 `gt`。`task` 为 `text/table/formula/document`。正常清晰与退化图分别使用 `Q2_normal_clear`、`Q3_degraded_normal`。异常图用 `Q1_faithful` 并提供 `spans` 列表，每项包含 `visible` 和 `prior`，允许无整图真值。无片段的结构反事实图仅计表格指标。英语补充 `lang: en`。固定模型参数后可在 `models` 下添加已有架构的其它快照，使用不同名称。新增架构需要接入适配器和验证网格与缓存。
+**接入自有大清单**时，可用 `--dataset-config` 加载[数据 YAML](../configs/datasets/server_example.yaml)。其中 `manifest`、`image_root` 与 `exclude` 相对套件 `root`，缺省时相对 `bench_root`。详见[挂载、分组抽样和复跑示例](EXPERIMENT_TRACKING.md)。文件为逐行 JSON，要求唯一 `sample_id`、文档级 `group_id`、`image`、`source`、`task`、`quadrant` 和 `gt`。`task` 为 `text/table/formula/document`。正常清晰与退化图分别使用 `Q2_normal_clear`、`Q3_degraded_normal`。异常图用 `Q1_faithful` 并提供 `spans` 列表，每项包含 `visible` 和 `prior`，允许无整图真值。无片段的结构反事实图仅计表格指标。英语补充 `lang: en`。固定模型参数后可在 `models` 下添加已有架构的其它快照，使用不同名称。新增架构需要接入适配器和验证网格与缓存。
 
 ## HNSD 和五个训练对照
 
@@ -147,6 +147,8 @@ CUDA_VISIBLE_DEVICES=0,1 python scripts/run_matrix.py --suites full --models pad
 `--lora-root` 会同时测基础模型和每个 `<model>/<mode>/final_adapter`，要求本次训练保存的 `training.jsonl` 和 `resolved_config.yaml`。基座路径要和训练时一致。任一适配器的训练组或图片路径和评测重叠时，整次比较停止。默认训练配置在 full 不存在时会回退到 mini 训练池，做正式实验前请核对 `train_hnsd.py --dry-run` 的实际路径。
 
 ## 输出与恢复
+
+用 [实验索引与配置快照](EXPERIMENT_TRACKING.md#从一行指标找到原配置) 追溯每次运行。汇总中的 `sample_ratio` 表示数据抽样比例，`ratio` 仍表示相对耗时。
 
 - 默认 `runs/server/summary.csv` 和 `summary.md` 汇总本次命令选中的组合。各模型目录有 `run.json`、分片、合并后的逐图 JSONL 和各方法的 `.score.json`。多个独立作业请指定不同 `--output-root`。
 - `recall` 对异常片段计数，`clear_text_cer` 和 `degraded_text_cer` 仅算正常文字。`clear_cer` 和 `degraded_cer` 沿用旧综合口径，受 HTML/OTSL 差异影响。跨架构优先看分任务指标、`teds`、`teds_s`、`formula_cer`。公式规范化是字符串规则，无法判定数学等价。无分母的汇总格留空。`context` 的事件命中数按类型写入评分 JSON，表格事件仅解析 Paddle OTSL。

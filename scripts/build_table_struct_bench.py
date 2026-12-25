@@ -19,20 +19,19 @@ import json
 import os
 from pathlib import Path
 import random
-import re
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-BENCH_ROOT = REPO_ROOT / "data" / "benchmarks"
+BENCH_ROOT = (REPO_ROOT / os.getenv("OCR_BENCH_ROOT", "data/benchmarks")).resolve()
 RAW_OMNI = BENCH_ROOT / "raw" / "OmniDocBench"
 OUT_ROOT = BENCH_ROOT / "table_struct"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from build_mini_suite import omni_doc_group, poly_to_bbox, safe_crop_filename
+from build_mini_suite import omni_doc_group, poly_to_bbox, safe_crop_filename  # noqa: E402
 
 
 def resolve_cjk_font() -> Path:

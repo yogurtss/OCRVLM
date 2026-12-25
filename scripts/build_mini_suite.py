@@ -29,6 +29,7 @@ import csv
 import difflib
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -38,7 +39,7 @@ from PIL import Image
 from scipy import ndimage
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-BENCH_ROOT = REPO_ROOT / "data" / "benchmarks"
+BENCH_ROOT = (REPO_ROOT / os.getenv("OCR_BENCH_ROOT", "data/benchmarks")).resolve()
 RAW_ROOT = BENCH_ROOT / "raw"
 OUT_ROOT = BENCH_ROOT / "mini_suite"
 CROPS_DIR = OUT_ROOT / "crops"
@@ -923,7 +924,7 @@ def build_synth_ctrl():
             if not img_abs.exists():
                 continue
 
-            img_ref = "../../" + str(img_abs.relative_to(REPO_ROOT))
+            img_ref = os.path.relpath(img_abs, BENCH_ROOT)
             split = "mini_lock" if r["split"] == "heldout" else "mini_dev"
             spans = []
             if quadrant == "Q1_faithful":

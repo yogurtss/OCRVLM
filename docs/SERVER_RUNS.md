@@ -1,6 +1,6 @@
 # 服务器实验指南
 
-[dev 分支方法清单、数据迁移与多卡批量测试](DEV_MATRIX.md)
+[dev 分支方法清单、数据迁移与多卡批量测试](DEV_MATRIX.md) · [YAML 配置、抽样与实验追溯](EXPERIMENT_TRACKING.md)
 
 [安装与依赖](../README.md#快速开始) · [中文印刷体复现记录](records/2026-12-24-print.md) · [机制实验协议](EXPERIMENT_PROTOCOL.md)
 

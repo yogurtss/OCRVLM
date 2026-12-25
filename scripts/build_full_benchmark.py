@@ -13,15 +13,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import random
 import sys
 from pathlib import Path
-import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-import build_mini_suite as bms
+import build_mini_suite as bms  # noqa: E402
 
 
 def sha256_file(path: Path) -> str:
@@ -38,11 +38,29 @@ def load_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.open(encoding="utf8") if line.strip()]
 
 
-def build_from_config(cfg_path: Path) -> Path:
-    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf8"))
+def build_from_config(cfg_path: Path, bench_root: Path | None = None) -> Path:
+    from run_hncd_config import load_config
+
+    cfg = load_config(cfg_path)
+    original = (REPO_ROOT / cfg.get("bench_root", "data/benchmarks")).resolve()
+    root = (REPO_ROOT / (bench_root or os.getenv("OCR_BENCH_ROOT") or original)).resolve()
+
+    def relocate(name):
+        path = (REPO_ROOT / name).resolve()
+        return root / path.relative_to(original) if path.is_relative_to(original) else path
+
+    previous = bms.BENCH_ROOT, bms.RAW_ROOT, bms.OUT_ROOT, bms.CROPS_DIR
+    try:
+        bms.BENCH_ROOT, bms.RAW_ROOT = root, root / "raw"
+        return build(cfg_path, cfg, relocate)
+    finally:
+        bms.BENCH_ROOT, bms.RAW_ROOT, bms.OUT_ROOT, bms.CROPS_DIR = previous
+
+
+def build(cfg_path, cfg, relocate):
     db = cfg.get("dataset_build", {})
     profile = db.get("profile", "full")
-    manifest_path = (REPO_ROOT / cfg["manifest"]).resolve()
+    manifest_path = relocate(cfg["manifest"])
     out_root = manifest_path.parent
     crops_dir = out_root / "crops"
 
@@ -55,7 +73,7 @@ def build_from_config(cfg_path: Path) -> Path:
     extra_disjoint: list[tuple[str, list[dict]]] = []
     exclude_groups: set[str] = set()
     for rel_p in exclude_paths:
-        abs_p = (REPO_ROOT / rel_p).resolve()
+        abs_p = relocate(rel_p)
         recs = load_jsonl(abs_p)
         if not recs:
             raise ValueError(f"Missing or empty exclusion manifest {abs_p}. Build mini first.")
@@ -63,7 +81,7 @@ def build_from_config(cfg_path: Path) -> Path:
         exclude_groups.update(r["group_id"] for r in recs)
 
     # Also ensure train_pool never overlaps frozen mini_paddle_lock.jsonl if present
-    mini_lock_path = (REPO_ROOT / "data/benchmarks/mini_suite/mini_paddle_lock.jsonl").resolve()
+    mini_lock_path = bms.BENCH_ROOT / "mini_suite/mini_paddle_lock.jsonl"
     mini_lock_groups: set[str] = set()
     if profile != "mini" and mini_lock_path.exists():
         mini_lock_groups = {r["group_id"] for r in load_jsonl(mini_lock_path)}
@@ -140,8 +158,9 @@ def build_from_config(cfg_path: Path) -> Path:
 def main():
     parser = argparse.ArgumentParser(description="Build full/custom benchmark manifests from a YAML config.")
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--bench-root", type=Path)
     args = parser.parse_args()
-    build_from_config(args.config)
+    build_from_config(args.config, args.bench_root)
 
 
 if __name__ == "__main__":

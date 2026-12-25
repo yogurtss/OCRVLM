@@ -182,6 +182,9 @@ def worker(cfg, matrix, suites, rank, count, gpu):
                             method,
                             {k: v[sid] for k, v in deps.items()},
                         )
+                        pred.update(
+                            {k: cfg["provenance"][k] for k in ("experiment_id", "config_sha256")}
+                        )
                         print(json.dumps(pred, ensure_ascii=False), file=out, flush=True)
                         if i % 50 == 0:
                             print(f"[{rank}/{count}] {name} {method} {i}/{len(rows)}", flush=True)

@@ -2,8 +2,9 @@
 """Batch frozen OCR experiments. All paths are relative to the repository root."""
 
 import argparse
-from collections import Counter
 import csv
+from hashlib import sha256
+import shutil
 from functools import lru_cache
 import json
 import multiprocessing
@@ -15,8 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import eval_mini_suite as scoring
 from run_hncd_config import load_config
-from ocr_mech.config import save
+from ocr_mech.config import digest, save
 from ocr_mech.data.server import (
+    check_ratio,
+    composition,
+    sample_groups,
     limit_per_task,
     read_rows,
     render_suite,
@@ -24,20 +28,66 @@ from ocr_mech.data.server import (
     write_rows,
 )
 from ocr_mech.experiments.matrix import bind_run, choose, merge, plan, worker
+from ocr_mech.experiments.records import provenance, record_run, snapshot_config
 from ocr_mech.metrics.formula_metrics import formula_canon_cer
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def prepare(cfg, args, suite, matrix, count):
-    root = Path(cfg["bench_root"]).resolve()
+def configure_data(cfg, args):
+    if args.dataset_config:
+        data = load_config(args.dataset_config)
+        unknown = data.keys() - {"bench_root", "suites", "ratio", "seed"}
+        if unknown:
+            raise ValueError(f"Unknown dataset options: {sorted(unknown)}")
+        cfg["suites"].update(data.pop("suites", {}))
+        cfg.update(data)
+    if args.bench_root:
+        cfg["bench_root"] = str(args.bench_root)
+    cfg["seed"] = int(args.seed if args.seed is not None else cfg["seed"])
+    names = choose(args.suites, cfg["suites"])
+    if args.manifest or args.image_root:
+        if len(names) != 1:
+            raise ValueError("--manifest / --image-root require exactly one suite")
+        spec = cfg["suites"][names[0]]
+        if args.manifest:
+            spec["manifest"] = str(args.manifest)
+            spec.pop("build", None)
+            spec.pop("generate", None)
+        if args.image_root:
+            spec["image_root"] = str(args.image_root)
+    for key in names:
+        spec = cfg["suites"][key]
+        spec["seed"] = int(args.seed if args.seed is not None else spec.get("seed", cfg["seed"]))
+        spec["ratio"] = check_ratio(
+            args.ratio if args.ratio is not None else spec.get("ratio", cfg.get("ratio", 1))
+        )
+    return names
+
+
+def prepare(cfg, args, suite, matrix, count, record):
     spec = cfg["suites"][suite]
-    manifest = root / spec["manifest"]
+    root = (Path(cfg["bench_root"]) / spec.get("root", ".")).resolve()
+    image_root = (root / spec.get("image_root", ".")).resolve()
+    manifest = (root / spec["manifest"]).resolve()
     excludes = [root / path for path in spec.get("exclude", [])]
+    seed = spec["seed"]
+    ratio = spec["ratio"]
+    rates = spec.get("source_ratios", {})
     for name in matrix:
         if "training_manifest" in cfg["models"][name]:
             excludes.append(Path(cfg["models"][name]["training_manifest"]))
     dest = Path(args.output_root or cfg["output_root"]) / suite
+    selection = dict(
+        manifest=str(manifest),
+        image_root=str(image_root),
+        seed=seed,
+        ratio=ratio,
+        source_ratios=rates,
+    )
+    if ratio != 1 or rates or seed != 20261224:
+        signature = sha256(json.dumps(selection, sort_keys=True).encode()).hexdigest()[:12]
+        dest /= f"ratio_{ratio:g}_{signature}"
     if args.limit_per_task:
         dest /= f"per_task_{args.limit_per_task}"
     if not manifest.is_file() and not args.merge_only and not args.dry_run:
@@ -47,35 +97,51 @@ def prepare(cfg, args, suite, matrix, count):
             from build_full_benchmark import build_from_config
 
             build = Path(spec["build"])
-            if root != (ROOT / "data/benchmarks").resolve():
-                raise ValueError("Prebuild custom manifests when overriding bench_root")
-            if not (ROOT / load_config(build)["manifest"]).exists():
-                build_from_config(build)
+            build_cfg = load_config(build)
+            target = root / Path(build_cfg["manifest"]).relative_to(build_cfg["bench_root"])
+            if not target.exists():
+                build_from_config(build, bench_root=root)
     if not manifest.is_file() and args.dry_run:
         print(f"{suite}: missing {manifest}, builder={spec.get('generate') or spec.get('build')}")
         return
-    rows = validate_manifest(manifest, root, excludes, check_images=not args.merge_only)
-    rows = limit_per_task(rows, args.limit_per_task)
+    original = validate_manifest(manifest, image_root, excludes, check_images=not args.merge_only)
+    rows = limit_per_task(sample_groups(original, seed, ratio, rates), args.limit_per_task)
+    if (
+        image_root != (ROOT / "data/benchmarks").resolve()
+        or image_root != Path(cfg["bench_root"]).resolve()
+    ):
+        rows = [dict(row, image=str((image_root / row["image"]).resolve())) for row in rows]
+    before, selected = composition(original), composition(rows)
     print(
-        f"{suite}: {len(rows)} samples {dict(Counter(r['task'] for r in rows))}, "
+        f"{suite}: {len(rows)} samples {selected['tasks']}, "
+        f"{selected['groups']}/{before['groups']} groups (ratio={ratio}, seed={seed}), "
         f"{sum(map(len, matrix.values())) * len(rows)} predictions -> {dest}",
         flush=True,
     )
     if args.dry_run:
         return
+    record["datasets"][suite] = dict(
+        selection,
+        before=before,
+        selected=selected,
+        source_sha256=digest(manifest),
+        excluded=[str(p) for p in excludes],
+        output=str(dest),
+    )
     snapshot = dest / "manifest.jsonl"
     if snapshot.exists():
         if read_rows(snapshot) != rows:
             raise ValueError(f"Inputs changed in {snapshot}. Choose another --output-root")
     elif not args.merge_only:
         write_rows(snapshot, rows)
+    record["datasets"][suite]["selected_sha256"] = digest(snapshot)
     if not args.prepare_only:
         for name, methods in matrix.items():
             bind_run(dest / name, cfg, name, methods, snapshot, count, args.merge_only)
     return dest, snapshot
 
 
-def score(manifest, path, baseline, arch):
+def score(manifest, path, baseline, arch, trace):
     sc = scoring.evaluate(manifest, path, baseline)
     preds = {p["sample_id"]: p for p in read_rows(path)}
     formulas = []
@@ -93,6 +159,8 @@ def score(manifest, path, baseline, arch):
             counts = events.setdefault(row["kind"], {"correct": 0, "n": 0})
             counts["correct"] += int(event(row, pred) == row["x"])
             counts["n"] += 1
+    sc["provenance"] = trace
+    sc["prediction_runs"] = sorted({p.get("experiment_id", "legacy") for p in preds.values()})
     sc["context"] = events
     sc["text_cer"] = {k: sum(v) / len(v) if v else None for k, v in text.items()}
     sc["Q_formula"] = dict(
@@ -105,17 +173,18 @@ def score(manifest, path, baseline, arch):
     return sc
 
 
-def summarize(cfg, matrix, suites, count, root):
+def summarize(cfg, matrix, suites, count, root, trace):
     scoring.compute_teds = lru_cache(maxsize=8192)(scoring.compute_teds)
     results = []
     for dest, manifest in suites:
         rows = read_rows(manifest)
+        n_groups = len({row["group_id"] for row in rows})
         for name, methods in matrix.items():
             folder = dest / name
             paths = {m: merge(folder, m, rows, count) for m in methods}
             for method, path in paths.items():
                 base = paths["baseline"] if method != "baseline" else None
-                sc = score(manifest, path, base, cfg["models"][name]["arch"])
+                sc = score(manifest, path, base, cfg["models"][name]["arch"], trace)
                 q1 = sc["Q1_faithful"]["total"]
                 q2 = sc["Q2_normal_clear"]["total"]
                 q3 = sc["Q3_degraded_normal"]["total"]
@@ -123,10 +192,14 @@ def summarize(cfg, matrix, suites, count, root):
                 speed = sc["Q4_efficiency"]
                 results.append(
                     dict(
+                        **trace,
+                        prediction_runs=",".join(sc["prediction_runs"]),
                         suite=str(dest.relative_to(root)),
                         model=name,
                         method=method,
                         n=len(rows),
+                        sample_ratio=cfg["suites"][dest.relative_to(root).parts[0]]["ratio"],
+                        sample_groups=n_groups,
                         spans=q1["spans"],
                         recall=q1["faithful_recall"] if q1["spans"] else None,
                         clear_cer=q2["mean_cer"] if q2["n"] else None,
@@ -147,13 +220,19 @@ def summarize(cfg, matrix, suites, count, root):
         writer = csv.DictWriter(f, fieldnames=results[0])
         writer.writeheader()
         writer.writerows(results)
-    lines = ["| " + " | ".join(results[0]) + " |", "|" + "---|" * len(results[0])]
+    visible = [k for k in results[0] if k not in trace and k != "prediction_runs"]
+    lines = [
+        f"Experiment `{trace['experiment_id']}` · YAML SHA-256 `{trace['config_sha256']}`",
+        "",
+        "| " + " | ".join(visible) + " |",
+        "|" + "---|" * len(visible),
+    ]
     for r in results:
         lines.append(
             "| "
             + " | ".join(
                 "-" if v is None else str(round(v, 5)) if isinstance(v, float) else str(v)
-                for v in r.values()
+                for v in (r[k] for k in visible)
             )
             + " |"
         )
@@ -187,17 +266,28 @@ def add_adapters(cfg, matrix, lora_root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("configs/server.yaml"))
+    parser.add_argument(
+        "--dataset-config", type=Path, help="Overlay dataset paths and sampling settings"
+    )
+    parser.add_argument("--bench-root", type=Path)
+    parser.add_argument("--manifest", type=Path, help="Override the manifest for one suite")
+    parser.add_argument(
+        "--image-root", type=Path, help="Resolve image paths relative to this directory"
+    )
+    parser.add_argument("--ratio", type=float, help="Document group fraction in (0, 1]")
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--tag", help="Short experiment label for the run history")
     parser.add_argument("--models", help="Comma-separated model keys")
-    parser.add_argument("--suites", default="smoke", help="Comma-separated suite keys")
+    parser.add_argument("--suites", help="Comma-separated suite keys")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--methods", help="Comma-separated method keys. Includes baseline.")
-    selection.add_argument("--preset", default="core", help="Method preset or all")
-    parser.add_argument("--limit-per-task", type=int, default=0)
+    selection.add_argument("--preset", help="Method preset or all")
+    parser.add_argument("--limit-per-task", type=int)
     parser.add_argument("--output-root", type=Path)
     parser.add_argument(
         "--lora-root", type=Path, help="Also test <root>/<model>/<mode>/final_adapter"
     )
-    parser.add_argument("--gpus", default=os.environ.get("CUDA_VISIBLE_DEVICES", "0"))
+    parser.add_argument("--gpus")
     stages = parser.add_mutually_exclusive_group()
     stages.add_argument("--dry-run", action="store_true")
     stages.add_argument("--prepare-only", action="store_true")
@@ -205,12 +295,68 @@ def main():
     args = parser.parse_args()
     os.chdir(ROOT)
     cfg = load_config(args.config)
+    defaults = cfg.get("execution", {})
+    args.tag = args.tag or defaults.get("tag")
+    args.suites = args.suites or defaults.get("suites", "smoke")
+    args.models = args.models or defaults.get("models")
+    if not args.methods and not args.preset:
+        args.methods = defaults.get("methods")
+        args.preset = defaults.get("preset", "core")
+    if args.limit_per_task is None:
+        args.limit_per_task = defaults.get("limit_per_task", 0)
+    if not args.gpus:
+        args.gpus = os.environ.get("CUDA_VISIBLE_DEVICES", defaults.get("gpus", "0"))
+    args.gpus = ",".join(map(str, args.gpus)) if isinstance(args.gpus, list) else str(args.gpus)
+    if args.dry_run:
+        execute(cfg, args, {}, None)
+        return
+    stage = "prepare" if args.prepare_only else "merge" if args.merge_only else "evaluate"
+    root = args.output_root or Path(cfg["output_root"])
+    with record_run(root, stage, args.tag) as (record, folder):
+        execute(cfg, args, record, folder)
+
+
+def execute(cfg, args, record, folder):
+    names = configure_data(cfg, args)
     gpus = [v.strip() for v in args.gpus.split(",")]
     if not all(gpus) or len(gpus) != len(set(gpus)) or args.limit_per_task < 0:
-        parser.error("Use distinct GPU IDs and a nonnegative --limit-per-task")
+        raise ValueError("Use distinct GPU IDs and a nonnegative --limit-per-task")
     matrix = plan(cfg, args.models, args.methods, args.preset)
     if args.lora_root:
         add_adapters(cfg, matrix, args.lora_root)
+    if folder:
+        execution = dict(
+            models=",".join(matrix),
+            suites=",".join(names),
+            methods=args.methods,
+            preset=args.preset,
+            gpus=args.gpus,
+            limit_per_task=args.limit_per_task,
+        )
+        active = dict(
+            cfg,
+            execution=execution,
+            output_root=str(args.output_root or cfg["output_root"]),
+            suites={key: cfg["suites"][key] for key in names},
+            models={key: cfg["models"][key] for key in matrix},
+            default_models=list(matrix),
+            matrix=matrix,
+        )
+        files = [args.config, args.dataset_config]
+        files.extend(cfg["suites"][key].get("build") for key in names)
+        for key, model in active["models"].items():
+            if "adapter" in model:
+                adapter = Path(model["adapter"])
+                link = adapter / "experiment.json"
+                if link.is_file():
+                    training = json.loads(link.read_text(encoding="utf8"))
+                    training_config = adapter.parent / "resolved_config.yaml"
+                    if training["config_sha256"] != digest(training_config):
+                        raise ValueError(f"Training configuration changed for {adapter}")
+                    record.setdefault("training_runs", {})[key] = training
+                    files.append(training_config)
+        snapshot_config(record, folder, active, files)
+        cfg["provenance"] = provenance(record)
     paths = {name: cfg["models"][name]["path"] for name in matrix}
     union = set().union(*matrix.values())
     for name, methods in matrix.items():
@@ -218,9 +364,10 @@ def main():
         if skipped:
             print(f"{name} incompatible, skipping {', '.join(skipped)}")
     print(json.dumps(dict(gpus=gpus, models=paths, matrix=matrix), indent=2), flush=True)
-    suites = [
-        prepare(cfg, args, suite, matrix, len(gpus)) for suite in choose(args.suites, cfg["suites"])
-    ]
+    record.update(matrix=matrix, gpus=gpus, limit_per_task=args.limit_per_task)
+    suites = [prepare(cfg, args, suite, matrix, len(gpus), record) for suite in names]
+    if folder:
+        save(folder / "experiment.json", record)
     if args.dry_run or args.prepare_only:
         return
     if not args.merge_only:
@@ -241,7 +388,10 @@ def main():
                 if process.is_alive():
                     process.terminate()
                     process.join()
-    summarize(cfg, matrix, suites, len(gpus), args.output_root or Path(cfg["output_root"]))
+    root = args.output_root or Path(cfg["output_root"])
+    summarize(cfg, matrix, suites, len(gpus), root, provenance(record))
+    for filename in ("summary.csv", "summary.md"):
+        shutil.copyfile(root / filename, folder / filename)
 
 
 if __name__ == "__main__":

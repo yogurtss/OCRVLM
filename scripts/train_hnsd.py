@@ -32,9 +32,11 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from ocr_mech.data.server import write_rows
-from ocr_mech.interventions.spatial_contrast import build_multichar_mask, build_reference_grid
-from ocr_mech.interventions.spatial_distill import hnsd_loss, swap_horizontal_visual_patches
+from ocr_mech.config import digest, save  # noqa: E402
+from ocr_mech.data.server import check_ratio, composition, sample_groups, write_rows  # noqa: E402
+from ocr_mech.experiments.records import provenance, record_run, snapshot_config  # noqa: E402
+from ocr_mech.interventions.spatial_contrast import build_multichar_mask, build_reference_grid  # noqa: E402
+from ocr_mech.interventions.spatial_distill import hnsd_loss, swap_horizontal_visual_patches  # noqa: E402
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 
@@ -92,7 +94,8 @@ def resolve_train_manifest(cfg: dict[str, Any]) -> Path:
 
 
 def load_train_records(manifest: Path, mode: str, exclude_typo_in_zero: bool) -> list[dict]:
-    rows = [json.loads(l) for l in manifest.open(encoding="utf8") if l.strip()]
+    with manifest.open(encoding="utf8") as stream:
+        rows = [json.loads(line) for line in stream if line.strip()]
     if mode in ("hnsd_zero_typo", "plain_sft_notypo") and exclude_typo_in_zero:
         rows = [r for r in rows if not r.get("spans")]
     return [r for r in rows if r.get("gt") and r.get("image")]
@@ -125,6 +128,11 @@ def main():
     parser.add_argument("--mode", type=str, choices=list(ALL_MODES), default=None)
     parser.add_argument("--output-root", type=Path, default=None)
     parser.add_argument("--model-path", help="Override the base checkpoint for a separate training run")
+    parser.add_argument("--bench-root", type=Path)
+    parser.add_argument("--train-manifest", type=Path)
+    parser.add_argument("--ratio", type=float)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--tag")
     parser.add_argument("--dry-run", action="store_true", help="Validate YAML config and dataset counts without GPU")
     args = parser.parse_args()
 
@@ -133,14 +141,41 @@ def main():
     cfg["mode"] = mode
     if args.model_path:
         cfg["model"]["path"] = args.model_path
-    out_root = (REPO_ROOT / (args.output_root or cfg["output_root"]) / mode).resolve()
-    bench_root = (REPO_ROOT / cfg["data"]["bench_root"]).resolve()
+    cfg["output_root"] = str((REPO_ROOT / (args.output_root or cfg["output_root"])).resolve())
+    out_root = Path(cfg["output_root"]) / mode
+    data = cfg["data"]
+    original = (REPO_ROOT / data["bench_root"]).resolve()
+    bench_root = (REPO_ROOT / (args.bench_root or original)).resolve()
+    for key in ("train_manifest", "fallback_train_manifest", "eval_manifest"):
+        if data.get(key):
+            path = Path(data[key])
+            # Older YAML files used paths prefixed with the repository's benchmark root.
+            if not path.is_absolute() and (REPO_ROOT / path).is_relative_to(original):
+                path = (REPO_ROOT / path).relative_to(original)
+            data[key] = str((bench_root / path).resolve())
+    data["bench_root"] = str(bench_root)
+    if args.train_manifest:
+        data["train_manifest"] = str(bench_root / args.train_manifest)
+        data.pop("fallback_train_manifest", None)
     train_manifest = resolve_train_manifest(cfg)
-    exclude_typo = bool(cfg["data"].get("exclude_typo_in_zero_typo_mode", True))
+    data["train_manifest"] = str(train_manifest)
+    data.pop("fallback_train_manifest", None)
+    if args.seed is not None:
+        cfg["training"]["seed"] = args.seed
+    seed = int(cfg["training"]["seed"])
+    ratio = check_ratio(args.ratio if args.ratio is not None else data.get("ratio", 1))
+    data["ratio"] = ratio
+    exclude_typo = bool(data.get("exclude_typo_in_zero_typo_mode", True))
     mode_hparams = resolve_mode_hyperparams(mode, cfg["hnsd"])
 
+    cfg["mode_effective"] = mode_hparams
+
+    def selection():
+        rows = load_train_records(train_manifest, mode, exclude_typo)
+        return rows, sample_groups(rows, seed, ratio, data.get("source_ratios"))
+
     if args.dry_run:
-        n_rows = len(load_train_records(train_manifest, mode, exclude_typo)) if train_manifest.exists() else 0
+        n_rows = len(selection()[1]) if train_manifest.exists() else 0
         summary = {
             "experiment_name": cfg.get("experiment_name"),
             "mode": mode,
@@ -149,13 +184,33 @@ def main():
             "hnsd": cfg["hnsd"],
             "lora": cfg["lora"],
             "train_manifest": str(train_manifest),
-            "train_samples": n_rows,
+            "train_samples": n_rows, "ratio": ratio, "seed": seed,
             "align_augmentation": bool(cfg["hnsd"].get("align_augmentation", True)),
             "output_root": str(out_root),
         }
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return
 
+    with record_run(out_root, "train", args.tag or cfg.get("tag")) as (record, folder):
+        snapshot_config(record, folder, cfg, [args.config])
+        original_rows, rows = selection()
+        records = [dict(row, image=str((bench_root / row["image"]).resolve())) for row in rows]
+        record["datasets"]["train"] = dict(
+            manifest=str(train_manifest), source_sha256=digest(train_manifest), seed=seed,
+            ratio=ratio, source_ratios=data.get("source_ratios", {}), before=composition(original_rows), selected=composition(records),
+        )
+        if (out_root / "final_adapter").exists():
+            raise FileExistsError(f"Adapter already exists in {out_root}. Use a new --output-root")
+        write_rows(out_root / "training.jsonl", records)
+        record["datasets"]["train"]["selected_sha256"] = digest(out_root / "training.jsonl")
+        (out_root / "resolved_config.yaml").write_bytes((folder / "resolved.yaml").read_bytes())
+        save(folder / "experiment.json", record)
+        train(cfg, mode_hparams, records, out_root, record)
+        save(out_root / "final_adapter" / "experiment.json", provenance(record))
+
+
+def train(cfg, mode_hparams, records, out_root, record):
+    bench_root = Path(cfg["data"]["bench_root"])
     import torch
     from PIL import Image
     from transformers import AutoModelForImageTextToText, AutoProcessor, get_cosine_schedule_with_warmup
@@ -172,14 +227,6 @@ def main():
     rng = random.Random(seed)
     torch.manual_seed(seed)
     swap_gen = torch.Generator(device="cpu").manual_seed(seed + 17)
-
-    records = load_train_records(train_manifest, mode, exclude_typo)
-    if not records:
-        raise ValueError(f"No usable training records in {train_manifest}")
-
-    out_root.mkdir(parents=True, exist_ok=True)
-    write_rows(out_root / "training.jsonl", records)
-    (out_root / "resolved_config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf8")
 
     device = tcfg.get("device", "cuda:0")
     mpath = mcfg["path"]
@@ -225,7 +272,7 @@ def main():
 
     epochs = int(tcfg.get("epochs", 3))
     grad_accum = int(tcfg.get("grad_accum_steps", 8))
-    total_opt_steps = max(1, (len(records) * epochs) // grad_accum)
+    total_opt_steps = max(1, (len(records) * epochs + grad_accum - 1) // grad_accum)
     optimizer = torch.optim.AdamW(
         [p for p in model.parameters() if p.requires_grad],
         lr=float(tcfg.get("lr", 5e-5)),
@@ -267,7 +314,6 @@ def main():
         order = list(records)
         rng.shuffle(order)
         for rec in order:
-            global_step += 1
             img = Image.open((bench_root / rec["image"]).resolve()).convert("RGB")
             # Identical RNG draw across all modes when align_augmentation=True (eliminates augmentation confound!)
             deg_draw = rng.random()
@@ -374,6 +420,7 @@ def main():
                     max_gain_clip=max_gain_clip,
                 )
 
+            global_step += 1
             (loss / grad_accum).backward()
 
             if global_step % grad_accum == 0:
@@ -385,6 +432,7 @@ def main():
 
                 if opt_step % int(tcfg.get("log_every_steps", 20)) == 0:
                     entry = {
+                        "experiment_id": record["id"], "config_sha256": record["config_sha256"],
                         "epoch": epoch,
                         "opt_step": opt_step,
                         "lr": round(scheduler.get_last_lr()[0], 8),
@@ -401,6 +449,17 @@ def main():
                     ckpt = out_root / f"checkpoint-{opt_step}"
                     model.save_pretrained(ckpt)
 
+    if global_step == 0:
+        raise ValueError("No training samples fit max_seq_len")
+    remainder = global_step % grad_accum
+    if remainder:
+        for param in model.parameters():
+            if param.grad is not None:
+                param.grad.mul_(grad_accum / remainder)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), float(tcfg.get("max_grad_norm", 1.0)))
+        optimizer.step()
+        opt_step += 1
+    record.update(used_examples=global_step, optimizer_steps=opt_step, last_metrics=metrics)
     final_dir = out_root / "final_adapter"
     model.save_pretrained(final_dir)
     print(f"Saved final LoRA adapter to {final_dir}", flush=True)

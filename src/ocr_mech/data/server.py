@@ -97,3 +97,68 @@ def limit_per_task(rows, limit):
             selected.append(row)
             seen[task] += 1
     return selected
+
+
+def check_ratio(value, allow_zero=False):
+    """Accept YAML numbers and expanded environment variables."""
+    ratio = float(value)
+    if isinstance(value, bool) or not 0 <= ratio <= 1 or (ratio == 0 and not allow_zero):
+        raise ValueError(f"Invalid sampling ratio: {value!r}")
+    return ratio
+
+
+def sample_groups(rows, seed, ratio=1.0, source_ratios=None):
+    """Subsample complete groups, deterministically and independently of manifest order."""
+    from hashlib import sha256
+    from math import ceil
+    from decimal import Decimal
+
+    ratio = check_ratio(ratio)
+    rates = {key: check_ratio(value, True) for key, value in (source_ratios or {}).items()}
+    if not rows:
+        raise ValueError("No eligible rows to sample")
+    if ratio == 1 and not rates:
+        return rows
+    sources = defaultdict(set)
+    for row in rows:
+        sources[row["group_id"]].add(row["source"])
+    unknown = rates.keys() - {row["source"] for row in rows}
+    if unknown:
+        raise ValueError(f"Unknown sampling sources: {sorted(unknown)}")
+
+    def ranked(groups, fraction, source_filter=False):
+        def key(group):
+            key_data = [seed, group]
+            if source_filter:
+                key_data.append("source")
+            return sha256(json.dumps(key_data).encode()).digest()
+
+        return sorted(groups, key=key)[: ceil(len(groups) * Decimal(str(fraction)))]
+
+    # Paired clear and camera pages can have distinct source labels.
+    buckets = defaultdict(list)
+    for group, labels in sources.items():
+        overrides = tuple(sorted(rates.keys() & labels))
+        if len({rates[label] for label in overrides}) > 1:
+            raise ValueError(f"Conflicting source ratios for paired group {group}: {overrides}")
+        buckets[overrides].append(group)
+    candidates = []
+    for labels, groups in buckets.items():
+        candidates.extend(
+            ranked(groups, rates[labels[0]], source_filter=True) if labels else groups
+        )
+    selected = set(ranked(candidates, ratio))
+    if not selected:
+        raise ValueError("Sampling removed all groups")
+    return [row for row in rows if row["group_id"] in selected]
+
+
+def composition(rows):
+    from collections import Counter
+
+    return dict(
+        rows=len(rows),
+        groups=len({row["group_id"] for row in rows}),
+        tasks=dict(Counter(r["task"] for r in rows)),
+        sources=dict(Counter(r["source"] for r in rows)),
+    )

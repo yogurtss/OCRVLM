@@ -15,7 +15,7 @@
 
 ## dev 分支服务器批量评测
 
-[方法清单与服务器操作](docs/DEV_MATRIX.md) · [模型、数据集和方法配置](configs/server.yaml) · [统一入口](scripts/run_matrix.py)
+[方法清单与服务器操作](docs/DEV_MATRIX.md) · [模型、数据集和方法配置](configs/server.yaml) · [统一入口](scripts/run_matrix.py) · [YAML 配置与实验追溯](docs/EXPERIMENT_TRACKING.md)
 
 支持 PaddleOCR-VL 1.6 / 1.8、OvisOCR3 和显式启用的本地 OXR-1.0。按模型过滤不兼容的方法，每张 GPU 处理不同样本。安装依赖并设置本地 CJK 字体后，先用合成图检查流程。真实数据与权重需单独准备。
 
@@ -24,6 +24,8 @@ python scripts/run_matrix.py --models paddle16 --suites smoke --limit-per-task 1
 python scripts/run_matrix.py --suites full --preset all --dry-run
 CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset core
 ```
+
+用 `OCR_BENCH_ROOT` 指向挂载目录，或复制[带注释的数据 YAML](configs/datasets/server_example.yaml) 设置各套件的路径与保留比例。传 `--ratio 0.1` 按文档组抽取 10%。每次评分在 `runs/server/experiments/<id>/` 归档配置、报告和指标，可用 `summary.csv` 中的实验编号和 SHA-256 核对。
 
 ## 当前进展
 

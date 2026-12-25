@@ -1,0 +1,30 @@
+# 用法：python scripts/run_matrix.py --dataset-config configs/datasets/server_example.yaml --suites pilot --dry-run
+# 本文件与 configs/server.yaml 合用，只替换同名套件的完整定义，未提到的套件保留。
+# 相对路径从仓库根目录开始。可用环境变量挂载数据，也可直接写绝对路径。
+bench_root: ${OCR_BENCH_ROOT:-data/benchmarks}
+seed: 20261224
+ratio: 1.0
+suites:
+  # 一次批跑三个规模时指定 --suites full10,full50,full。
+  # 这里复用同一清单及排除规则。full 沿用主配置，默认选中 100%。
+  full10: &full_subset
+    manifest: full_suite/full_paddle_eval.jsonl
+    exclude: [mini_suite/mini_paddle_dev.jsonl, full_suite/full_train_pool.jsonl]
+    ratio: 0.1
+  full50:
+    <<: *full_subset
+    ratio: 0.5
+  # 从 full 拿一个试验子集。先保留一半 CHAOS 组，其他来源全部保留。
+  # 再从剩余的文档组中选择 10%。这是保留比例，不会将不同来源强制配平。
+  pilot:
+    <<: *full_subset
+    source_ratios: {chaos_bench_block: 0.5, viscgec: 1.0}
+  # 自有数据示例。root 相对 bench_root，也可写绝对路径。
+  # 清单位于 root/splits/。每行 image 从 root/images/ 开始解析。
+  # 排除清单和测试清单共用 image_root，按组和图片路径同时检查。
+  custom:
+    root: ${OCR_CUSTOM_ROOT:-/datasets/my_ocr}
+    manifest: splits/test.jsonl
+    image_root: images
+    exclude: [splits/train.jsonl, splits/dev.jsonl]
+    ratio: 0.25

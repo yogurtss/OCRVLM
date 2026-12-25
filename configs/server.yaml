@@ -1,22 +1,45 @@
-# Paths are relative to the repository. Use a new output_root after changing inputs.
+# 服务器批评测主配置。相对路径从仓库根目录解析，命令行同名参数优先。
+# 每次运行的 YAML、指标和状态保存在 output_root/experiments/<实验编号>/。
+# 配置文件会原样归档，请勿写入令牌或密码。不同并发作业使用独立输出目录。
 output_root: runs/server
-bench_root: data/benchmarks
-seed: 20261224
+# 只迁移数据时，在服务器设置 OCR_BENCH_ROOT 即可，模型位置在下方单独指定。
+bench_root: ${OCR_BENCH_ROOT:-data/benchmarks}
+# 按 group_id 无放回抽样，比例范围 (0, 1]。例：0.1 选 10% 文档组，成对图不拆开。
+# 每套数据还可单独指定 ratio、seed 和 source_ratios，详见 datasets/server_example.yaml。
+ratio: 1.0
+seed: 20261224  # 控制抽样顺序及推理种子。相同种子下增大比例会包含原有组。
+
+# 直接运行 python scripts/run_matrix.py --config configs/server.yaml 使用以下设置。
+execution:
+  suites: [smoke]          # 可改为 [dev, full]。正式比较请分开报告各套件。
+  preset: core             # 可选 all 或 presets 中的任意一组。
+  # methods: [baseline, hncd_v2_full, ds_dcd_plus]  # 指定后优先于 preset。
+  # models: [paddle16, paddle18]  # 省略时使用 default_models。
+  gpus: "0"                # 逗号分隔。--gpus 和 CUDA_VISIBLE_DEVICES 优先。
+  limit_per_task: 0        # 0 关闭。正整数取每类前 N 张，仅用于冒烟测试。
+  # tag: pilot-10pct       # 写入实验索引的标签，不影响抽样。
+
+# 生成预算同时影响截断率与推理耗时。正式对比时各方法使用相同预算。
 runtime:
   dtype: bfloat16
   attn_implementation: sdpa
   longest_edge: 1003520
   max_new_tokens: {text: 512, table: 4096, formula: 1024, document: 4096}
-  resume: true
+  resume: true  # 依据清单、配置、卡数和模型信息复用已完成的样本。
 
+# path 支持本地目录和模型 ID，可另填 revision 固定在线版本。
 models:
   paddle16: {arch: paddle, path: "${OCR_MODEL_PADDLE16:-PaddlePaddle/PaddleOCR-VL-1.6}", max_regular_id: 100272}
   paddle18: {arch: paddle, path: "${OCR_MODEL_PADDLE18:-PaddlePaddle/PaddleOCR-VL-1.8}", max_regular_id: 100272}
   ovis: {arch: ovis, path: "${OCR_MODEL_OVISOCR3:-AIDC-AI/OvisOCR3}"}
-  # Explicit opt-in only. Loads Python from the supplied local model directory.
+  # OXR 会执行本地模型代码，仅显式选择并使用可信快照。
   oxr: {arch: oxr, path: "${OCR_MODEL_OXR1}"}
 default_models: [paddle16, paddle18, ovis]
 
+
+# 数据套件。root 相对 bench_root，manifest、image_root 和 exclude 相对 root。
+# generate 本地渲染合成数据，build 指向缺少清单时的构建配置。
+# exclude 校验与开发或训练清单的文档组、图片路径隔离，抽样前检查整份清单。
 suites:
   smoke: {manifest: server_smoke/smoke.jsonl, generate: smoke}
   context: {manifest: server_context/transfer.jsonl, generate: context}
@@ -28,6 +51,7 @@ suites:
   virgin: {manifest: full_suite/virgin_tri_task_lock.jsonl}
   virgin_v2: {manifest: full_suite/virgin_tri_task_lock_v2.jsonl}
 
+# 预设只引用下方的配置名。all 自动选取每个模型兼容的全部配置。
 presets:
   core: [baseline, hncd_v1, hncd_v2_full, oacd_mean, ds_dcd, ds_dcd_plus]
   spatial: [baseline, identical_b2, len_pen_10, len_pen_20, vcd_mean_erased, vcd_vertical, vcd_2d_gaussian, vcd_2d_ring, hncd_v1, hncd_v2_bpe, hncd_v2_full]
@@ -37,11 +61,12 @@ presets:
   replay: [baseline, balanced, width_deferred, width_replay]
   cec: [baseline, hncd_v2_full, raw, global, cec, expanded_raw, expanded_cec]
 
-# Paddle-1.6 discovery split, frozen before transfer to Paddle-1.8.
+# 在 Paddle 1.6 发现集选定的 [层序号, 头序号]，迁移到 1.8 时固定。
 head_sets:
   l13: [[13, 0], [13, 4], [13, 5], [13, 10]]
   top10: [[13, 0], [13, 4], [17, 10], [13, 5], [12, 3], [13, 10], [16, 8], [11, 3], [10, 7], [17, 0]]
 
+# YAML 的 & 定义参数组，<< 合并并允许覆盖。alpha 是对比强度，eps 是平滑下限。
 methods:
   baseline: &base {alpha: 0.0, reference_mode: none}
   identical_b2: {alpha: 0.0, reference_mode: identical}
@@ -51,6 +76,7 @@ methods:
   vcd_vertical: {reference_mode: vertical}
   vcd_2d_gaussian: {reference_mode: 2d_gaussian}
   vcd_2d_ring: {reference_mode: 2d_ring}
+  # 水平视觉对比与 BPE 约束。top_k 限制候选数，min_prob 为候选概率下限。
   hncd_v1: &hncd {alpha: 2.0, eps: 0.001, reference_mode: horizontal}
   hncd_v2_bpe: &bpe
     <<: *hncd
@@ -65,18 +91,21 @@ methods:
     top_k: 16
     min_prob: 0.0008
     max_gain_clip: 5.0
+  # 表格结构分支。struct_mode 指定方向或双轴融合方式。
   oacd_max: &struct {<<: *lex, struct_mode: max, alpha_struct: 2.0, eps_struct: 0.01, min_prob_struct: 0.005}
   oacd_max_e002: {<<: *struct, eps_struct: 0.002}
   struct_h: {<<: *struct, struct_mode: horizontal}
   struct_v: {<<: *struct, struct_mode: vertical}
   struct_2d_ring: {<<: *struct, struct_mode: 2d_ring}
   oacd_mean: {<<: *struct, struct_mode: mean, alpha_struct: 1.5, eps_struct: 0.02, rel_plausibility_struct: 0.1}
+  # 双通道参数默认值见 DualChannelConfig。Ovis 缓存只兼容关闭 DSHA 的 mv_hlc。
   ds_dcd_plus: {engine: dual}
   ds_dcd: &ds {engine: dual, dsha_require_span_repeat: false, dsha_protect_layout_anchors: false}
   dsha: {engine: dual, lex_enabled: false}
   mv_hlc: {engine: dual, dsha_enabled: false}
   dsha_L0_ctrl: {<<: *ds, dsha_cut_layer: 0}
   dsha_recent_ctrl: {<<: *ds, dsha_mask_mode: recent_control}
+  # 以下方法仅支持 Paddle，两种重排引擎自动补齐各自的基线预测。
   head_baseline: {engine: heads}
   const_L13_4_half: {engine: heads, heads: l13, scale: 0.5}
   const_L13_4_zero: {engine: heads, heads: l13}

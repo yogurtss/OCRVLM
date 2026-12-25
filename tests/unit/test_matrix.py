@@ -83,3 +83,57 @@ def test_manifest_isolation(tmp_path, field):
     write_rows(train, [other])
     with pytest.raises(ValueError, match="overlap"):
         validate_manifest(manifest, tmp_path, [train])
+
+
+def test_group_sample_is_nested_stable_and_preserves_pairs():
+    from ocr_mech.data.server import sample_groups
+
+    rows = [dict(group_id=f"doc{i}", source=src) for i in range(10) for src in ["clear", "real"]]
+    small = sample_groups(rows, 99, 0.2)
+    large = sample_groups(rows, 99, 0.6)
+    assert len(small) == 4 and len(large) == 12
+    assert all(r in large for r in small)
+    assert small == list(reversed(sample_groups(rows[::-1], 99, 0.2)))
+    assert len({r["group_id"] for r in small}) == 2
+    assert small != sample_groups(rows, 100, 0.2)
+    assert len(sample_groups(rows, 99, 1, {"real": 0.3})) == 6
+    with pytest.raises(ValueError, match="Conflicting"):
+        sample_groups(rows, 99, 1, {"clear": 1, "real": 0.1})
+    with pytest.raises(ValueError, match="Unknown"):
+        sample_groups(rows, 99, 1, {"typo": 0.3})
+    for value in (0, -1, 1.1, float("nan"), True):
+        with pytest.raises(ValueError, match="ratio"):
+            sample_groups(rows, 99, value)
+
+
+def test_record_failed_attempt(tmp_path):
+    from ocr_mech.config import read
+    from ocr_mech.experiments.records import record_run
+
+    with pytest.raises(RuntimeError, match="failure"):
+        with record_run(tmp_path, "prepare", "trial") as (record, folder):
+            raise RuntimeError("failure")
+    item = read(folder / "experiment.json")
+    assert item["status"] == "failed" and item["tag"] == "trial"
+    assert "failure" in (folder / "report.md").read_text()
+    assert read(tmp_path / "experiments.jsonl")["id"] == item["id"]
+
+
+def test_exact_ratio_rounding():
+    from ocr_mech.data.server import sample_groups
+
+    rows = [dict(group_id=i, source="test") for i in range(100)]
+    assert len(sample_groups(rows, 99, 0.07)) == 7
+
+
+def test_shared_adapter_method_list_has_stable_yaml(tmp_path):
+    from ocr_mech.experiments.records import snapshot_config
+
+    methods = ["baseline", "hncd_v2_full"]
+    cfg = dict(methods={"z": {}, "a": {}}, matrix={"paddle": methods, "adapter": methods})
+    first, second = {}, {}
+    snapshot_config(first, tmp_path, cfg, [])
+    restored = yaml.safe_load((tmp_path / "resolved.yaml").read_text())
+    assert list(restored["methods"]) == ["z", "a"]
+    snapshot_config(second, tmp_path, restored, [])
+    assert first["config_sha256"] == second["config_sha256"]

@@ -67,11 +67,16 @@ lora:
     - down_proj
 
 data:
-  bench_root: data/benchmarks
-  # Globally disjoint training pool (zero group/image overlap with mini_dev, mini_lock, and full_eval)
-  train_manifest: data/benchmarks/full_suite/full_train_pool.jsonl
-  fallback_train_manifest: data/benchmarks/mini_suite/train_pool.jsonl
-  eval_manifest: data/benchmarks/mini_suite/mini_paddle_dev.jsonl
+  # 训练数据根目录。下方清单和每行 image 相对该目录，均可写绝对路径。
+  bench_root: ${OCR_BENCH_ROOT:-data/benchmarks}
+  # 在当前训练模式过滤后，按文档组抽样。0.1 表示抽取 10% 的组。
+  ratio: 1.0
+  # 按来源预筛，然后再按 ratio 抽样。空字典保留所有来源。
+  source_ratios: {}
+  # 主清单缺失时使用备用训练池。正式实验可删除 fallback_train_manifest 禁止回退。
+  train_manifest: full_suite/full_train_pool.jsonl
+  fallback_train_manifest: mini_suite/train_pool.jsonl
+  eval_manifest: mini_suite/mini_paddle_dev.jsonl
   longest_edge: 1003520
   max_seq_len: 1536
   exclude_typo_in_zero_typo_mode: true
