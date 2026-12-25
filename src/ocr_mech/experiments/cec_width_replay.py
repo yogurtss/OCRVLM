@@ -11,13 +11,13 @@ from .cec_mini import BENCH, ROOT, indexed, write
 from .cec_table_width import OUTPUT, LIMIT, load_tables, initial_rows, span
 
 
-def repair(model, batch, original, proposed_width):
+def repair(model, batch, original, proposed_width, limit=LIMIT):
     title, width, _, _ = initial_rows(original)
     if proposed_width == width:
         return original
     prefix = span(title, proposed_width)
-    result = model.continue_from(batch, model.encode(prefix), limit=LIMIT)
-    if len(model.encode(result)) >= LIMIT or not result.endswith("<nl>"):
+    result = model.continue_from(batch, model.encode(prefix), limit=limit)
+    if len(model.encode(result)) >= limit or not result.endswith("<nl>"):
         return original
     return result
 

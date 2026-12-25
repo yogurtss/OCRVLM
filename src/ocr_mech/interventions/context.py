@@ -135,7 +135,7 @@ def matched_pairs(ids, tags):
         col += 1
 
 
-def rerank_table(model, batch, ids):
+def rerank_table(model, batch, ids, limit=128):
     tags = {
         k: model.tok.convert_tokens_to_ids("<" + k + ">")
         for k in ("ecel", "ucel", "lcel", "fcel", "xcel", "nl")
@@ -154,7 +154,7 @@ def rerank_table(model, batch, ids):
     chosen = int(balanced([lg[0], lg[1]]).argmax())
     if chosen == ids[i] or chosen not in options:
         return None, "kept"
-    return model.continue_from(batch, ids[:i] + [chosen]), "changed"
+    return model.continue_from(batch, ids[:i] + [chosen], limit=limit), "changed"
 
 
 def nested_branches(pred):

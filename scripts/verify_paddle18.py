@@ -7,6 +7,7 @@
 """
 
 import csv
+import os
 from pathlib import Path
 import time
 
@@ -30,11 +31,11 @@ from ocr_mech.tasks import table as table_task
 from ocr_mech.tasks import text as text_task
 
 TASKS = dict(text=text_task, table=table_task, formula=formula_task)
-ROOT = Path("/home/yogurts/projects/OCRVLM")
+ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "runs" / "cross_task_pilot"
 OUT_DIR = ROOT / "runs" / "cross_task_paddle18"
 PRED_DIR = OUT_DIR / "predictions"
-MODEL_PATH = "/mnt/g/models/paddleocr-vl-18"
+MODEL_PATH = os.environ.get("OCR_MODEL_PADDLE18", "/mnt/g/models/paddleocr-vl-18")
 
 
 def main():

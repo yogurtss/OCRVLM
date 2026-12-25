@@ -6,9 +6,11 @@ from transformers import AutoModelForImageTextToText, AutoProcessor
 
 
 class ContextPaddle:
-    def __init__(self, path, device="cuda"):
+    def __init__(self, path=None, device="cuda", *, model=None, processor=None):
+        if model is not None:
+            self.bind(model, processor, device)
+            return
         self.proc = AutoProcessor.from_pretrained(path, local_files_only=True)
-        self.tok = self.proc.tokenizer
         self.model = (
             AutoModelForImageTextToText.from_pretrained(
                 path, local_files_only=True, dtype=torch.bfloat16, attn_implementation="sdpa"
@@ -17,6 +19,12 @@ class ContextPaddle:
             .eval()
             .requires_grad_(False)
         )
+        self.bind(self.model, self.proc, device)
+
+    def bind(self, model, processor, device):
+        self.model = model
+        self.proc = processor
+        self.tok = processor.tokenizer
         self.lm = self.model.model.language_model
         self.head = self.model.get_output_embeddings()
         self.device = device

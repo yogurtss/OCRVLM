@@ -6,26 +6,24 @@
 """
 
 import csv
-import importlib.util
+import os
 from pathlib import Path
 import re
-import sys
 import time
-import types
 
 from PIL import Image
 from scipy.stats import spearmanr
 import torch
-from transformers import AutoModel
+from ocr_mech.adapters.oxr import load_oxr
 
 from ocr_mech.config import read, save
 from ocr_mech.data.align import evidence
 from ocr_mech.tasks import formula as formula_task
 from ocr_mech.tasks import text as text_task
 
-ROOT = Path("/home/yogurts/projects/OCRVLM")
+ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "runs" / "cross_task_pilot"
-MODEL_DIR = Path("/mnt/g/models/OXR-1.0")
+MODEL_DIR = Path(os.environ.get("OCR_MODEL_OXR1", "/mnt/g/models/OXR-1.0"))
 OUT_DIR = ROOT / "runs" / "cross_task_oxr1"
 PRED_DIR = OUT_DIR / "predictions"
 
@@ -46,35 +44,6 @@ def _write_csv(path: Path, rows: list[dict]):
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
         w.writerows(rows)
-
-
-def load_oxr():
-    p = str(MODEL_DIR)
-    pkg = types.ModuleType("oxr_local")
-    pkg.__path__ = [p]
-    sys.modules["oxr_local"] = pkg
-    for modname in ("configuration_oxr", "modeling_oxr"):
-        spec = importlib.util.spec_from_file_location(f"oxr_local.{modname}", f"{p}/{modname}.py")
-        m = importlib.util.module_from_spec(spec)
-        sys.modules[f"oxr_local.{modname}"] = m
-        spec.loader.exec_module(m)
-    from oxr_local.configuration_oxr import OXRConfig, Siglip2NavitConfig
-    from oxr_local.modeling_oxr import OXR, Siglip2NavitModel
-
-    AutoModel.register(Siglip2NavitConfig, Siglip2NavitModel, exist_ok=True)
-    cfg = OXRConfig.from_pretrained(p, local_files_only=True)
-    model = (
-        OXR.from_pretrained(p, config=cfg, local_files_only=True, dtype=torch.bfloat16)
-        .to("cuda:0")
-        .eval()
-        .requires_grad_(False)
-    )
-    # Fix Transformers v5 non-persistent buffer init
-    model.indicator_token_indices.copy_(
-        torch.arange(cfg.visual_vocab_size - 4, cfg.visual_vocab_size, device="cuda:0")
-    )
-    model.llm.config.use_cache = True
-    return model
 
 
 def parse_html_table(raw: str) -> list[list[tuple[int, str]]]:
@@ -224,7 +193,7 @@ def main():
     print(f"OXR-1.0 clear evaluation set: {len(clear_samples)} samples")
 
     t0 = time.time()
-    model = load_oxr()
+    model = load_oxr(MODEL_DIR)
     tok = model.text_tokenizer
     llm = model.llm
     lm = llm.model

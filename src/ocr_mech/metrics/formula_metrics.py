@@ -18,6 +18,8 @@ def canonicalize_latex(text: str) -> str:
     s = re.sub(r"^\\\[|\\\]$", "", s).strip()
     s = re.sub(r"^\$\$|\$\$$", "", s).strip()
     s = re.sub(r"^\\\(|\\\)$", "", s).strip()
+    if len(s) >= 2 and s.startswith("$") and s.endswith("$") and not s.endswith(r"\$"):
+        s = s[1:-1].strip()
     # Strip layout-only environment wrappers (keep matrix/cases/frac/sqrt structure!)
     s = re.sub(r"\\begin\{(?:array|aligned|align\*?|equation\*?|gather\*?)\}(?:\{[^}]*\})?", "", s)
     s = re.sub(r"\\end\{(?:array|aligned|align\*?|equation\*?|gather\*?)\}", "", s)

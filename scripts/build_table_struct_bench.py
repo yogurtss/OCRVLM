@@ -2,13 +2,13 @@
 """Build leak-free real OmniDocBench table splits and 2x2 controlled structural counterfactuals.
 
 Outputs under ``data/benchmarks/table_struct/``:
-- ``real_table_dev.jsonl``  (60 real OmniDocBench tables: 40 with_span + 20 plain)
-- ``real_table_lock.jsonl`` (120 real OmniDocBench tables: 80 with_span + 40 plain, strictly held out)
+- ``real_table_dev.jsonl``  (up to 50 real OmniDocBench tables)
+- ``real_table_lock.jsonl`` (up to 29 plain tables)
 - ``cf_table_dev.jsonl``    (2x2 controlled structural counterfactuals: colspan, rowspan, cross-row lexical)
 - ``cf_table_lock.jsonl``   (disjoint layout/topic families for held-out validation)
 
 Enforces 0 document-group overlap with ``mini_paddle_dev.jsonl``, ``mini_paddle_lock.jsonl``,
-``full_paddle_eval.jsonl``, and ``full_train_pool.jsonl``, and 0 overlap between dev and lock.
+``full_paddle_eval.jsonl``, and 0 overlap between dev and lock. These tables can overlap the HNSD training pool.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -41,8 +42,10 @@ def resolve_cjk_font() -> Path:
         Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
         Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
     ]
+    if os.getenv("OCR_FONT"):
+        candidates.insert(0, Path(os.environ["OCR_FONT"]))
     for p in candidates:
-        if p.exists():
+        if p.is_file():
             return p
     raise FileNotFoundError("No CJK font found for rendering table counterfactuals.")
 
@@ -56,7 +59,7 @@ def load_used_groups() -> set[str]:
     ]
     for mp in manifests:
         if not mp.exists():
-            continue
+            raise FileNotFoundError(f"Build mini and full manifests first: {mp}")
         for line in mp.open(encoding="utf8"):
             if line.strip():
                 r = json.loads(line)

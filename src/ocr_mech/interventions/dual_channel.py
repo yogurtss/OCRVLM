@@ -414,8 +414,11 @@ def generate_dual_channel(
             cfg.dsha_enabled
             and hasattr(past, "layers")
             and len(past.layers) == n_layers
-            and hasattr(past.layers[0], "keys")
+            and all(getattr(layer, "keys", None) is not None
+                    and getattr(layer, "values", None) is not None for layer in past.layers[l_cut:])
         )
+        if cfg.dsha_enabled and not can_dsha_cache:
+            raise ValueError("DSHA requires per-layer key/value caches for all replayed layers")
 
         gen_ids: list[int] = []
         recent_text = ""

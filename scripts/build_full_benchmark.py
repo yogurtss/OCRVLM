@@ -56,10 +56,11 @@ def build_from_config(cfg_path: Path) -> Path:
     exclude_groups: set[str] = set()
     for rel_p in exclude_paths:
         abs_p = (REPO_ROOT / rel_p).resolve()
-        if abs_p.exists():
-            recs = load_jsonl(abs_p)
-            extra_disjoint.append((abs_p.stem, recs))
-            exclude_groups.update(r["group_id"] for r in recs)
+        recs = load_jsonl(abs_p)
+        if not recs:
+            raise ValueError(f"Missing or empty exclusion manifest {abs_p}. Build mini first.")
+        extra_disjoint.append((abs_p.stem, recs))
+        exclude_groups.update(r["group_id"] for r in recs)
 
     # Also ensure train_pool never overlaps frozen mini_paddle_lock.jsonl if present
     mini_lock_path = (REPO_ROOT / "data/benchmarks/mini_suite/mini_paddle_lock.jsonl").resolve()
@@ -70,8 +71,6 @@ def build_from_config(cfg_path: Path) -> Path:
     rng = random.Random(int(db.get("seed", 20261224)))
     out_root.mkdir(parents=True, exist_ok=True)
     crops_dir.mkdir(parents=True, exist_ok=True)
-    for old_png in crops_dir.glob("*.png"):
-        old_png.unlink()
 
     chaos_dev_p, chaos_lock_p, chaos_dev_b, chaos_lock_b = bms.build_chaos(
         rng,
@@ -108,11 +107,12 @@ def build_from_config(cfg_path: Path) -> Path:
 
     eval_pages_path = out_root / f"{profile}_eval_pages.jsonl"
     train_pool_path = out_root / f"{profile}_train_pool.jsonl"
-    bms.write_jsonl(manifest_path, eval_blocks)
     bms.write_jsonl(eval_pages_path, eval_pages)
     if dev_blocks:
         bms.write_jsonl(out_root / f"{profile}_paddle_dev.jsonl", dev_blocks)
     bms.write_jsonl(train_pool_path, train_pool)
+
+    bms.write_jsonl(manifest_path, eval_blocks)
 
     fingerprints = {
         manifest_path.name: sha256_file(manifest_path),

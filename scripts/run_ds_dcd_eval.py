@@ -14,6 +14,7 @@ import argparse
 import collections
 from itertools import chain
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -406,8 +407,8 @@ def main():
     args = ap.parse_args()
 
     model_map = {
-        "18": ("paddleocr_vl18", "/mnt/g/models/paddleocr-vl-18"),
-        "16": ("paddleocr_vl16", str(REPO_ROOT / "runs" / "local-model")),
+        "18": ("paddleocr_vl18", os.environ.get("OCR_MODEL_PADDLE18", "/mnt/g/models/paddleocr-vl-18")),
+        "16": ("paddleocr_vl16", os.environ.get("OCR_MODEL_PADDLE16", str(REPO_ROOT / "runs" / "local-model"))),
     }
     suite_map = {
         "mini_lock": BENCH_ROOT / "mini_suite" / "mini_paddle_lock.jsonl",

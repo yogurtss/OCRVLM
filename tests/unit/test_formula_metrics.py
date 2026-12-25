@@ -28,3 +28,8 @@ def test_canonicalize_preserves_real_math_errors():
 
     # Corrupted LaTeX command must remain distinct!
     assert not formula_canon_exact(r"\frac{\partial f}{\partial w}", r"\frac{\tilde{\theta} f}{\tilde{\theta} w}")
+
+
+def test_oxr_inline_math():
+    assert formula_canon_exact(r"$a_{2}+d_{2}$", r"\[a_2+d_2\]")
+    assert not formula_canon_exact(r"$a_2", "a_2")

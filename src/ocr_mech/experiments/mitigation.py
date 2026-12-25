@@ -2,6 +2,7 @@
 across clear/degraded perturbed OCR, clear/blurred normal OCR, and real handwritten VisCGEC."""
 
 import csv
+import os
 from pathlib import Path
 import time
 
@@ -15,7 +16,7 @@ from ..tasks import text as text_task
 from .case import evaluate as eval_swap
 from .cross_task import _write_csv
 
-ROOT = Path("/home/yogurts/projects/OCRVLM")
+ROOT = Path(__file__).resolve().parents[3]
 DATA_ROOT = ROOT / "runs" / "cross_task_pilot"
 VIS_DIR = ROOT / "runs" / "related"
 
@@ -162,7 +163,6 @@ def _generate_conflict_gated(
     - When triggered, re-evaluates ONLY layers L12..L17 (or current step with heads damped)
       to pick the faithful token without perturbing normal single-char/formula/tag steps!
     """
-    from transformers.cache_utils import DynamicCache
 
     by_l = {}
     for l, h in head_list:
@@ -179,27 +179,27 @@ def _generate_conflict_gated(
         t = out[0] if isinstance(out, tuple) else out
         state["post12"] = t[0, -1].detach()
 
-    handles.append(a.sites[f"post.{check_layer}"].module.register_forward_hook(cap_l12))
-
-    for l, hs in by_l.items():
-        spec = a.head_spec(l)
-        spans = [spec.span(h) for h in hs]
-
-        def make_h(sps, sc):
-            def hook(mod, args):
-                if not state["active"]:
-                    return None
-                x = args[0].clone()
-                for sp in sps:
-                    x[:, -1, sp] *= sc
-                return (x, *args[1:])
-            return hook
-
-        handles.append(a.sites[f"head.{l}"].module.register_forward_pre_hook(make_h(spans, scale)))
-
-    generated = []
-    triggers = 0
     try:
+        handles.append(a.sites[f"post.{check_layer}"].module.register_forward_hook(cap_l12))
+
+        for l, hs in by_l.items():
+            spec = a.head_spec(l)
+            spans = [spec.span(h) for h in hs]
+
+            def make_h(sps, sc):
+                def hook(mod, args):
+                    if not state["active"]:
+                        return None
+                    x = args[0].clone()
+                    for sp in sps:
+                        x[:, -1, sp] *= sc
+                    return (x, *args[1:])
+                return hook
+
+            handles.append(a.sites[f"head.{l}"].module.register_forward_pre_hook(make_h(spans, scale)))
+
+        generated = []
+        triggers = 0
         with torch.inference_mode():
             # Prefill step (normal)
             inp = dict(prep.tensors)
@@ -451,8 +451,8 @@ def main():
         l13_4=[(13, 0), (13, 4), (13, 5), (13, 10)],
         top10=[(d["layer"], d["head"]) for d in meta16["top_prior_heads_disc"][:10]],
     )
-    rows_16 = evaluate_model("paddle16", str(ROOT / "runs" / "local-model"), out_dir, heads16)
-    rows_18 = evaluate_model("paddle18_zeroshot_v16heads", "/mnt/g/models/paddleocr-vl-18", out_dir, heads16)
+    rows_16 = evaluate_model("paddle16", os.environ.get("OCR_MODEL_PADDLE16", str(ROOT / "runs" / "local-model")), out_dir, heads16)
+    rows_18 = evaluate_model("paddle18_zeroshot_v16heads", os.environ.get("OCR_MODEL_PADDLE18", "/mnt/g/models/paddleocr-vl-18"), out_dir, heads16)
     summarize(rows_16 + rows_18, out_dir / "summary.md")
 
 

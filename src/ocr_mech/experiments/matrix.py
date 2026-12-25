@@ -1,0 +1,189 @@
+"""Validated model × method plans and resumable per-GPU checkpoints."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+
+from ..config import read, save
+from ..data.server import read_rows, write_rows
+
+
+def choose(names, choices):
+    if isinstance(names, str):
+        names = [k.strip() for k in names.split(",")]
+    if not names or len(set(names)) != len(names):
+        raise ValueError(f"Empty or repeated selection {names}")
+    for name in names:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", name) or name not in choices:
+            raise ValueError(f"Unknown selection {name!r}, available: {', '.join(choices)}")
+    return names
+
+
+def dependencies(method, opts):
+    if opts.get("engine") not in ("cec", "replay"):
+        return []
+    return ["baseline", "hncd_v2_full"] if method.startswith("expanded_") else ["baseline"]
+
+
+def compatible(arch, options):
+    engine = options.get("engine", "spatial")
+    if engine in ("heads", "cec", "replay"):
+        return arch == "paddle"
+    if engine == "dual":
+        # OvisOCR3 mixes linear and full attention. Its history cannot be cropped per layer.
+        return arch != "ovis" or not options.get("dsha_enabled", True)
+    if engine != "spatial":
+        raise ValueError(f"Unknown decoding engine {engine}")
+    return True
+
+
+def plan(cfg, models=None, methods=None, preset="core"):
+    explicit = methods is not None
+    selected = choose(cfg["default_models"] if models is None else models, cfg["models"])
+    if methods is None:
+        if preset == "all":
+            methods = list(cfg["methods"])
+        else:
+            choose([preset], cfg["presets"])
+            methods = cfg["presets"][preset]
+    requested = choose(methods, cfg["methods"])
+    ordered = ["baseline"]
+    for method in requested:
+        ordered.extend(dependencies(method, cfg["methods"][method]))
+        ordered.append(method)
+    result = {}
+    for name in selected:
+        spec = cfg["models"][name]
+        if spec["arch"] not in ("paddle", "ovis", "oxr"):
+            raise ValueError(f"Unknown architecture for {name}")
+        local = (
+            spec["arch"] == "oxr"
+            or spec.get("local_files_only")
+            or Path(spec["path"]).is_absolute()
+        )
+        if not spec["path"] or (local and not Path(spec["path"]).is_dir()):
+            raise ValueError(
+                f"Missing checkpoint for {name}: {spec['path']!r}. OXR uses OCR_MODEL_OXR1."
+            )
+        result[name] = list(
+            dict.fromkeys(m for m in ordered if compatible(spec["arch"], cfg["methods"][m]))
+        )
+    unsupported = [m for m in requested if not any(m in v for v in result.values())]
+    if unsupported and (explicit or all(items == ["baseline"] for items in result.values())):
+        raise ValueError(f"No compatible model for {unsupported}")
+    return result
+
+
+def bind_run(folder, cfg, name, methods, manifest, shards, merge_only):
+    """Prevent mixing different splits, shard layouts, models or decoding parameters."""
+    spec = cfg["models"][name]
+    info = dict(
+        model=spec,
+        runtime=cfg["runtime"],
+        seed=cfg["seed"],
+        shards=shards,
+        manifest_sha256=sha256(manifest.read_bytes()).hexdigest(),
+    )
+    path = folder / "run.json"
+    # Detect in-place changes to local weights without scanning gigabytes at every restart.
+    local = {}
+    for key in ("path", "adapter"):
+        if key in spec and Path(spec[key]).is_dir():
+            for file in sorted(Path(spec[key]).glob("*.safetensors")):
+                stat = file.stat()
+                local[str(file.resolve())] = [stat.st_size, stat.st_mtime_ns]
+    if local:
+        info["local_weights"] = local
+    if path.exists():
+        previous = read(path)
+        known = previous.pop("methods")
+        if previous != info:
+            raise ValueError(f"Run settings changed in {path}. Choose another --output-root")
+    elif merge_only or (folder.exists() and any(folder.glob("*.jsonl"))):
+        raise ValueError(f"Missing provenance {path}")
+    else:
+        known = {}
+    for key in methods:
+        params = cfg["methods"][key].copy()
+        if "heads" in params:
+            params["head_ids"] = cfg["head_sets"][params["heads"]]
+        if (key in known or merge_only) and known.get(key) != params:
+            raise ValueError(f"Method {key} changed or missing in {path}")
+        known[key] = params
+    if not merge_only:
+        save(path, dict(info, methods=known))
+
+
+def part(folder, method, rank, count):
+    return folder / f"{method}.shard{rank}of{count}.jsonl"
+
+
+def checkpoint(path, rows, complete=False):
+    allowed = {r["sample_id"] for r in rows}
+    if not complete and not path.exists():
+        return {}
+    if not complete:
+        # A worker can be killed in the middle of a UTF-8 line. Only newline-terminated
+        # rows are committed. Never repair or drop malformed rows during final merge.
+        with path.open("rb+") as stream:
+            data = stream.read()
+            if data and not data.endswith(b"\n"):
+                stream.truncate(data.rfind(b"\n") + 1)
+    seen = {p["sample_id"]: p for p in read_rows(path)}
+    if seen.keys() - allowed or (complete and seen.keys() != allowed):
+        raise ValueError(f"Unexpected or missing samples in {path} ({len(seen)}/{len(allowed)})")
+    if any(not isinstance(r.get("pred"), str) for r in seen.values()):
+        raise ValueError(f"Invalid predictions in {path}")
+    return seen
+
+
+def merge(folder, method, rows, shards):
+    preds = {}
+    for rank in range(shards):
+        path = part(folder, method, rank, shards)
+        preds.update(checkpoint(path, rows[rank::shards], complete=True))
+    dest = folder / f"{method}.jsonl"
+    write_rows(dest, (preds[r["sample_id"]] for r in rows))
+    return dest
+
+
+def worker(cfg, matrix, suites, rank, count, gpu):
+    os.environ["CUDA_VISIBLE_DEVICES"] = gpu
+    import torch
+    from .benchmark import Decoder
+
+    torch.manual_seed(cfg["seed"])
+    for name, methods in matrix.items():
+        decoder = None
+        for folder, manifest in suites:
+            rows = read_rows(manifest)[rank::count]
+            for method in methods:
+                path = part(folder / name, method, rank, count)
+                done = checkpoint(path, rows) if cfg["runtime"]["resume"] else {}
+                print(f"[{rank}/{count}] {path} cached {len(done)}/{len(rows)}", flush=True)
+                if path.exists() and len(done) == len(rows):
+                    continue
+                deps = {
+                    key: checkpoint(part(folder / name, key, rank, count), rows, True)
+                    for key in dependencies(method, cfg["methods"][method])
+                }
+                with path.open("a" if done else "w", encoding="utf8") as out:
+                    for i, row in enumerate(rows, 1):
+                        sid = row["sample_id"]
+                        if sid in done:
+                            continue
+                        if decoder is None:
+                            decoder = Decoder(cfg, cfg["models"][name], "cuda:0")
+                        pred = decoder.predict(
+                            Path(cfg["bench_root"]) / row["image"],
+                            row,
+                            method,
+                            {k: v[sid] for k, v in deps.items()},
+                        )
+                        print(json.dumps(pred, ensure_ascii=False), file=out, flush=True)
+                        if i % 50 == 0:
+                            print(f"[{rank}/{count}] {name} {method} {i}/{len(rows)}", flush=True)
+        del decoder
+        torch.cuda.empty_cache()

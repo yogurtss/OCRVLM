@@ -7,6 +7,7 @@
 
 import csv
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -21,9 +22,9 @@ from ocr_mech.data.align import evidence
 from ocr_mech.tasks import formula as formula_task
 from ocr_mech.tasks import text as text_task
 
-ROOT = Path("/home/yogurts/projects/OCRVLM")
+ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "runs" / "cross_task_pilot"
-MODEL_DIR = Path("/mnt/g/models/OvisOCR3")
+MODEL_DIR = Path(os.environ.get("OCR_MODEL_OVISOCR3", "/mnt/g/models/OvisOCR3"))
 OUT_DIR = ROOT / "runs" / "cross_task_ovisocr3"
 PRED_DIR = OUT_DIR / "predictions"
 

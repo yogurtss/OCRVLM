@@ -32,6 +32,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from ocr_mech.data.server import write_rows
 from ocr_mech.interventions.spatial_contrast import build_multichar_mask, build_reference_grid
 from ocr_mech.interventions.spatial_distill import hnsd_loss, swap_horizontal_visual_patches
 
@@ -123,11 +124,15 @@ def main():
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--mode", type=str, choices=list(ALL_MODES), default=None)
     parser.add_argument("--output-root", type=Path, default=None)
+    parser.add_argument("--model-path", help="Override the base checkpoint for a separate training run")
     parser.add_argument("--dry-run", action="store_true", help="Validate YAML config and dataset counts without GPU")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
     mode = args.mode or cfg.get("mode", "hnsd_full")
+    cfg["mode"] = mode
+    if args.model_path:
+        cfg["model"]["path"] = args.model_path
     out_root = (REPO_ROOT / (args.output_root or cfg["output_root"]) / mode).resolve()
     bench_root = (REPO_ROOT / cfg["data"]["bench_root"]).resolve()
     train_manifest = resolve_train_manifest(cfg)
@@ -173,6 +178,7 @@ def main():
         raise ValueError(f"No usable training records in {train_manifest}")
 
     out_root.mkdir(parents=True, exist_ok=True)
+    write_rows(out_root / "training.jsonl", records)
     (out_root / "resolved_config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf8")
 
     device = tcfg.get("device", "cuda:0")
@@ -192,15 +198,23 @@ def main():
             if "language_model" not in name:
                 param.requires_grad_(False)
 
+    targets = list(cfg["lora"]["target_modules"])
+    if mcfg.get("freeze_vision", True):
+        targets = [name for name, _ in base_model.named_modules()
+                   if "language_model" in name and name.rsplit(".", 1)[-1] in targets]
+        if not targets:
+            raise ValueError("No language-model LoRA targets found")
     lora_cfg = LoraConfig(
         r=int(cfg["lora"].get("r", 16)),
         lora_alpha=int(cfg["lora"].get("lora_alpha", 32)),
         lora_dropout=float(cfg["lora"].get("lora_dropout", 0.05)),
-        target_modules=list(cfg["lora"]["target_modules"]),
+        target_modules=targets,
         bias="none",
         task_type="CAUSAL_LM",
     )
     model = get_peft_model(base_model, lora_cfg)
+    if any(p.requires_grad and "lora_" not in name for name, p in model.named_parameters()):
+        raise RuntimeError("Only LoRA parameters may be trained")
     model.print_trainable_parameters()
 
     vocab_size = model.get_output_embeddings().weight.shape[0]

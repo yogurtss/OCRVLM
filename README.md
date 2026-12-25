@@ -13,6 +13,18 @@
 
 </div>
 
+## dev 分支服务器批量评测
+
+[方法清单与服务器操作](docs/DEV_MATRIX.md) · [模型、数据集和方法配置](configs/server.yaml) · [统一入口](scripts/run_matrix.py)
+
+支持 PaddleOCR-VL 1.6 / 1.8、OvisOCR3 和显式启用的本地 OXR-1.0。按模型过滤不兼容的方法，每张 GPU 处理不同样本。安装依赖并设置本地 CJK 字体后，先用合成图检查流程。真实数据与权重需单独准备。
+
+```bash
+python scripts/run_matrix.py --models paddle16 --suites smoke --limit-per-task 1
+python scripts/run_matrix.py --suites full --preset all --dry-run
+CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset core
+```
+
 ## 当前进展
 
 本项目冻结 OCR 模型权重，研究局部视觉证据、上下文和生成历史如何影响转录。已完成四个模型、三类架构的小规模对照。以下结果来自 2026-12-24 的[逐图复核](docs/records/2026-12-24-review.md)。
@@ -67,7 +79,7 @@
 使用有仓库权限的账号克隆。离线迁移时可将下面的仓库地址替换成本地 `OCRVLM.bundle`。
 
 ```bash
-git clone -b main https://github.com/yogurtss/OCRVLM.git
+git clone -b dev https://github.com/yogurtss/OCRVLM.git
 cd OCRVLM
 ```
 

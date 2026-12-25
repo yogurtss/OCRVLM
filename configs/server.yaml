@@ -1,0 +1,92 @@
+# Paths are relative to the repository. Use a new output_root after changing inputs.
+output_root: runs/server
+bench_root: data/benchmarks
+seed: 20261224
+runtime:
+  dtype: bfloat16
+  attn_implementation: sdpa
+  longest_edge: 1003520
+  max_new_tokens: {text: 512, table: 4096, formula: 1024, document: 4096}
+  resume: true
+
+models:
+  paddle16: {arch: paddle, path: "${OCR_MODEL_PADDLE16:-PaddlePaddle/PaddleOCR-VL-1.6}", max_regular_id: 100272}
+  paddle18: {arch: paddle, path: "${OCR_MODEL_PADDLE18:-PaddlePaddle/PaddleOCR-VL-1.8}", max_regular_id: 100272}
+  ovis: {arch: ovis, path: "${OCR_MODEL_OVISOCR3:-AIDC-AI/OvisOCR3}"}
+  # Explicit opt-in only. Loads Python from the supplied local model directory.
+  oxr: {arch: oxr, path: "${OCR_MODEL_OXR1}"}
+default_models: [paddle16, paddle18, ovis]
+
+suites:
+  smoke: {manifest: server_smoke/smoke.jsonl, generate: smoke}
+  context: {manifest: server_context/transfer.jsonl, generate: context}
+  dev: {manifest: mini_suite/mini_paddle_dev.jsonl, build: configs/hncd_mini.yaml}
+  mini: {manifest: mini_suite/mini_paddle_lock.jsonl, build: configs/hncd_mini.yaml, exclude: [mini_suite/mini_paddle_dev.jsonl]}
+  full: {manifest: full_suite/full_paddle_eval.jsonl, build: configs/hncd_full.yaml, exclude: [mini_suite/mini_paddle_dev.jsonl, full_suite/full_train_pool.jsonl]}
+  cf: {manifest: table_struct/cf_table_lock.jsonl, exclude: [table_struct/cf_table_dev.jsonl]}
+  real: {manifest: table_struct/real_table_lock.jsonl, exclude: [table_struct/real_table_dev.jsonl]}
+  virgin: {manifest: full_suite/virgin_tri_task_lock.jsonl}
+  virgin_v2: {manifest: full_suite/virgin_tri_task_lock_v2.jsonl}
+
+presets:
+  core: [baseline, hncd_v1, hncd_v2_full, oacd_mean, ds_dcd, ds_dcd_plus]
+  spatial: [baseline, identical_b2, len_pen_10, len_pen_20, vcd_mean_erased, vcd_vertical, vcd_2d_gaussian, vcd_2d_ring, hncd_v1, hncd_v2_bpe, hncd_v2_full]
+  structure: [baseline, hncd_v2_full, struct_h, struct_v, struct_2d_ring, oacd_max, oacd_max_e002, oacd_mean]
+  dual: [baseline, hncd_v2_full, mv_hlc, dsha, dsha_L0_ctrl, dsha_recent_ctrl, ds_dcd, ds_dcd_plus]
+  heads: [baseline, head_baseline, const_L13_4_half, const_L13_4_zero, const_top10_zero, gated_top10_zero]
+  replay: [baseline, balanced, width_deferred, width_replay]
+  cec: [baseline, hncd_v2_full, raw, global, cec, expanded_raw, expanded_cec]
+
+# Paddle-1.6 discovery split, frozen before transfer to Paddle-1.8.
+head_sets:
+  l13: [[13, 0], [13, 4], [13, 5], [13, 10]]
+  top10: [[13, 0], [13, 4], [17, 10], [13, 5], [12, 3], [13, 10], [16, 8], [11, 3], [10, 7], [17, 0]]
+
+methods:
+  baseline: &base {alpha: 0.0, reference_mode: none}
+  identical_b2: {alpha: 0.0, reference_mode: identical}
+  len_pen_10: {<<: *base, length_penalty: 1.0}
+  len_pen_20: {<<: *base, length_penalty: 2.0}
+  vcd_mean_erased: {reference_mode: mean_erased}
+  vcd_vertical: {reference_mode: vertical}
+  vcd_2d_gaussian: {reference_mode: 2d_gaussian}
+  vcd_2d_ring: {reference_mode: 2d_ring}
+  hncd_v1: &hncd {alpha: 2.0, eps: 0.001, reference_mode: horizontal}
+  hncd_v2_bpe: &bpe
+    <<: *hncd
+    non_expanding_bpe: true
+    preserve_leading_space: true
+    block_midword_space: true
+    verify_prefix_split: true
+  hncd_v2_full: &lex
+    <<: *bpe
+    alpha: 2.2
+    eps: 0.0002
+    top_k: 16
+    min_prob: 0.0008
+    max_gain_clip: 5.0
+  oacd_max: &struct {<<: *lex, struct_mode: max, alpha_struct: 2.0, eps_struct: 0.01, min_prob_struct: 0.005}
+  oacd_max_e002: {<<: *struct, eps_struct: 0.002}
+  struct_h: {<<: *struct, struct_mode: horizontal}
+  struct_v: {<<: *struct, struct_mode: vertical}
+  struct_2d_ring: {<<: *struct, struct_mode: 2d_ring}
+  oacd_mean: {<<: *struct, struct_mode: mean, alpha_struct: 1.5, eps_struct: 0.02, rel_plausibility_struct: 0.1}
+  ds_dcd_plus: {engine: dual}
+  ds_dcd: &ds {engine: dual, dsha_require_span_repeat: false, dsha_protect_layout_anchors: false}
+  dsha: {engine: dual, lex_enabled: false}
+  mv_hlc: {engine: dual, dsha_enabled: false}
+  dsha_L0_ctrl: {<<: *ds, dsha_cut_layer: 0}
+  dsha_recent_ctrl: {<<: *ds, dsha_mask_mode: recent_control}
+  head_baseline: {engine: heads}
+  const_L13_4_half: {engine: heads, heads: l13, scale: 0.5}
+  const_L13_4_zero: {engine: heads, heads: l13}
+  const_top10_zero: {engine: heads, heads: top10}
+  gated_top10_zero: {engine: heads, heads: top10, gated: true}
+  raw: {engine: cec}
+  global: {engine: cec}
+  cec: {engine: cec}
+  expanded_raw: {engine: cec}
+  expanded_cec: {engine: cec}
+  balanced: {engine: replay}
+  width_deferred: {engine: replay}
+  width_replay: {engine: replay}
