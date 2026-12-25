@@ -1,0 +1,82 @@
+# Full-scale server evaluation for HNCD across all downloaded benchmarks:
+#   - CHAOS-Bench: all 500 academic paper pages (~1,000+ single-column paragraph strips)
+#   - VisCGEC: all clean handwritten typo & normal lines from test/valid (disjoint from train_pool)
+#   - OmniDocBench + Real5-OmniDocBench: all 448 paired clear & real camera pages (disjoint from train_pool)
+#   - Synthetic controlled text/table faithfulness & heavy blur2.4 stress test
+#
+# Usage (multi-GPU server):
+#   export OCR_MODEL_PADDLE16=/path/to/paddleocr-vl-16
+#   export OCR_MODEL_PADDLE18=/path/to/paddleocr-vl-18
+#   export OCR_MODEL_OVISOCR3=/path/to/OvisOCR3
+#   CUDA_VISIBLE_DEVICES=0,1,2,3 bash scripts/run_hncd_server.sh configs/hncd_full.yaml
+
+experiment_name: hncd_full_server
+output_root: runs/hncd_full
+bench_root: data/benchmarks
+manifest: data/benchmarks/full_suite/full_paddle_eval.jsonl
+
+dataset_build:
+  enabled: true
+  profile: full
+  seed: 20261224
+  # Full evaluation split (strictly disjoint from train_pool.jsonl)
+  chaos_dev_pages: 0
+  chaos_lock_pages: 500
+  viscgec_typo_dev: 0
+  viscgec_typo_lock: 600
+  viscgec_norm_dev: 0
+  viscgec_norm_lock: 300
+  omnidoc_dev_pages: 0
+  omnidoc_lock_pages: 448
+
+models:
+  - name: paddleocr_vl16
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE16:-PaddlePaddle/PaddleOCR-VL-1.6}
+    local_files_only: false
+    max_regular_id: 100272
+  - name: paddleocr_vl18
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE18:-PaddlePaddle/PaddleOCR-VL-1.8}
+    local_files_only: false
+    max_regular_id: 100272
+  - name: ovisocr3
+    arch: ovis
+    path: ${OCR_MODEL_OVISOCR3:-AIDC-AI/OvisOCR3}
+    local_files_only: false
+    max_regular_id: null
+
+decoding:
+  methods:
+    - name: baseline
+      alpha: 0.0
+      eps: 0.001
+      multichar_only: true
+    - name: hncd
+      alpha: 2.0
+      eps: 0.001
+      multichar_only: true
+    # Uncomment for server sensitivity / ablation sweep:
+    # - name: hncd_a15
+    #   alpha: 1.5
+    #   eps: 0.001
+    #   multichar_only: true
+    # - name: hncd_a25
+    #   alpha: 2.5
+    #   eps: 0.001
+    #   multichar_only: true
+    # - name: hncd_all_steps
+    #   alpha: 2.0
+    #   eps: 0.001
+    #   multichar_only: false
+
+runtime:
+  dtype: bfloat16
+  attn_implementation: sdpa
+  longest_edge: 1003520
+  max_new_tokens:
+    text: 512
+    formula: 512
+    table: 1024
+    document: 1024
+  resume: true

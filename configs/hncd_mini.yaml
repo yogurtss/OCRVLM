@@ -1,0 +1,63 @@
+# Locked mini blind-lockbox evaluation (375 blocks across 3 models, zero retuning)
+# Usage:
+#   python scripts/run_hncd_config.py --config configs/hncd_mini.yaml
+#   CUDA_VISIBLE_DEVICES=0,1 bash scripts/run_hncd_server.sh configs/hncd_mini.yaml
+
+experiment_name: hncd_mini_lockbox
+output_root: runs/hncd_mini_lockbox
+bench_root: data/benchmarks
+manifest: data/benchmarks/mini_suite/mini_paddle_lock.jsonl
+
+# Optional auto-build when manifest does not exist yet
+dataset_build:
+  enabled: true
+  profile: mini
+  seed: 20261224
+  chaos_dev_pages: 50
+  chaos_lock_pages: 50
+  viscgec_typo_dev: 60
+  viscgec_typo_lock: 60
+  viscgec_norm_dev: 30
+  viscgec_norm_lock: 30
+  omnidoc_dev_pages: 30
+  omnidoc_lock_pages: 30
+
+# Model paths support ${ENV_VAR:-default} expansion for offline servers
+models:
+  - name: paddleocr_vl16
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE16:-PaddlePaddle/PaddleOCR-VL-1.6}
+    local_files_only: false
+    max_regular_id: 100272
+  - name: paddleocr_vl18
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE18:-PaddlePaddle/PaddleOCR-VL-1.8}
+    local_files_only: false
+    max_regular_id: 100272
+  - name: ovisocr3
+    arch: ovis
+    path: ${OCR_MODEL_OVISOCR3:-AIDC-AI/OvisOCR3}
+    local_files_only: false
+    max_regular_id: null
+
+decoding:
+  methods:
+    - name: baseline
+      alpha: 0.0
+      eps: 0.001
+      multichar_only: true
+    - name: hncd
+      alpha: 2.0
+      eps: 0.001
+      multichar_only: true
+
+runtime:
+  dtype: bfloat16
+  attn_implementation: sdpa
+  longest_edge: 1003520
+  max_new_tokens:
+    text: 512
+    formula: 512
+    table: 1024
+    document: 1024
+  resume: true

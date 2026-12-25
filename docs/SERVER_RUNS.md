@@ -86,6 +86,50 @@ bash scripts/run_server.sh configs/full.yaml --continue
 
 正式基线生成 1,200 个四图组和 1,200 个自然句对，共 7,200 张。四图组覆盖 20 个模板族 × 20 种编号条件（含无编号）× 3 档清晰度。自然句对始终清晰。达到对齐要求后最多选 400 个四图组进入机制分析。中断后重复相同命令，基线按图恢复解码，后续按[实验协议](EXPERIMENT_PROTOCOL.md)恢复。先用 pilot 实测资源消耗，机制干预次数随层数、头数和随机对照数增加。
 
+## C　HNCD 全量评测与 HNSD LoRA 训练
+
+免训练对比解码（HNCD）和训练端自蒸馏（HNSD）全部通过 YAML 配置管理，支持断点续跑、离线权重路径注入（`${ENV:-default}`）与多卡自动分片。原理与本地盲测基线见 [2026-12-25 图文总结](records/2026-12-25-hncd.md)。
+
+### 1. 全量 HNCD 评测（单卡 / 多卡）
+
+| 配置文件 | 数据规模 | 输出产物 |
+|---|---|---|
+| [`configs/hncd_mini.yaml`](../configs/hncd_mini.yaml) | 375 块盲测锁盒（与本地一致） | `runs/hncd_mini_lockbox/<model>/{baseline,hncd}.score.json` + `summary.md` |
+| [`configs/hncd_full.yaml`](../configs/hncd_full.yaml) | 全量 500 页 CHAOS + 全量 VisCGEC + 448 对 OmniDoc/Real5（与 `train_pool` 零泄漏隔离） | `runs/hncd_full/<model>/{baseline,hncd}.score.json` + `summary.md` |
+
+```bash
+export OCR_MODEL_PADDLE16=/path/to/paddleocr-vl-16
+export OCR_MODEL_PADDLE18=/path/to/paddleocr-vl-18
+export OCR_MODEL_OVISOCR3=/path/to/OvisOCR3
+
+# 干跑核对路径与模型列表（不加载权重）
+python scripts/run_hncd_config.py --config configs/hncd_full.yaml --dry-run
+
+# 单卡或四卡全量评测（中断后重复同一命令即可按 sample_id 自动续跑）
+CUDA_VISIBLE_DEVICES=0,1,2,3 bash scripts/run_hncd_server.sh configs/hncd_full.yaml
+
+# 只跑指定模型（如仅 Paddle-1.8 与 OvisOCR3）
+CUDA_VISIBLE_DEVICES=0,1 bash scripts/run_hncd_server.sh configs/hncd_full.yaml --models paddleocr_vl18,ovisocr3
+```
+
+所有 `.score.json` 自动汇总四象限（Q1 忠实召回/改写率、Q2 清晰 CER、Q3 实拍/手写/重模糊 CER、Q4 耗时比）以及精确 Zhang-Shasha 表格 **TEDS / TEDS-S**（`Q_table_teds`）。
+
+### 2. 统一训练端：HNSD LoRA 自蒸馏
+
+需在服务器环境额外安装 `peft`（`pip install peft`）。脚本通过 `model.disable_adapter()` 复用同一份基础权重计算冻结参考分布 $\pi_{\text{ref}}(\cdot \mid V)$ 与 $\pi_{\text{ref}}(\cdot \mid \mathcal{S}_h(V))$，无需在显存中加载第二份底座模型。
+
+```bash
+# 核对训练配置与样本数
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_full --dry-run
+
+# 依次运行论文三组对照（所有超参在 configs/hnsd_train.yaml 中统一管理）
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_zero_typo
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_full
+```
+
+训练完成后 LoRA 权重保存在 `runs/hnsd_train/<mode>/final_adapter`，合并后即可用 `configs/hncd_full.yaml` 中的 `baseline` 模式（严格 **1.00× 单流推理**）在盲测锁盒与全量集上验收。
+
 ## 验证边界
 
 本地完成了 48 张印刷体图片的真实单卡复测和四项机制实验的 smoke 验收。两条线的 pilot、full 均检查了全量渲染。分片与恢复通过模拟模型测试。多卡硬件吞吐、正式推理和大规模干预结果待服务器验证。

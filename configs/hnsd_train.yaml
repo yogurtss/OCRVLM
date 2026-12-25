@@ -1,0 +1,71 @@
+# Unified Training Counterpart: Horizontal Neighbor Self-Distillation (HNSD)
+# Amortizes the exact closed-form HNCD policy pi* into single-pass (1.00x latency) LoRA weights,
+# with zero external teacher model and zero extra VRAM copy (uses peft disable_adapter()).
+#
+# Three paper ablation modes (override via --mode):
+#   1. plain_sft       : Standard cross-entropy LoRA on train_pool (baseline)
+#   2. hnsd_zero_typo  : Pure HNSD self-distillation on clean + degraded views (zero synthetic typos)
+#   3. hnsd_full       : HNSD self-distillation + verifiable character-level fidelity CE
+#
+# Usage:
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_zero_typo
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_full
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft
+
+experiment_name: hnsd_paddle16
+output_root: runs/hnsd_train
+mode: hnsd_full
+
+model:
+  arch: paddle
+  path: ${OCR_MODEL_PADDLE16:-PaddlePaddle/PaddleOCR-VL-1.6}
+  local_files_only: false
+  dtype: bfloat16
+  attn_implementation: sdpa
+  freeze_vision: true
+  max_regular_id: 100272
+
+# Shared hyperparameters with Training-Free HNCD
+hnsd:
+  alpha: 2.0
+  eps: 0.001
+  ce_weight: 0.25
+  multichar_only: true
+  # Clarity-aware anchor: on blurred/compressed views, target falls back to pi_ref
+  degraded_prob: 0.35
+  blur_radius_range: [1.4, 2.6]
+  jpeg_quality_range: [35, 70]
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+data:
+  bench_root: data/benchmarks
+  train_manifest: data/benchmarks/mini_suite/train_pool.jsonl
+  eval_manifest: data/benchmarks/mini_suite/mini_paddle_dev.jsonl
+  longest_edge: 1003520
+  max_seq_len: 1536
+  # In hnsd_zero_typo mode, filter out annotated typo samples to test pure zero-typo distillation
+  exclude_typo_in_zero_typo_mode: true
+
+training:
+  seed: 20261225
+  epochs: 3
+  lr: 5.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  grad_accum_steps: 8
+  max_grad_norm: 1.0
+  log_every_steps: 20
+  save_every_steps: 200
+  device: cuda:0

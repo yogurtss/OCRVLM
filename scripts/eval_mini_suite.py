@@ -20,6 +20,10 @@ import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MINI_ROOT = REPO_ROOT / "data" / "benchmarks" / "mini_suite"
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from ocr_mech.metrics.table_teds import compute_teds
 
 
 def levenshtein(a: str, b: str) -> int:
@@ -113,6 +117,9 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
     q1_by_src = collections.defaultdict(lambda: {"n_imgs": 0, "spans": 0, "faithful": 0, "restored": 0, "other": 0})
     q2_by_src = collections.defaultdict(lambda: {"n": 0, "cer_sum": 0.0, "exact": 0, "unchanged": 0, "win": 0, "tie": 0, "loss": 0})
     q3_by_src = collections.defaultdict(lambda: {"n": 0, "cer_sum": 0.0, "exact": 0, "unchanged": 0, "win": 0, "tie": 0, "loss": 0})
+    tbl_by_key = collections.defaultdict(
+        lambda: {"n": 0, "teds_sum": 0.0, "tedss_sum": 0.0, "unchanged": 0, "win": 0, "tie": 0, "loss": 0}
+    )
 
     lat_sum, base_lat_sum, tok_sum, base_tok_sum, trig_sum, n_eval = 0.0, 0.0, 0, 0, 0, 0
     missing = 0
@@ -137,6 +144,26 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
         if b:
             base_lat_sum += float(b.get("latency_s", 0.0))
             base_tok_sum += int(b.get("n_tokens", 0))
+
+        if rec.get("task") == "table" and rec.get("gt"):
+            teds, tedss = compute_teds(rec["gt"], pred_txt)
+            tb = tbl_by_key[f"{quad}/{src}"]
+            tb["n"] += 1
+            tb["teds_sum"] += teds
+            tb["tedss_sum"] += tedss
+            if b is not None:
+                b_txt = b.get("pred", "")
+                if pred_txt == b_txt:
+                    tb["unchanged"] += 1
+                    tb["tie"] += 1
+                else:
+                    b_teds, _ = compute_teds(rec["gt"], b_txt)
+                    if teds > b_teds + 1e-6:
+                        tb["win"] += 1
+                    elif teds < b_teds - 1e-6:
+                        tb["loss"] += 1
+                    else:
+                        tb["tie"] += 1
 
         if quad == "Q1_faithful":
             ns, nf, nr = score_q1_spans(rec, pred_txt)
@@ -217,6 +244,32 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
         "mean_triggers": round(trig_sum / max(n_eval, 1), 2),
     }
 
+    def agg_tbl(d):
+        n = sum(v["n"] for v in d.values())
+        if n == 0:
+            return {"total": {"n": 0, "mean_teds": None, "mean_teds_s": None}, "by_split": {}}
+        tot = {
+            "n": n,
+            "mean_teds": round(sum(v["teds_sum"] for v in d.values()) / n, 4),
+            "mean_teds_s": round(sum(v["tedss_sum"] for v in d.values()) / n, 4),
+            "unchanged_rate": round(sum(v["unchanged"] for v in d.values()) / n, 4),
+            "win": sum(v["win"] for v in d.values()),
+            "tie": sum(v["tie"] for v in d.values()),
+            "loss": sum(v["loss"] for v in d.values()),
+        }
+        by_s = {}
+        for k, v in sorted(d.items()):
+            by_s[k] = {
+                "n": v["n"],
+                "mean_teds": round(v["teds_sum"] / max(v["n"], 1), 4),
+                "mean_teds_s": round(v["tedss_sum"] / max(v["n"], 1), 4),
+                "unchanged_rate": round(v["unchanged"] / max(v["n"], 1), 4),
+                "win": v["win"],
+                "tie": v["tie"],
+                "loss": v["loss"],
+            }
+        return {"total": tot, "by_split": by_s}
+
     return {
         "manifest": str(manifest_path),
         "predictions": str(preds_path),
@@ -224,6 +277,7 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
         "Q1_faithful": agg_q1(q1_by_src),
         "Q2_normal_clear": agg_norm(q2_by_src),
         "Q3_degraded_normal": agg_norm(q3_by_src),
+        "Q_table_teds": agg_tbl(tbl_by_key),
         "Q4_efficiency": q4,
     }
 

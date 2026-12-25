@@ -2,9 +2,9 @@
 
 # Seeing versus Knowing
 
-**生成式 OCR 在视觉证据与语言先验冲突时，会照着读，还是顺手改写？**
+**生成式 OCR 何时会改写图中的文字，或把例外的单元格读成邻行的结构？**
 
-[四架构机制总表](docs/records/2026-12-24-cross-architecture.md) · [无训练改进与副作用压测](docs/records/2026-12-24-mitigation.md) · [跨任务机制](docs/records/2026-12-24-cross-task.md) · [长段落与跨字形实验](docs/DOCUMENT_EXPERIMENTS.md) · [表格结构研究笔记](docs/TABLE_STRUCTURE_RESEARCH.md) · [服务器指南](docs/SERVER_RUNS.md) · [实验协议](docs/EXPERIMENT_PROTOCOL.md) · [模型适配](docs/MODEL_ADAPTER.md) · [研究计划](OCR_Mechanistic_Interpretability_Codex_Plan_20261223.md)
+[文档索引](docs/README.md) · [HNCD/HNSD 图文总结](docs/records/2026-12-25-hncd.md) · [实验结果复核](docs/records/2026-12-24-review.md) · [表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md) · [快速开始](#快速开始) · [服务器指南](docs/SERVER_RUNS.md)
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-frozen%20weights-EE4C2C)
@@ -13,11 +13,28 @@
 
 </div>
 
+## 当前进展
+
+本项目冻结 OCR 模型权重，研究局部视觉证据、上下文和生成历史如何影响转录。已完成四个模型、三类架构的小规模对照。以下结果来自 2026-12-24 的[逐图复核](docs/records/2026-12-24-review.md)。
+
+| 问题 | 已观察到的结果 |
+|---|---|
+| [词汇改写](docs/records/2026-12-24-cross-architecture.md) | 四个模型在强语境正文上都更容易改写。Paddle 1.6 的清晰强语境表格中，12 张词汇冲突图有 11 张被改写。 |
+| [层间变化](docs/records/2026-12-24-cross-task.md) | Paddle 1.6 入选的 27 张改写图中，26 张在 L13 更偏向常见词，13 张在 L12 到 L13 之间发生候选偏好翻转。 |
+| [表格结构](docs/records/2026-12-24-review.md#同一跨列案例的两种渲染) | OXR 在有框和三线版本、Ovis 在三线版本把同一个跨列格拆成普通格加空格。邻行规律是否导致错误仍需验证。 |
+| [免训练干预（早期选头门控）](docs/records/2026-12-24-mitigation.md) | 在 13 张留出清晰冲突图上，门控让 Paddle 1.6 和 1.8 各多读对 5 张。在 40 张重模糊正常图上，两个版本分别少读对 7 张和 12 张。 |
+| **[HNCD 1D 水平邻域对比解码 ↔ HNSD 自蒸馏](docs/records/2026-12-25-hncd.md)** | **零选头、零选层、仅 1 次 ViT 编码**。375 块严格盲测锁盒零样本迁移：CHAOS 召回率 Paddle-1.6 **15.4%→26.0%（1.69×）**、Paddle-1.8 **28.9%→40.4%（+11.5 pp）**、OvisOCR3（混合线性注意力）**8.7%→15.4%（1.78×）**；表格纯结构 **TEDS-S 全线零退化**，Paddle-1.8 常规 CER 降至 `0.1339`、重模糊与手写零退化、耗时 **1.014×**。 |
+
+**下一步**　① 用 [`configs/hncd_full.yaml`](configs/hncd_full.yaml) 在服务器跑全量 CHAOS / VisCGEC / OmniDocBench / Real5 评测（含四象限 + TEDS / TEDS-S）；② 用 [`configs/hnsd_train.yaml`](configs/hnsd_train.yaml) 运行统一训练端 **HNSD** LoRA 自蒸馏三组对照（`plain_sft` / `hnsd_zero_typo` / `hnsd_full`）；③ 同步推进[表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md)。
+
+<details>
+<summary>早期案例与验收记录（黑板、诗句、手写）</summary>
+
 | 正常语序 | 相邻换位 7 处 |
 |:---:|:---:|
 | ![正常语序](data/examples/chalkboard_normal.png) | ![指定错序](data/examples/chalkboard_reference.png) |
 
-右图开头是「研表究明」。模型若输出「研究表明」，意思通顺，却改动了原文。本项目固定 OCR 模型权重，分别测量**自然转录、逐层偏好、组件因果效应和通路效应**。所有实验由 YAML 配置，输出逐样本 Parquet、统计表、可视化和运行记录。
+右图开头是「研表究明」。模型若输出「研究表明」，意思通顺，却改动了原文。本项目固定 OCR 模型权重，分别测量**自然转录、逐层偏好、组件因果效应和通路效应**。
 
 **印刷体复现**　PaddleOCR-VL-1.6 在 24 张换位图中恢复了 1 处原序，24 张正常图全部正确。第二次运行逐图得到相同输出。单例可确认现象存在，无法据此推断字号效应。[查看原图与逐图记录](docs/records/2026-12-24-print.md)
 
@@ -30,9 +47,7 @@
 
 **外部手写样例**　PaddleOCR-VL-1.6 将 VisCGEC 的「一周右左」读成「一周左右」。同句排印成单行或多行时均保留原序。[查看 104 条外部样本的筛选和复测结果](docs/records/2026-12-24.md)
 
-**跨任务（文本 / 表格 / 公式）与四架构机制复现**　在 60 个独立家族（220 张清晰图）上，PaddleOCR-VL-1.6、PaddleOCR-VL-1.8、OvisOCR3 与 OXR-1.0 均在 70%–85% 深度发现稀疏的“视觉前瞻整词合并头”（占解码器头 1.7%–4%，四模型合计 95/96 样本严格比视觉读出头多往后看 +0.64~+1.46 列），叠加末层解码前缀头覆盖早期忠实视觉读出；公式清晰图改写率为 0%。[查看四架构全景对照](docs/records/2026-12-24-cross-architecture.md)
-
-**无训练机制改进与模糊副作用边界**　仅用 PaddleOCR-VL-1.6 发现集选出的 Top-10 头进行冲突门控解码（`gated_top10_zero`），无需训练即可将留出集清晰篡改改写率在 1.6 上从 53.8% 降至 15.4%，零样本迁移到 1.8 上更降至 **0.0%（0/13）**，同时在真实手写 VisCGEC 救回「一周右左」；在正常清晰、轻度模糊（1.2）与中度模糊（1.8）上几乎零损伤，仅在重度全图失焦（2.4）的中文上显现“抗模糊去噪电路”的根本权衡。[查看完整压测报告](docs/records/2026-12-24-mitigation.md)
+</details>
 
 ## 实验一览
 
@@ -45,7 +60,7 @@
 | [exp3](src/ocr_mech/experiments/exp3_heads.py) | 哪些头传递视觉或上下文信息？ | 头集合、消融、固定注意力的 Value 替换 |
 | [exp4](src/ocr_mech/experiments/exp4_paths.py) | 头的影响有多少经同层 MLP 传递？ | 中介、阻断、单边干预、留出集验证 |
 | [cross-task](src/ocr_mech/experiments/cross_task.py) | 文本、表格、公式是否共用视觉读出与改写机制？ | 60 族多任务图集、2×2 分解、跨任务头扫描与源头阻断 |
-| [mitigation](src/ocr_mech/experiments/mitigation.py) | 关掉合并头能否零训练救回改写，副作用边界在哪？ | 常驻压制 vs 冲突门控、3 档全图模糊压测、手写验证 |
+| [mitigation](src/ocr_mech/experiments/mitigation.py) | 抑制候选头能救回多少改写，又会引入哪些错误？ | 常驻压制 vs 冲突门控、3 档全图模糊压测、手写验证 |
 
 ## 快速开始
 
@@ -115,6 +130,34 @@ ocr-mech case --config configs/smoke.yaml --case configs/cases/reading_order.yam
 
 ## 服务器运行
 
+### HNCD 免训练对比解码与 HNSD 自蒸馏（YAML 管理，服务器全量）
+
+全量真实基准评测（CHAOS-Bench + VisCGEC + OmniDocBench + Real5 实拍）与统一训练端（HNSD LoRA 自蒸馏）均通过 YAML 配置文件管理，支持环境变量指定离线模型路径、按图断点续跑与多卡自动分片，评测自动输出四象限指标及表格 **TEDS / TEDS-S**。详见[图文总结](docs/records/2026-12-25-hncd.md)与[服务器指南 C 节](docs/SERVER_RUNS.md#c-hncd-全量评测与-hnsd-lora-训练)。
+
+| 配置文件 | 用途 | 核心内容 |
+|---|---|---|
+| [configs/hncd_mini.yaml](configs/hncd_mini.yaml) | 复现 375 块盲测锁盒 | Paddle-1.6 / Paddle-1.8 / OvisOCR3，锁定 `alpha=2.0, eps=1e-3` |
+| [configs/hncd_full.yaml](configs/hncd_full.yaml) | **服务器全量评测** | 全量 500 页 CHAOS + VisCGEC + 448 对 OmniDoc/Real5，支持多卡分片与 `summary.md` 汇总 |
+| [configs/hnsd_train.yaml](configs/hnsd_train.yaml) | **服务器统一训练端（HNSD）** | 支持 `plain_sft` / `hnsd_zero_typo` / `hnsd_full` 三组对照，复用 `peft` `disable_adapter()` 零额外参考模型显存 |
+
+```bash
+# 离线服务器通过环境变量指定本地权重（未设置时默认从 HF 加载）
+export OCR_MODEL_PADDLE16=/path/to/paddleocr-vl-16
+export OCR_MODEL_PADDLE18=/path/to/paddleocr-vl-18
+export OCR_MODEL_OVISOCR3=/path/to/OvisOCR3
+
+# 1. 配置与路径干跑检查（无需 GPU）
+python scripts/run_hncd_config.py --config configs/hncd_full.yaml --dry-run
+
+# 2. 服务器多卡全量 HNCD 评测（自动构建全量清单 -> 按卡分片推理 -> 合并并输出四象限 + TEDS/TEDS-S）
+CUDA_VISIBLE_DEVICES=0,1,2,3 bash scripts/run_hncd_server.sh configs/hncd_full.yaml
+
+# 3. 统一训练端 HNSD LoRA 自蒸馏（需安装 peft）
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_zero_typo
+python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_full
+```
+
 ### 印刷体换位实验
 
 | 配置 | 图片数 | 换位图数 | 语境 |
@@ -163,9 +206,10 @@ src/ocr_mech/
   adapters/             Toy 和 PaddleOCR-VL 接入
   data/                 模板、渲染、规则换位和对齐
   tracing/              动态位置和 hook 生命周期
-  interventions/        组件、head、Value 和通路干预
-  experiments/          基线、案例和实验 1–4
-  metrics/              行为指标、因果对比和组级统计
+  interventions/        组件、head、Value、通路干预与 HNCD/HNSD 空间对比模块
+  tasks/                正文、表格和公式的渲染与评分
+  experiments/          基线、实验 1–4、跨任务干预与副作用评测
+  metrics/              行为指标、表格 TEDS/TEDS-S、因果对比和组级统计
   report/               图表与运行摘要
 tests/                  单元测试与端到端测试
 docs/                   协议、适配说明和版本化验收记录
