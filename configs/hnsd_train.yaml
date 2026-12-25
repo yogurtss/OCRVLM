@@ -2,15 +2,21 @@
 # Amortizes the exact closed-form HNCD policy pi* into single-pass (1.00x latency) LoRA weights,
 # with zero external teacher model and zero extra VRAM copy (uses peft disable_adapter()).
 #
-# Three paper ablation modes (override via --mode):
-#   1. plain_sft       : Standard cross-entropy LoRA on train_pool (baseline)
-#   2. hnsd_zero_typo  : Pure HNSD self-distillation on clean + degraded views (zero synthetic typos)
-#   3. hnsd_full       : HNSD self-distillation + verifiable character-level fidelity CE
+# Unconfounded training modes (identical degradation schedule & optimizer step budget via --mode):
+#   1. plain_sft        : Standard cross-entropy LoRA on clean + degraded views
+#   2. plain_sft_notypo : Matched typo-free sample control for hnsd_zero_typo
+#   3. sft_ref_kl       : SFT + KL(pi_ref || pi_theta) control (isolates reference KL vs spatial pi*)
+#   4. vcsd_2d          : 2D Gaussian visual contrastive self-distillation control
+#   5. hnsd_zero_typo   : Zero-typo HNSD with horizontal patch-swap counterfactual conflict synthesis
+#   6. hnsd_full        : Full HNSD self-distillation + verifiable character-level fidelity CE
 #
 # Usage:
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode sft_ref_kl
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode vcsd_2d
+#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft_notypo
 #   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_zero_typo
 #   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_full
-#   python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft
 
 experiment_name: hnsd_paddle16
 output_root: runs/hnsd_train
@@ -28,13 +34,24 @@ model:
 # Shared hyperparameters with Training-Free HNCD
 hnsd:
   alpha: 2.0
-  eps: 0.001
+  eps: 0.00002
+  top_k: 16
+  min_prob: 0.0005
+  max_top1_gain: 0.08
+  max_gain_clip: 6.0
+  reference_mode: horizontal
+  dilation: 1
   ce_weight: 0.25
   multichar_only: true
-  # Clarity-aware anchor: on blurred/compressed views, target falls back to pi_ref
+  # Apply identical blur/JPEG augmentation rate across ALL training arms (including plain_sft)
+  align_augmentation: true
   degraded_prob: 0.35
   blur_radius_range: [1.4, 2.6]
   jpeg_quality_range: [35, 70]
+  # Zero-label horizontal column-swap conflict synthesis rate on clean views
+  counterfactual_swap_prob: 0.40
+  full_swap_prob: 0.15
+  n_patch_swaps: 2
 
 lora:
   r: 16
@@ -51,11 +68,12 @@ lora:
 
 data:
   bench_root: data/benchmarks
-  train_manifest: data/benchmarks/mini_suite/train_pool.jsonl
+  # Globally disjoint training pool (zero group/image overlap with mini_dev, mini_lock, and full_eval)
+  train_manifest: data/benchmarks/full_suite/full_train_pool.jsonl
+  fallback_train_manifest: data/benchmarks/mini_suite/train_pool.jsonl
   eval_manifest: data/benchmarks/mini_suite/mini_paddle_dev.jsonl
   longest_edge: 1003520
   max_seq_len: 1536
-  # In hnsd_zero_typo mode, filter out annotated typo samples to test pure zero-typo distillation
   exclude_typo_in_zero_typo_mode: true
 
 training:

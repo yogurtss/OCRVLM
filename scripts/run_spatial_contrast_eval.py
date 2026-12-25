@@ -18,7 +18,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from ocr_mech.interventions.spatial_contrast import build_multichar_mask, generate_hncd
+from ocr_mech.interventions.spatial_contrast import (
+    build_multichar_mask,
+    build_subword_continuation_tables,
+    generate_hncd,
+    resolve_eos_ids,
+)
 import eval_mini_suite as em
 
 BENCH_ROOT = REPO_ROOT / "data" / "benchmarks"
@@ -37,6 +42,23 @@ def main():
     parser.add_argument("--baseline", type=Path, default=None)
     parser.add_argument("--alpha", type=float, default=2.0)
     parser.add_argument("--eps", type=float, default=1e-3)
+    parser.add_argument(
+        "--reference-mode",
+        type=str,
+        default="horizontal",
+        choices=["none", "identical", "horizontal", "horizontal_wide", "vertical", "2d_ring", "2d_gaussian", "mean_erased"],
+    )
+    parser.add_argument("--dilation", type=int, default=1)
+    parser.add_argument("--top-k", type=int, default=0)
+    parser.add_argument("--min-prob", type=float, default=0.0)
+    parser.add_argument("--max-top1-gain", type=float, default=None)
+    parser.add_argument("--max-gain-clip", type=float, default=None)
+    parser.add_argument("--sharpness-ref", type=float, default=0.0)
+    parser.add_argument("--length-penalty", type=float, default=0.0)
+    parser.add_argument("--non-expanding-bpe", action="store_true")
+    parser.add_argument("--preserve-leading-space", action="store_true")
+    parser.add_argument("--block-midword-space", action="store_true")
+    parser.add_argument("--verify-prefix-split", action="store_true")
     parser.add_argument("--all-steps", action="store_true", help="Disable multichar-only gating (ablation)")
     parser.add_argument("--max-samples", type=int, default=0, help="Optional cap for quick sanity check")
     parser.add_argument("--device", type=str, default="cuda:0")
@@ -62,7 +84,9 @@ def main():
     V = model.get_output_embeddings().weight.shape[0]
     max_reg = 100272 if args.arch == "paddle" else None
     mc_mask = None if args.all_steps else build_multichar_mask(tok, V, max_regular_id=max_reg)
-    eos_id = tok.eos_token_id
+    need_tbls = args.block_midword_space or args.non_expanding_bpe or args.preserve_leading_space
+    cont_tables = build_subword_continuation_tables(tok, V, max_regular_id=max_reg) if need_tbls else None
+    eos_ids = resolve_eos_ids(model, tok)
     merge_sz = getattr(processor.image_processor, "merge_size", None)
 
     ovis_prompts = None
@@ -102,16 +126,31 @@ def main():
             if args.device.startswith("cuda"):
                 torch.cuda.synchronize()
             t0 = time.perf_counter()
-            if args.alpha == 0.0:
-                with torch.inference_mode():
-                    out = model.generate(**batch, do_sample=False, max_new_tokens=max_new, use_cache=True)
-                gids = out[0, batch["input_ids"].shape[1] :].tolist()
-                n_chg = 0
-            else:
-                gids, n_chg = generate_hncd(
-                    model, batch, eos_id, mc_mask, alpha=args.alpha, eps=args.eps,
-                    max_new_tokens=max_new, merge_size=merge_sz,
-                )
+            ref_mode = "none" if (args.alpha == 0.0 and args.reference_mode != "identical") else args.reference_mode
+            gids, n_chg = generate_hncd(
+                model,
+                batch,
+                eos_ids,
+                mc_mask,
+                alpha=args.alpha,
+                eps=args.eps,
+                max_new_tokens=max_new,
+                merge_size=merge_sz,
+                reference_mode=ref_mode,
+                dilation=args.dilation,
+                top_k=args.top_k,
+                min_prob=args.min_prob,
+                max_top1_gain=args.max_top1_gain,
+                max_gain_clip=args.max_gain_clip,
+                sharpness_ref=args.sharpness_ref,
+                length_penalty=args.length_penalty,
+                non_expanding_bpe=args.non_expanding_bpe,
+                preserve_leading_space=args.preserve_leading_space,
+                block_midword_space=args.block_midword_space,
+                verify_prefix_split=args.verify_prefix_split,
+                continuation_tables=cont_tables,
+                tokenizer=tok,
+            )
             if args.device.startswith("cuda"):
                 torch.cuda.synchronize()
             dt = time.perf_counter() - t0

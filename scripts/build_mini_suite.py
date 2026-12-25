@@ -27,6 +27,7 @@ import argparse
 import collections
 import csv
 import difflib
+import hashlib
 import json
 from pathlib import Path
 import random
@@ -53,6 +54,26 @@ TASK_TO_PROMPT = {
 
 def is_cjk(ch: str) -> bool:
     return "\u4e00" <= ch <= "\u9fff"
+
+
+def safe_crop_filename(prefix: str, stem: str, suffix: str, max_bytes: int = 180) -> str:
+    """Return a deterministic PNG filename guaranteed to stay well within 255 UTF-8 bytes."""
+    cand = f"{prefix}_{stem}_{suffix}.png"
+    if len(cand.encode("utf8")) <= max_bytes:
+        return cand
+    digest = hashlib.sha1(stem.encode("utf8")).hexdigest()[:10]
+    overhead = len(f"{prefix}__{digest}_{suffix}.png".encode("utf8"))
+    budget = max(24, max_bytes - overhead)
+    acc = []
+    used = 0
+    for ch in stem:
+        b = len(ch.encode("utf8"))
+        if used + b > budget:
+            break
+        acc.append(ch)
+        used += b
+    short_stem = "".join(acc).rstrip("._-")
+    return f"{prefix}_{short_stem}_{digest}_{suffix}.png"
 
 
 def omni_doc_group(image_path: str) -> str:
@@ -372,14 +393,22 @@ def crop_chaos_strips(img_abs: Path, data_id: str, changes: list[dict]) -> list[
     return out_strips
 
 
-def build_chaos(rng: random.Random, dev_n: int = 50, lock_n: int = 50):
+def build_chaos(
+    rng: random.Random,
+    dev_n: int = 50,
+    lock_n: int = 50,
+    exclude_groups: set[str] | None = None,
+):
     """Select stratified CHAOS-Bench pages (full-page + whitespace-snapped paragraph strips)."""
+    exclude = set(exclude_groups or ())
     chaos_dir = RAW_ROOT / "CHAOS-Bench" / "CHAOS-Bench"
     jsonl_path = chaos_dir / "CHAOS-Bench.jsonl"
     rows = [json.loads(line) for line in jsonl_path.open(encoding="utf8") if line.strip()]
 
     buckets = collections.defaultdict(list)
     for r in rows:
+        if f"chaos_{r['data_id']}" in exclude:
+            continue
         img_abs = chaos_dir / r["image"]
         if not img_abs.exists():
             continue
@@ -390,13 +419,20 @@ def build_chaos(rng: random.Random, dev_n: int = 50, lock_n: int = 50):
     for k in sorted(buckets):
         items = list(buckets[k])
         rng.shuffle(items)
-        q_dev = max(1, round(dev_n * len(items) / total_avail))
-        q_lock = max(1, round(lock_n * len(items) / total_avail))
+        if total_avail == 0:
+            continue
+        q_dev = 0 if dev_n <= 0 else max(1, round(dev_n * len(items) / total_avail))
+        if lock_n <= 0:
+            q_lock = 0
+        elif dev_n <= 0 and lock_n >= total_avail:
+            q_lock = len(items)
+        else:
+            q_lock = max(1, round(lock_n * len(items) / total_avail))
         chosen_dev.extend(items[:q_dev])
         chosen_lock.extend(items[q_dev : q_dev + q_lock])
 
-    chosen_dev = chosen_dev[:dev_n]
-    chosen_lock = chosen_lock[:lock_n]
+    chosen_dev = chosen_dev[: max(0, dev_n)]
+    chosen_lock = chosen_lock[: max(0, lock_n)]
 
     def make_recs(items, split: str):
         page_recs = []
@@ -487,7 +523,15 @@ def classify_viscgec(src: str, tgt: str) -> tuple[str, list[dict]]:
     return "other_gec", []
 
 
-def build_viscgec(rng: random.Random, typo_dev_n: int = 60, typo_lock_n: int = 60, norm_dev_n: int = 30, norm_lock_n: int = 30):
+def build_viscgec(
+    rng: random.Random,
+    typo_dev_n: int = 60,
+    typo_lock_n: int = 60,
+    norm_dev_n: int = 30,
+    norm_lock_n: int = 30,
+    exclude_groups: set[str] | None = None,
+):
+    exclude = set(exclude_groups or ())
     root = RAW_ROOT / "VisCGEC" / "dataset"
 
     def load_split(sp_name: str):
@@ -536,9 +580,9 @@ def build_viscgec(rng: random.Random, typo_dev_n: int = 60, typo_lock_n: int = 6
 
     vt_typos = [x for x in valtest_items if x["kind"] == "typo"]
     vt_norms = [x for x in valtest_items if x["kind"] in ("normal_exact", "normal_handwriting")]
-    lock_typos, lock_docs = sample_by_doc(vt_typos, typo_lock_n, prefer_swap=True)
-    lock_norms, lock_norm_docs = sample_by_doc(vt_norms, norm_lock_n, exclude_docs=lock_docs)
-    all_lock_docs = lock_docs | lock_norm_docs
+    lock_typos, lock_docs = sample_by_doc(vt_typos, typo_lock_n, prefer_swap=True, exclude_docs=exclude)
+    lock_norms, lock_norm_docs = sample_by_doc(vt_norms, norm_lock_n, exclude_docs=exclude | lock_docs)
+    all_lock_docs = exclude | lock_docs | lock_norm_docs
 
     tr_typos = [x for x in train_items if x["kind"] == "typo"]
     tr_norms = [x for x in train_items if x["kind"] in ("normal_exact", "normal_handwriting")]
@@ -581,9 +625,15 @@ def build_viscgec(rng: random.Random, typo_dev_n: int = 60, typo_lock_n: int = 6
     return dev_recs, lock_recs, pool_recs
 
 
-def build_omnidoc_and_real5(rng: random.Random, dev_pages_n: int = 30, lock_pages_n: int = 30):
+def build_omnidoc_and_real5(
+    rng: random.Random,
+    dev_pages_n: int = 30,
+    lock_pages_n: int = 30,
+    exclude_groups: set[str] | None = None,
+):
     """Build paired OmniDocBench clear pages (Q2) + Real5 Screen-Photography pages (Q3)
     + paired element-level block crops (clear Q2 + homography-mapped Real5 Q3) + disjoint train_pool."""
+    exclude = set(exclude_groups or ())
     omni_dir = RAW_ROOT / "OmniDocBench"
     real5_dir = RAW_ROOT / "Real5-OmniDocBench" / "Real5-OmniDocBench-Screen-Photography"
     data = json.load((omni_dir / "OmniDocBench.json").open(encoding="utf8"))
@@ -625,6 +675,8 @@ def build_omnidoc_and_real5(rng: random.Random, dev_pages_n: int = 30, lock_page
 
     group_reps = []
     for grp, items in paired_by_group.items():
+        if grp in exclude:
+            continue
         items_sorted = sorted(items, key=lambda x: -(int(x["gt_info"]["has_table"]) * 2 + int(x["gt_info"]["has_equation"])))
         group_reps.append(items_sorted[0])
 
@@ -648,9 +700,16 @@ def build_omnidoc_and_real5(rng: random.Random, dev_pages_n: int = 30, lock_page
             break
 
     selected_reps.sort(key=lambda x: (lang_bucket(x["lang"]), x["data_source"], int(x["gt_info"]["has_table"]), int(x["gt_info"]["has_equation"])))
-    dev_reps = selected_reps[0::2][:dev_pages_n]
-    lock_reps = selected_reps[1::2][:lock_pages_n]
-    used_groups = {x["group_id"] for x in dev_reps + lock_reps}
+    if dev_pages_n <= 0:
+        dev_reps = []
+        lock_reps = selected_reps[: max(0, lock_pages_n)]
+    elif lock_pages_n <= 0:
+        dev_reps = selected_reps[: max(0, dev_pages_n)]
+        lock_reps = []
+    else:
+        dev_reps = selected_reps[0::2][:dev_pages_n]
+        lock_reps = selected_reps[1::2][:lock_pages_n]
+    used_groups = exclude | {x["group_id"] for x in dev_reps + lock_reps}
 
     CROPS_DIR.mkdir(parents=True, exist_ok=True)
     homography_stats = {"ok": 0, "skipped": 0}
@@ -729,7 +788,7 @@ def build_omnidoc_and_real5(rng: random.Random, dev_pages_n: int = 30, lock_page
                 box_c = poly_to_bbox(poly, Wc, Hc, pad=8)
                 if not box_c:
                     return
-                cname = f"omnidoc_{stem}_{kind_tag}{idx}.png"
+                cname = safe_crop_filename("omnidoc", stem, f"{kind_tag}{idx}")
                 cpath = CROPS_DIR / cname
                 im_c.crop(box_c).save(cpath)
                 sid_c = f"omnidoc_blk_{kind_tag}{idx}_{stem}"
@@ -752,7 +811,7 @@ def build_omnidoc_and_real5(rng: random.Random, dev_pages_n: int = 30, lock_page
                 if H_mat is not None:
                     box_r = map_poly_homography(poly, H_mat, Wr, Hr, pad=14)
                     if box_r:
-                        rname = f"real5_{stem}_{kind_tag}{idx}.png"
+                        rname = safe_crop_filename("real5", stem, f"{kind_tag}{idx}")
                         rpath = CROPS_DIR / rname
                         im_r.crop(box_r).save(rpath)
                         blocks_q3.append({
@@ -902,16 +961,32 @@ def write_jsonl(path: Path, records: list[dict]):
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 
-def verify_isolation(dev: list[dict], lock: list[dict], pool: list[dict]):
-    g_dev = {r["group_id"] for r in dev}
-    g_lock = {r["group_id"] for r in lock}
-    g_pool = {r["group_id"] for r in pool}
-    assert not (g_dev & g_lock), f"LEAKAGE dev vs lock: {list(g_dev & g_lock)[:5]}"
-    assert not (g_dev & g_pool), f"LEAKAGE dev vs pool: {list(g_dev & g_pool)[:5]}"
-    assert not (g_lock & g_pool), f"LEAKAGE lock vs pool: {list(g_lock & g_pool)[:5]}"
+def verify_isolation(
+    dev: list[dict],
+    lock: list[dict],
+    pool: list[dict],
+    extra_disjoint: list[tuple[str, list[dict]]] | None = None,
+):
+    named_sets: list[tuple[str, list[dict]]] = [("dev", dev), ("lock", lock), ("pool", pool)]
+    if extra_disjoint:
+        named_sets.extend(extra_disjoint)
+
+    groups_by_name = {name: {r["group_id"] for r in subset} for name, subset in named_sets}
+    images_by_name = {
+        name: {str((BENCH_ROOT / r["image"]).resolve()) for r in subset}
+        for name, subset in named_sets
+    }
+    names = [name for name, _ in named_sets]
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            n1, n2 = names[i], names[j]
+            g_ov = groups_by_name[n1] & groups_by_name[n2]
+            assert not g_ov, f"LEAKAGE group_id {n1} vs {n2}: {sorted(g_ov)[:5]}"
+            img_ov = images_by_name[n1] & images_by_name[n2]
+            assert not img_ov, f"LEAKAGE image {n1} vs {n2}: {sorted(img_ov)[:5]}"
 
     missing = []
-    for name, subset in [("dev", dev), ("lock", lock), ("pool", pool)]:
+    for name, subset in named_sets:
         for r in subset:
             p = (BENCH_ROOT / r["image"]).resolve()
             if not p.exists():

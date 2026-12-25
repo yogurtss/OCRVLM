@@ -105,7 +105,12 @@ def run_model_methods(
     from PIL import Image
     import torch
     from transformers import AutoModelForImageTextToText, AutoProcessor
-    from ocr_mech.interventions.spatial_contrast import build_multichar_mask, generate_hncd
+    from ocr_mech.interventions.spatial_contrast import (
+        build_multichar_mask,
+        build_subword_continuation_tables,
+        generate_hncd,
+        resolve_eos_ids,
+    )
 
     mname = model_cfg["name"]
     arch = model_cfg["arch"]
@@ -133,7 +138,8 @@ def run_model_methods(
     vocab_size = model.get_output_embeddings().weight.shape[0]
     max_reg = model_cfg.get("max_regular_id")
     mc_mask_cached = build_multichar_mask(tok, vocab_size, max_regular_id=max_reg)
-    eos_id = tok.eos_token_id
+    cont_tables_cached = build_subword_continuation_tables(tok, vocab_size, max_regular_id=max_reg)
+    eos_ids = resolve_eos_ids(model, tok)
     merge_sz = getattr(processor.image_processor, "merge_size", None)
 
     size_cfg = None
@@ -163,6 +169,20 @@ def run_model_methods(
         eps = float(mth.get("eps", 1e-3))
         mc_only = bool(mth.get("multichar_only", True))
         mc_mask = mc_mask_cached if mc_only else None
+        ref_mode = str(mth.get("reference_mode", "none" if alpha == 0.0 else "horizontal"))
+        dilation = int(mth.get("dilation", 1))
+        top_k = int(mth.get("top_k", 0))
+        min_prob = float(mth.get("min_prob", 0.0))
+        max_top1_gain = float(mth["max_top1_gain"]) if mth.get("max_top1_gain") is not None else None
+        max_gain_clip = float(mth["max_gain_clip"]) if mth.get("max_gain_clip") is not None else None
+        sharpness_ref = float(mth.get("sharpness_ref", 0.0))
+        length_penalty = float(mth.get("length_penalty", 0.0))
+        non_expanding_bpe = bool(mth.get("non_expanding_bpe", False))
+        preserve_leading_space = bool(mth.get("preserve_leading_space", False))
+        block_midword_space = bool(mth.get("block_midword_space", False))
+        verify_prefix_split = bool(mth.get("verify_prefix_split", False))
+        need_tbls = block_midword_space or non_expanding_bpe or preserve_leading_space
+        cont_tables = cont_tables_cached if need_tbls else None
 
         base_out = out_root / mname / f"{method_name}.jsonl"
         out_path = shard_path(base_out, num_shards, shard_index)
@@ -199,16 +219,30 @@ def run_model_methods(
                 if device.startswith("cuda"):
                     torch.cuda.synchronize()
                 t0 = time.perf_counter()
-                if alpha == 0.0:
-                    with torch.inference_mode():
-                        out = model.generate(**batch, do_sample=False, max_new_tokens=max_new, use_cache=True)
-                    gids = out[0, batch["input_ids"].shape[1] :].tolist()
-                    n_chg = 0
-                else:
-                    gids, n_chg = generate_hncd(
-                        model, batch, eos_id, mc_mask, alpha=alpha, eps=eps,
-                        max_new_tokens=max_new, merge_size=merge_sz,
-                    )
+                gids, n_chg = generate_hncd(
+                    model,
+                    batch,
+                    eos_ids,
+                    mc_mask,
+                    alpha=alpha,
+                    eps=eps,
+                    max_new_tokens=max_new,
+                    merge_size=merge_sz,
+                    reference_mode=ref_mode,
+                    dilation=dilation,
+                    top_k=top_k,
+                    min_prob=min_prob,
+                    max_top1_gain=max_top1_gain,
+                    max_gain_clip=max_gain_clip,
+                    sharpness_ref=sharpness_ref,
+                    length_penalty=length_penalty,
+                    non_expanding_bpe=non_expanding_bpe,
+                    preserve_leading_space=preserve_leading_space,
+                    block_midword_space=block_midword_space,
+                    verify_prefix_split=verify_prefix_split,
+                    continuation_tables=cont_tables,
+                    tokenizer=tok,
+                )
                 if device.startswith("cuda"):
                     torch.cuda.synchronize()
                 dt = time.perf_counter() - t0

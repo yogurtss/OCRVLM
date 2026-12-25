@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""YAML-configured LoRA training script for Horizontal Neighbor Self-Distillation (HNSD).
+"""YAML-configured LoRA training script for unconfounded HNSD and matched baselines.
 
-Unifies training directly with Training-Free HNCD using the exact same closed-form target policy pi*:
-- ``plain_sft``      : Standard cross-entropy LoRA baseline.
-- ``hnsd_zero_typo`` : Pure HNSD self-distillation on clean + degraded views (zero typo supervision).
-- ``hnsd_full``      : HNSD self-distillation + ground-truth character-level fidelity CE.
+Supports strictly aligned training arms (identical sample pool, identical degradation schedule,
+identical optimizer step budget):
+- ``plain_sft``        : Standard cross-entropy LoRA baseline (with matched clean + degraded views).
+- ``plain_sft_notypo`` : Matched typo-free sample control for ``hnsd_zero_typo``.
+- ``sft_ref_kl``       : SFT + KL(pi_ref || pi_theta) control (alpha=0, isolates pure reference KL).
+- ``vcsd_2d``          : Isotropic 2D Gaussian / content-erased visual contrastive self-distillation control.
+- ``hnsd_zero_typo``   : Zero-typo HNSD self-distillation with zero-label horizontal patch-swap
+                         counterfactual conflict views (exposes conflict states without typo labels).
+- ``hnsd_full``        : Full HNSD self-distillation + ground-truth character-level fidelity CE.
 
-Uses ``peft`` ``disable_adapter()`` to evaluate the frozen reference policy pi_ref on ``[V, S_h(V)]``
+Uses ``peft`` ``disable_adapter()`` to evaluate the frozen reference policy ``pi_ref`` on ``[V, S(V)]``
 without loading a second copy of the base model in GPU memory.
 """
 
@@ -27,10 +32,19 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from ocr_mech.interventions.spatial_contrast import build_multichar_mask, horizontal_hollow_neighbors
-from ocr_mech.interventions.spatial_distill import hnsd_loss
+from ocr_mech.interventions.spatial_contrast import build_multichar_mask, build_reference_grid
+from ocr_mech.interventions.spatial_distill import hnsd_loss, swap_horizontal_visual_patches
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
+
+ALL_MODES = (
+    "plain_sft",
+    "plain_sft_notypo",
+    "sft_ref_kl",
+    "vcsd_2d",
+    "hnsd_zero_typo",
+    "hnsd_full",
+)
 
 
 def expand_env(value: Any) -> Any:
@@ -64,17 +78,50 @@ def degrade_image(img, rng: random.Random, blur_range: list[float], jpeg_range: 
     return out
 
 
+def resolve_train_manifest(cfg: dict[str, Any]) -> Path:
+    primary = (REPO_ROOT / cfg["data"]["train_manifest"]).resolve()
+    if primary.exists():
+        return primary
+    fallback_rel = cfg["data"].get("fallback_train_manifest")
+    if fallback_rel:
+        fb = (REPO_ROOT / fallback_rel).resolve()
+        if fb.exists():
+            return fb
+    return primary
+
+
 def load_train_records(manifest: Path, mode: str, exclude_typo_in_zero: bool) -> list[dict]:
     rows = [json.loads(l) for l in manifest.open(encoding="utf8") if l.strip()]
-    if mode == "hnsd_zero_typo" and exclude_typo_in_zero:
+    if mode in ("hnsd_zero_typo", "plain_sft_notypo") and exclude_typo_in_zero:
         rows = [r for r in rows if not r.get("spans")]
     return [r for r in rows if r.get("gt") and r.get("image")]
 
 
+def resolve_mode_hyperparams(mode: str, hcfg: dict[str, Any]) -> dict[str, Any]:
+    """Return unconfounded per-mode distillation settings under identical image/augmentation stream."""
+    base_alpha = float(hcfg.get("alpha", 2.0))
+    eps = float(hcfg.get("eps", 1e-3))
+    base_ce = float(hcfg.get("ce_weight", 0.25))
+    swap_prob = float(hcfg.get("counterfactual_swap_prob", 0.40))
+    ref_mode = str(hcfg.get("reference_mode", "horizontal"))
+
+    if mode in ("plain_sft", "plain_sft_notypo"):
+        return {"is_sft_only": True, "alpha": 0.0, "eps": eps, "ce_weight": 1.0, "swap_prob": 0.0, "reference_mode": "none"}
+    if mode == "sft_ref_kl":
+        return {"is_sft_only": False, "alpha": 0.0, "eps": eps, "ce_weight": base_ce, "swap_prob": 0.0, "reference_mode": "identical"}
+    if mode == "vcsd_2d":
+        return {"is_sft_only": False, "alpha": base_alpha, "eps": eps, "ce_weight": base_ce, "swap_prob": 0.0, "reference_mode": "2d_gaussian"}
+    if mode == "hnsd_zero_typo":
+        return {"is_sft_only": False, "alpha": base_alpha, "eps": eps, "ce_weight": 0.0, "swap_prob": swap_prob, "reference_mode": ref_mode}
+    if mode == "hnsd_full":
+        return {"is_sft_only": False, "alpha": base_alpha, "eps": eps, "ce_weight": base_ce, "swap_prob": float(hcfg.get("full_swap_prob", 0.15)), "reference_mode": ref_mode}
+    raise ValueError(f"Unsupported mode: {mode}")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Train HNSD / Plain-SFT LoRA adapter from YAML config.")
+    parser = argparse.ArgumentParser(description="Train HNSD / matched LoRA baselines from YAML config.")
     parser.add_argument("--config", type=Path, required=True)
-    parser.add_argument("--mode", type=str, choices=["plain_sft", "hnsd_zero_typo", "hnsd_full"], default=None)
+    parser.add_argument("--mode", type=str, choices=list(ALL_MODES), default=None)
     parser.add_argument("--output-root", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true", help="Validate YAML config and dataset counts without GPU")
     args = parser.parse_args()
@@ -83,25 +130,28 @@ def main():
     mode = args.mode or cfg.get("mode", "hnsd_full")
     out_root = (REPO_ROOT / (args.output_root or cfg["output_root"]) / mode).resolve()
     bench_root = (REPO_ROOT / cfg["data"]["bench_root"]).resolve()
-    train_manifest = (REPO_ROOT / cfg["data"]["train_manifest"]).resolve()
+    train_manifest = resolve_train_manifest(cfg)
+    exclude_typo = bool(cfg["data"].get("exclude_typo_in_zero_typo_mode", True))
+    mode_hparams = resolve_mode_hyperparams(mode, cfg["hnsd"])
 
     if args.dry_run:
-        n_rows = len(load_train_records(train_manifest, mode, bool(cfg["data"].get("exclude_typo_in_zero_typo_mode", True)))) if train_manifest.exists() else 0
+        n_rows = len(load_train_records(train_manifest, mode, exclude_typo)) if train_manifest.exists() else 0
         summary = {
             "experiment_name": cfg.get("experiment_name"),
             "mode": mode,
+            "mode_effective": mode_hparams,
             "model": cfg["model"],
             "hnsd": cfg["hnsd"],
             "lora": cfg["lora"],
             "train_manifest": str(train_manifest),
             "train_samples": n_rows,
+            "align_augmentation": bool(cfg["hnsd"].get("align_augmentation", True)),
             "output_root": str(out_root),
         }
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return
 
     import torch
-    import torch.nn.functional as F
     from PIL import Image
     from transformers import AutoModelForImageTextToText, AutoProcessor, get_cosine_schedule_with_warmup
 
@@ -116,8 +166,9 @@ def main():
     seed = int(tcfg.get("seed", 20261225))
     rng = random.Random(seed)
     torch.manual_seed(seed)
+    swap_gen = torch.Generator(device="cpu").manual_seed(seed + 17)
 
-    records = load_train_records(train_manifest, mode, bool(cfg["data"].get("exclude_typo_in_zero_typo_mode", True)))
+    records = load_train_records(train_manifest, mode, exclude_typo)
     if not records:
         raise ValueError(f"No usable training records in {train_manifest}")
 
@@ -172,10 +223,21 @@ def main():
         num_training_steps=total_opt_steps,
     )
 
-    alpha = float(hcfg.get("alpha", 2.0))
-    eps = float(hcfg.get("eps", 1e-3))
-    ce_weight = 0.0 if mode == "hnsd_zero_typo" else float(hcfg.get("ce_weight", 0.25))
+    alpha = mode_hparams["alpha"]
+    eps = mode_hparams["eps"]
+    ce_weight = mode_hparams["ce_weight"]
+    swap_prob = mode_hparams["swap_prob"]
+    ref_mode = mode_hparams["reference_mode"]
+    is_sft_only = mode_hparams["is_sft_only"]
+
+    align_aug = bool(hcfg.get("align_augmentation", True))
     deg_prob = float(hcfg.get("degraded_prob", 0.35))
+    dilation = int(hcfg.get("dilation", 1))
+    top_k = int(hcfg.get("top_k", 0))
+    min_prob = float(hcfg.get("min_prob", 0.0))
+    max_top1_gain = float(hcfg["max_top1_gain"]) if hcfg.get("max_top1_gain") is not None else None
+    max_gain_clip = float(hcfg["max_gain_clip"]) if hcfg.get("max_gain_clip") is not None else None
+    n_patch_swaps = int(hcfg.get("n_patch_swaps", 2))
     max_seq_len = int(cfg["data"].get("max_seq_len", 1536))
 
     log_path = out_root / "train_log.jsonl"
@@ -193,7 +255,10 @@ def main():
         for rec in order:
             global_step += 1
             img = Image.open((bench_root / rec["image"]).resolve()).convert("RGB")
-            is_deg = mode != "plain_sft" and (rng.random() < deg_prob)
+            # Identical RNG draw across all modes when align_augmentation=True (eliminates augmentation confound!)
+            deg_draw = rng.random()
+            swap_draw = rng.random()
+            is_deg = (deg_draw < deg_prob) if (align_aug or not is_sft_only) else False
             if is_deg:
                 img = degrade_image(img, rng, hcfg.get("blur_radius_range", [1.4, 2.6]), hcfg.get("jpeg_quality_range", [35, 70]))
 
@@ -218,17 +283,19 @@ def main():
             labels = f_batch["input_ids"].clone()
             labels[:, :prompt_len] = -100
 
-            if mode == "plain_sft":
+            if is_sft_only:
                 out = model(**f_batch, labels=labels, use_cache=False)
                 loss = out.loss
+                is_swapped = False
                 metrics = {"kl_loss": 0.0, "ce_loss": float(loss.detach().item()), "total_loss": float(loss.detach().item())}
             else:
-                # Capture single-pass ViT embeddings + position_ids without extra vision pass
                 captured = {}
+
                 def _cap_hook(mod, args, kwargs):
                     captured["inputs_embeds"] = kwargs["inputs_embeds"]
                     captured["position_ids"] = kwargs["position_ids"]
                     raise StopIteration()
+
                 h = lm.register_forward_pre_hook(_cap_hook, with_kwargs=True)
                 try:
                     with torch.no_grad():
@@ -246,11 +313,21 @@ def main():
                 gh, gw = int(grid[1] // merge_sz), int(grid[2] // merge_sz)
                 vis_idx = (f_batch["input_ids"][0] == img_tok_id).nonzero().flatten()
 
-                emb_n = emb_s.clone()
-                if len(vis_idx) == gh * gw and gw >= 3:
-                    emb_n[0, vis_idx, :] = horizontal_hollow_neighbors(emb_s[0, vis_idx, :], gh, gw)
+                # Zero-label counterfactual conflict view on clean images: swap interior columns along rows
+                is_swapped = (not is_deg) and (swap_draw < swap_prob) and (len(vis_idx) == gh * gw and gw >= 5)
+                if is_swapped:
+                    emb_s = emb_s.clone()
+                    v_cpu = emb_s[0, vis_idx, :].detach().cpu()
+                    emb_s[0, vis_idx, :] = swap_horizontal_visual_patches(
+                        v_cpu, gh, gw, n_swaps=n_patch_swaps, generator=swap_gen
+                    ).to(device=device, dtype=emb_s.dtype)
 
-                # Frozen reference pi_ref on [V, S_h(V)] using zero-extra-VRAM disable_adapter()
+                emb_n = emb_s.clone()
+                if len(vis_idx) == gh * gw and gw >= 3 and ref_mode != "identical":
+                    emb_n[0, vis_idx, :] = build_reference_grid(
+                        emb_s[0, vis_idx, :], gh, gw, reference_mode=ref_mode, dilation=dilation
+                    )
+
                 with torch.no_grad(), model.disable_adapter():
                     cat_emb = torch.cat([emb_s, emb_n], dim=0)
                     pos_dim = 1 if pos_1.ndim == 3 else 0
@@ -261,10 +338,11 @@ def main():
                     ref_lg_s = ref_lg[0:1, :-1, :]
                     ref_lg_n = ref_lg[1:2, :-1, :]
 
-                # Single-pass trainable student on real visual embeddings V only (never S_h(V))
+                # Student sees only emb_s (never S(emb_s)); on swapped views disable GT CE since visible glyph changed
                 stu_out = lm(inputs_embeds=emb_s, position_ids=pos_1, attention_mask=attn_1, use_cache=False)
                 stu_lg = lm_head(stu_out.last_hidden_state)[:, :-1, :]
                 shift_labels = labels[:, 1:]
+                step_ce_weight = 0.0 if is_swapped else ce_weight
 
                 loss, metrics = hnsd_loss(
                     stu_lg,
@@ -273,9 +351,13 @@ def main():
                     shift_labels,
                     alpha=alpha,
                     eps=eps,
-                    ce_weight=ce_weight,
+                    ce_weight=step_ce_weight,
                     multichar_mask=mc_mask,
                     is_degraded=torch.tensor([is_deg], device=device),
+                    top_k=top_k,
+                    min_prob=min_prob,
+                    max_top1_gain=max_top1_gain,
+                    max_gain_clip=max_gain_clip,
                 )
 
             (loss / grad_accum).backward()
@@ -293,6 +375,7 @@ def main():
                         "opt_step": opt_step,
                         "lr": round(scheduler.get_last_lr()[0], 8),
                         "is_degraded": is_deg,
+                        "is_swapped": is_swapped,
                         "elapsed_s": round(time.perf_counter() - t0, 1),
                         **{k: round(v, 5) for k, v in metrics.items()},
                     }

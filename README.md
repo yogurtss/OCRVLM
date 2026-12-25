@@ -4,7 +4,7 @@
 
 **生成式 OCR 何时会改写图中的文字，或把例外的单元格读成邻行的结构？**
 
-[文档索引](docs/README.md) · [HNCD/HNSD 图文总结](docs/records/2026-12-25-hncd.md) · [实验结果复核](docs/records/2026-12-24-review.md) · [表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md) · [快速开始](#快速开始) · [服务器指南](docs/SERVER_RUNS.md)
+[文档索引](docs/README.md) · [对比解码基线消融与 BPE 约束改进](docs/records/2026-12-25-hncd-v2-ablation.md) · [HNCD/HNSD 初版总结](docs/records/2026-12-25-hncd.md) · [实验结果复核](docs/records/2026-12-24-review.md) · [表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md) · [快速开始](#快速开始) · [服务器指南](docs/SERVER_RUNS.md)
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-frozen%20weights-EE4C2C)
@@ -23,9 +23,9 @@
 | [层间变化](docs/records/2026-12-24-cross-task.md) | Paddle 1.6 入选的 27 张改写图中，26 张在 L13 更偏向常见词，13 张在 L12 到 L13 之间发生候选偏好翻转。 |
 | [表格结构](docs/records/2026-12-24-review.md#同一跨列案例的两种渲染) | OXR 在有框和三线版本、Ovis 在三线版本把同一个跨列格拆成普通格加空格。邻行规律是否导致错误仍需验证。 |
 | [免训练干预（早期选头门控）](docs/records/2026-12-24-mitigation.md) | 在 13 张留出清晰冲突图上，门控让 Paddle 1.6 和 1.8 各多读对 5 张。在 40 张重模糊正常图上，两个版本分别少读对 7 张和 12 张。 |
-| **[HNCD 1D 水平邻域对比解码 ↔ HNSD 自蒸馏](docs/records/2026-12-25-hncd.md)** | **零选头、零选层、仅 1 次 ViT 编码**。375 块严格盲测锁盒零样本迁移：CHAOS 召回率 Paddle-1.6 **15.4%→26.0%（1.69×）**、Paddle-1.8 **28.9%→40.4%（+11.5 pp）**、OvisOCR3（混合线性注意力）**8.7%→15.4%（1.78×）**；表格纯结构 **TEDS-S 全线零退化**，Paddle-1.8 常规 CER 降至 `0.1339`、重模糊与手写零退化、耗时 **1.014×**。 |
+| **[HNCD 1D 水平邻域对比解码 ↔ HNSD 自蒸馏](docs/records/2026-12-25-hncd.md)** | **零选头、零选层、单次 ViT 编码**。375 块独立留出测试集零样本迁移：CHAOS 召回率 Paddle-1.6 **15.4%→26.0%**、Paddle-1.8 **28.9%→40.4%**、OvisOCR3 **8.7%→15.4%**，表格纯结构 **TEDS-S 零退化**。[开发集 9 组同循环消融](docs/records/2026-12-25-hncd-v2-ablation.md)进一步验证水平滤波显著优于多字符长度惩罚、一维垂直滤波与二维高斯滤波；加入 BPE 子词长度/空格/单步前瞻约束与 Top-$K$ 截断（HNCD v2）后，退化集变差样本减少 **40%**，扰动词总召回升至 **60.19%**（CHAOS **33.33%**）。 |
 
-**下一步**　① 用 [`configs/hncd_full.yaml`](configs/hncd_full.yaml) 在服务器跑全量 CHAOS / VisCGEC / OmniDocBench / Real5 评测（含四象限 + TEDS / TEDS-S）；② 用 [`configs/hnsd_train.yaml`](configs/hnsd_train.yaml) 运行统一训练端 **HNSD** LoRA 自蒸馏三组对照（`plain_sft` / `hnsd_zero_typo` / `hnsd_full`）；③ 同步推进[表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md)。
+**下一步**　① 用 [`configs/hncd_full.yaml`](configs/hncd_full.yaml) 在服务器运行 2,517 块全量无泄漏评测（同步对比基线、词长惩罚、垂直/二维滤波及 HNCD v1/v2）；② 用 [`configs/hnsd_train.yaml`](configs/hnsd_train.yaml) 在 711 条全局隔离训练集上运行控制变量对齐的 **HNSD** LoRA 自蒸馏对照（`plain_sft` / `sft_ref_kl` / `vcsd_2d` / `hnsd_full` / `plain_sft_notypo` / `hnsd_zero_typo`）；③ 同步推进[表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md)。
 
 <details>
 <summary>早期案例与验收记录（黑板、诗句、手写）</summary>
@@ -132,13 +132,14 @@ ocr-mech case --config configs/smoke.yaml --case configs/cases/reading_order.yam
 
 ### HNCD 免训练对比解码与 HNSD 自蒸馏（YAML 管理，服务器全量）
 
-全量真实基准评测（CHAOS-Bench + VisCGEC + OmniDocBench + Real5 实拍）与统一训练端（HNSD LoRA 自蒸馏）均通过 YAML 配置文件管理，支持环境变量指定离线模型路径、按图断点续跑与多卡自动分片，评测自动输出四象限指标及表格 **TEDS / TEDS-S**。详见[图文总结](docs/records/2026-12-25-hncd.md)与[服务器指南 C 节](docs/SERVER_RUNS.md#c-hncd-全量评测与-hnsd-lora-训练)。
+全量真实基准评测（CHAOS-Bench + VisCGEC + OmniDocBench + Real5 实拍）与训练端（HNSD LoRA 自蒸馏）均通过 YAML 配置文件管理，支持环境变量指定离线模型路径、按样本断点续跑与多卡自动分片，自动输出各维度指标及表格 **TEDS / TEDS-S**。详见[基线消融与 BPE 子词约束改进记录](docs/records/2026-12-25-hncd-v2-ablation.md)、[初版总结](docs/records/2026-12-25-hncd.md)与[服务器指南 C 节](docs/SERVER_RUNS.md#c-hncd-全量对比解码评测与-hnsd-lora-自蒸馏训练)。
 
 | 配置文件 | 用途 | 核心内容 |
 |---|---|---|
-| [configs/hncd_mini.yaml](configs/hncd_mini.yaml) | 复现 375 块盲测锁盒 | Paddle-1.6 / Paddle-1.8 / OvisOCR3，锁定 `alpha=2.0, eps=1e-3` |
-| [configs/hncd_full.yaml](configs/hncd_full.yaml) | **服务器全量评测** | 全量 500 页 CHAOS + VisCGEC + 448 对 OmniDoc/Real5，支持多卡分片与 `summary.md` 汇总 |
-| [configs/hnsd_train.yaml](configs/hnsd_train.yaml) | **服务器统一训练端（HNSD）** | 支持 `plain_sft` / `hnsd_zero_typo` / `hnsd_full` 三组对照，复用 `peft` `disable_adapter()` 零额外参考模型显存 |
+| [configs/hncd_dev_ablation.yaml](configs/hncd_dev_ablation.yaml) | 开发集 9 组消融 | 同循环评估单/双分支基线、多字符长度惩罚、一维垂直滤波、二维高斯滤波及 HNCD v1/v2 |
+| [configs/hncd_mini.yaml](configs/hncd_mini.yaml) | 复现 375 块留出测试集 | Paddle-1.6 / Paddle-1.8 / OvisOCR3，锁定 `alpha=2.0, eps=1e-3` |
+| [configs/hncd_full.yaml](configs/hncd_full.yaml) | **服务器全量评测** | 排除全部开发集后的 2,517 块留出测试集（450 页 CHAOS + VisCGEC + 300 对 OmniDoc/Real5），同步评估各对照基线与 HNCD v1/v2 |
+| [configs/hnsd_train.yaml](configs/hnsd_train.yaml) | **服务器 LoRA 自蒸馏训练** | 支持 `plain_sft` / `sft_ref_kl` / `vcsd_2d` / `hnsd_full` / `plain_sft_notypo` / `hnsd_zero_typo` 六组严格对齐退化增广的控制变量对照 |
 
 ```bash
 # 离线服务器通过环境变量指定本地权重（未设置时默认从 HF 加载）
@@ -149,13 +150,13 @@ export OCR_MODEL_OVISOCR3=/path/to/OvisOCR3
 # 1. 配置与路径干跑检查（无需 GPU）
 python scripts/run_hncd_config.py --config configs/hncd_full.yaml --dry-run
 
-# 2. 服务器多卡全量 HNCD 评测（自动构建全量清单 -> 按卡分片推理 -> 合并并输出四象限 + TEDS/TEDS-S）
+# 2. 服务器多卡全量对比解码评测（自动构建无泄漏清单 -> 按卡分片推理 -> 合并并输出 TEDS/TEDS-S）
 CUDA_VISIBLE_DEVICES=0,1,2,3 bash scripts/run_hncd_server.sh configs/hncd_full.yaml
 
-# 3. 统一训练端 HNSD LoRA 自蒸馏（需安装 peft）
-python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode plain_sft
-python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_zero_typo
-python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode hnsd_full
+# 3. 训练端 HNSD LoRA 自蒸馏及控制变量对照（需安装 peft）
+for m in plain_sft sft_ref_kl vcsd_2d hnsd_full plain_sft_notypo hnsd_zero_typo; do
+  python scripts/train_hnsd.py --config configs/hnsd_train.yaml --mode "$m"
+done
 ```
 
 ### 印刷体换位实验

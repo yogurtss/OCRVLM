@@ -1,0 +1,98 @@
+# Controlled Development-Set Ablation & Decisive Baseline Comparison (STRICTLY mini_paddle_dev.jsonl)
+#
+# Runs every method inside the exact same unified decoding loop (spatial_contrast.generate_hncd)
+# on PaddleOCR-VL-1.6 to answer all three ICLR 2027 reviewer questions without touching mini_paddle_lock.jsonl:
+#   1. Loop & Batch=2 numerical equivalence: baseline (Batch=1) vs identical_b2 (Batch=2 [V, V], alpha=0)
+#   2. Decisive non-spatial & isotropic baselines: subword length penalty, mean-erased VCD, 2D Gaussian VCD,
+#      and matched-energy 1D vertical hollow kernel [0.5, 0, 0.5]^T
+#   3. Algorithmic upgrade: HNCD v1 (fixed eps=1e-3) vs HNCD v2 (BPE-consistent non-expanding horizon
+#      + leading-space parity + mid-word continuation space blocking + 1-step canonical-merge check
+#      + plausibility Top-K reduced-eps ceiling lift)
+
+experiment_name: hncd_dev_ablation
+output_root: runs/hncd_dev_ablation
+bench_root: data/benchmarks
+manifest: data/benchmarks/mini_suite/mini_paddle_dev.jsonl
+
+dataset_build:
+  enabled: false
+
+models:
+  - name: paddleocr_vl16
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE16:-runs/local-model}
+    local_files_only: true
+    max_regular_id: 100272
+
+decoding:
+  methods:
+    - name: baseline
+      alpha: 0.0
+      reference_mode: none
+      multichar_only: true
+    - name: identical_b2
+      alpha: 0.0
+      reference_mode: identical
+      multichar_only: true
+    - name: len_pen_10
+      alpha: 0.0
+      reference_mode: none
+      length_penalty: 1.0
+      multichar_only: true
+    - name: len_pen_20
+      alpha: 0.0
+      reference_mode: none
+      length_penalty: 2.0
+      multichar_only: true
+    - name: vcd_mean_erased
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: mean_erased
+      multichar_only: true
+    - name: vcd_2d_gaussian
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: 2d_gaussian
+      multichar_only: true
+    - name: vcd_vertical
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: vertical
+      multichar_only: true
+    - name: hncd_v1
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: horizontal
+      multichar_only: true
+    - name: hncd_v2_bpe
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: horizontal
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
+    - name: hncd_v2_full
+      alpha: 2.2
+      eps: 0.0002
+      reference_mode: horizontal
+      top_k: 16
+      min_prob: 0.0008
+      max_gain_clip: 5.0
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
+
+runtime:
+  dtype: bfloat16
+  attn_implementation: sdpa
+  longest_edge: 1003520
+  max_new_tokens:
+    text: 512
+    formula: 512
+    table: 1024
+    document: 1024
+  resume: true

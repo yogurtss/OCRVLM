@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Build full-scale (or custom YAML-configured) leak-free benchmark manifests from data/benchmarks/raw/.
 
-Reuses the verified paragraph-strip croppers, Real5 homography aligner, and group_id leakage checker
-from ``scripts/build_mini_suite.py`` so mini and full suites share identical evaluation semantics.
+Reuses the verified paragraph-strip croppers, Real5 homography aligner, and group_id + image-path
+leakage checker from ``scripts/build_mini_suite.py``. By default, ``full`` builds explicitly exclude
+all ``mini_paddle_dev.jsonl`` development groups so hyperparameter/method development never leaks into
+full evaluation, and emit a globally disjoint ``full_train_pool.jsonl`` (disjoint from mini_dev,
+mini_lock, and full_eval simultaneously) along with SHA-256 manifest fingerprints.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -20,6 +24,20 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import build_mini_suite as bms
 
 
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.open(encoding="utf8") if line.strip()]
+
+
 def build_from_config(cfg_path: Path) -> Path:
     cfg = yaml.safe_load(cfg_path.read_text(encoding="utf8"))
     db = cfg.get("dataset_build", {})
@@ -28,12 +46,26 @@ def build_from_config(cfg_path: Path) -> Path:
     out_root = manifest_path.parent
     crops_dir = out_root / "crops"
 
-    if profile == "mini":
-        bms.OUT_ROOT = out_root
-        bms.CROPS_DIR = crops_dir
-    else:
-        bms.OUT_ROOT = out_root
-        bms.CROPS_DIR = crops_dir
+    bms.OUT_ROOT = out_root
+    bms.CROPS_DIR = crops_dir
+
+    # Exclude development groups (e.g. mini_paddle_dev.jsonl) from blind full evaluation & train_pool
+    default_excludes = ["data/benchmarks/mini_suite/mini_paddle_dev.jsonl"] if profile != "mini" else []
+    exclude_paths = db.get("exclude_manifests", default_excludes)
+    extra_disjoint: list[tuple[str, list[dict]]] = []
+    exclude_groups: set[str] = set()
+    for rel_p in exclude_paths:
+        abs_p = (REPO_ROOT / rel_p).resolve()
+        if abs_p.exists():
+            recs = load_jsonl(abs_p)
+            extra_disjoint.append((abs_p.stem, recs))
+            exclude_groups.update(r["group_id"] for r in recs)
+
+    # Also ensure train_pool never overlaps frozen mini_paddle_lock.jsonl if present
+    mini_lock_path = (REPO_ROOT / "data/benchmarks/mini_suite/mini_paddle_lock.jsonl").resolve()
+    mini_lock_groups: set[str] = set()
+    if profile != "mini" and mini_lock_path.exists():
+        mini_lock_groups = {r["group_id"] for r in load_jsonl(mini_lock_path)}
 
     rng = random.Random(int(db.get("seed", 20261224)))
     out_root.mkdir(parents=True, exist_ok=True)
@@ -45,6 +77,7 @@ def build_from_config(cfg_path: Path) -> Path:
         rng,
         dev_n=int(db.get("chaos_dev_pages", 0)),
         lock_n=int(db.get("chaos_lock_pages", 500)),
+        exclude_groups=exclude_groups,
     )
     vis_dev, vis_lock, vis_pool = bms.build_viscgec(
         rng,
@@ -52,33 +85,49 @@ def build_from_config(cfg_path: Path) -> Path:
         typo_lock_n=int(db.get("viscgec_typo_lock", 600)),
         norm_dev_n=int(db.get("viscgec_norm_dev", 0)),
         norm_lock_n=int(db.get("viscgec_norm_lock", 300)),
+        exclude_groups=exclude_groups,
     )
     omni_dev_p, omni_lock_p, omni_dev_b, omni_lock_b, omni_pool, h_stats = bms.build_omnidoc_and_real5(
         rng,
         dev_pages_n=int(db.get("omnidoc_dev_pages", 0)),
         lock_pages_n=int(db.get("omnidoc_lock_pages", 448)),
+        exclude_groups=exclude_groups,
     )
     syn_dev, syn_lock = bms.build_synth_ctrl()
+    if exclude_groups:
+        syn_dev = [r for r in syn_dev if r["group_id"] not in exclude_groups]
+        syn_lock = [r for r in syn_lock if r["group_id"] not in exclude_groups]
 
     eval_blocks = chaos_lock_b + vis_lock + omni_lock_b + syn_lock
     eval_pages = chaos_lock_p + vis_lock + omni_lock_p + syn_lock
     dev_blocks = chaos_dev_b + vis_dev + omni_dev_b + syn_dev
-    train_pool = vis_pool + omni_pool
+    train_pool = [r for r in (vis_pool + omni_pool) if r["group_id"] not in mini_lock_groups]
 
-    bms.verify_isolation(dev_blocks, eval_blocks, train_pool)
+    bms.verify_isolation(dev_blocks, eval_blocks, train_pool, extra_disjoint=extra_disjoint)
+    bms.verify_isolation(dev_blocks, eval_pages, train_pool, extra_disjoint=extra_disjoint)
 
+    eval_pages_path = out_root / f"{profile}_eval_pages.jsonl"
+    train_pool_path = out_root / f"{profile}_train_pool.jsonl"
     bms.write_jsonl(manifest_path, eval_blocks)
-    bms.write_jsonl(out_root / f"{profile}_eval_pages.jsonl", eval_pages)
+    bms.write_jsonl(eval_pages_path, eval_pages)
     if dev_blocks:
         bms.write_jsonl(out_root / f"{profile}_paddle_dev.jsonl", dev_blocks)
-    bms.write_jsonl(out_root / f"{profile}_train_pool.jsonl", train_pool)
+    bms.write_jsonl(train_pool_path, train_pool)
+
+    fingerprints = {
+        manifest_path.name: sha256_file(manifest_path),
+        eval_pages_path.name: sha256_file(eval_pages_path),
+        train_pool_path.name: sha256_file(train_pool_path),
+    }
 
     summary = {
         "config": str(cfg_path),
         "profile": profile,
         "seed": int(db.get("seed", 20261224)),
+        "excluded_dev_groups": len(exclude_groups),
         "real5_homography_alignment": h_stats,
-        "leakage_check": "PASSED (disjoint group_id across dev, eval, train_pool; all images verified)",
+        "leakage_check": "PASSED (disjoint group_id and image paths across dev, eval, train_pool, and excluded manifests)",
+        "sha256": fingerprints,
         "eval_blocks": bms.summarize(eval_blocks),
         "eval_pages": bms.summarize(eval_pages),
         "train_pool": bms.summarize(train_pool),

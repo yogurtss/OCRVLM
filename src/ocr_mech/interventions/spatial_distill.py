@@ -1,24 +1,17 @@
-"""Unified Training Counterpart: Horizontal Neighbor Self-Distillation (HNSD).
+"""Training-time KL Self-Distillation (HNSD) for Spatial Contrastive Decoding.
 
-Mathematically unifies Training-Free HNCD and Training-Time HNSD under a single
-KL-regularized spatial-specificity objective:
+Formulates contrastive decoding and KL knowledge distillation under the same regularized target distribution:
 
-    max_pi  E_{y ~ pi}[ r_spatial(y | V, y_<t) ] - (1/alpha) * KL(pi || pi_ref)
+    pi*(y | V, y_<t) proportional to pi_ref(y | V, y_<t) * ((pi_ref(y | V, y_<t) + eps) / (pi_ref(y | S_h(V), y_<t) + eps))^alpha
 
-where
-    r_spatial(y | V, y_<t) = log((pi_ref(y | V, y_<t) + eps) / (pi_ref(y | S_h(V), y_<t) + eps))
-    S_h(V)_{r, c} = 0.5 * (V_{r, c-1} + V_{r, c+1}).
-
-The unique closed-form Gibbs optimal policy is:
-    pi*(y | V, y_<t) proportional to pi_ref(y | V, y_<t) * exp(alpha * r_spatial(y | V, y_<t))
-
-- Training-Free (HNCD): Online argmax of log pi* in Batch=2 (zero training, ~1.12x latency).
-- Training (HNSD): Amortize pi* into single-pass student weights pi_theta (1.00x latency):
-  * On sharp inputs (is_degraded=False) at multi-char lexical positions, distill pi* -> pi_theta.
-  * On degraded/blurry inputs (is_degraded=True), anchor pi_theta -> pi_ref so the model learns
-    end-to-end when to trust center-column strokes vs. language-prior disambiguation.
-  * Because pi_theta only receives real inputs V (never S_h(V) as a gradient target), the student
-    cannot exploit a smoothing-artifact detector shortcut.
+Key properties:
+- Exact argmax consistency between online ``bounded_spatial_contrast_step`` and ``spatial_target_log_probs``
+  (including Top-K / min-probability plausibility filtering).
+- Degradation-conditioned target: blurred/compressed views anchor ``pi*`` to ``pi_ref`` to retain
+  language-context disambiguation under degraded visual input.
+- Intra-row visual feature column swapping (``swap_horizontal_visual_patches``): randomly exchanges interior
+  visual token columns within the same text row on clean images to construct visual-context mismatch states
+  without requiring manual typo annotations or external teacher models.
 """
 
 from __future__ import annotations
@@ -27,23 +20,62 @@ import torch
 import torch.nn.functional as F
 
 
+def swap_horizontal_visual_patches(
+    v_flat: torch.Tensor,
+    gh: int,
+    gw: int,
+    n_swaps: int = 2,
+    min_separation: int = 2,
+    generator: torch.Generator | None = None,
+) -> torch.Tensor:
+    """Create a zero-label visual-context conflict view by swapping interior columns within rows.
+
+    Preserves exact marginal token feature distribution and vertical row structure while creating
+    localized stroke-vs-context mismatches along horizontal text lines.
+    """
+    if gh <= 0 or gw <= 0 or v_flat.shape[0] != gh * gw:
+        raise ValueError(f"Expected v_flat of length {gh * gw}, got {v_flat.shape[0]}")
+    if gw < 2 * min_separation + 1 or n_swaps <= 0:
+        return v_flat.clone()
+
+    dim = v_flat.shape[-1]
+    out = v_flat.clone().view(gh, gw, dim)
+    interior_lo = 1 if gw >= 5 else 0
+    interior_hi = gw - 1 if gw >= 5 else gw
+    span = interior_hi - interior_lo
+    if span < min_separation + 1:
+        return v_flat.clone()
+
+    for _ in range(int(n_swaps)):
+        r = int(torch.randint(0, gh, (1,), generator=generator, device=v_flat.device).item())
+        c1 = int(torch.randint(interior_lo, interior_hi, (1,), generator=generator, device=v_flat.device).item())
+        valid_c2 = [c for c in range(interior_lo, interior_hi) if abs(c - c1) >= min_separation]
+        if not valid_c2:
+            continue
+        pick = int(torch.randint(0, len(valid_c2), (1,), generator=generator, device=v_flat.device).item())
+        c2 = valid_c2[pick]
+        tmp = out[r, c1].clone()
+        out[r, c1] = out[r, c2]
+        out[r, c2] = tmp
+
+    return out.reshape(gh * gw, dim)
+
+
 def spatial_log_gain(
     logits_sharp: torch.Tensor,
     logits_neighbor: torch.Tensor,
     eps: float = 1e-3,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Return ``(log_p_sharp, r_spatial)`` for arbitrary leading batch/sequence dimensions.
-
-    Args:
-        logits_sharp: Reference logits on original visual grid ``V``, shape ``(..., vocab)``.
-        logits_neighbor: Reference logits on hollow-neighbor grid ``S_h(V)``, shape ``(..., vocab)``.
-        eps: Probability floor preventing tail blowup.
-    """
+    max_gain_clip: float | None = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Return ``(log_p_sharp, log_p_neighbor, r_spatial)`` for arbitrary leading dimensions."""
     lp_s = F.log_softmax(logits_sharp.float(), dim=-1)
+    lp_d = F.log_softmax(logits_neighbor.float(), dim=-1)
     p_s = lp_s.exp()
-    p_d = F.softmax(logits_neighbor.float(), dim=-1)
+    p_d = lp_d.exp()
     gain = torch.log(p_s + eps) - torch.log(p_d + eps)
-    return lp_s, gain
+    if max_gain_clip is not None and max_gain_clip > 0.0:
+        gain = gain.clamp(min=-float(max_gain_clip), max=float(max_gain_clip))
+    return lp_s, lp_d, gain
 
 
 def spatial_target_log_probs(
@@ -53,25 +85,50 @@ def spatial_target_log_probs(
     eps: float = 1e-3,
     multichar_mask: torch.Tensor | None = None,
     is_degraded: torch.Tensor | None = None,
+    *,
+    top_k: int = 0,
+    min_prob: float = 0.0,
+    max_top1_gain: float | None = None,
+    max_gain_clip: float | None = None,
 ) -> torch.Tensor:
     """Compute exact closed-form ``log pi*(. | V, y_<t)`` under the frozen reference model.
 
-    Positions where greedy reference top-1 is not in ``multichar_mask`` or where ``is_degraded``
-    is True fall back cleanly to ``log pi_ref(. | V, y_<t)`` (preserving single-char/markup
-    syntax and degraded-image context disambiguation).
+    Positions where greedy reference top-1 is not in ``multichar_mask``, where ``is_degraded``
+    is True, or where ``top1`` already exhibits strong visual drop ``> max_top1_gain`` fall back
+    cleanly to ``log pi_ref(. | V, y_<t)``.
     """
     with torch.no_grad():
-        lp_ref, gain = spatial_log_gain(ref_logits_sharp, ref_logits_neighbor, eps=eps)
+        lp_ref, lp_nbr, gain = spatial_log_gain(
+            ref_logits_sharp, ref_logits_neighbor, eps=eps, max_gain_clip=max_gain_clip
+        )
         if alpha == 0.0:
             return lp_ref
 
-        log_pi_star = F.log_softmax(lp_ref + alpha * gain, dim=-1)
+        raw_score = lp_ref + alpha * gain
+        top1 = lp_ref.argmax(dim=-1)
+
+        if top_k > 0 or min_prob > 0.0:
+            p_s = lp_ref.exp()
+            valid = torch.ones_like(raw_score, dtype=torch.bool)
+            if min_prob > 0.0:
+                valid = valid & (p_s >= float(min_prob))
+            if top_k > 0 and top_k < raw_score.shape[-1]:
+                kth_vals = torch.topk(lp_ref, k=int(top_k), dim=-1).values[..., -1:]
+                valid = valid & (lp_ref >= kth_vals)
+            valid.scatter_(-1, top1.unsqueeze(-1), True)
+            # Keep non-candidate tail anchored to negligible log-mass while preserving exact argmax & normalization
+            raw_score = raw_score.masked_fill(~valid, float("-inf"))
+
+        log_pi_star = F.log_softmax(raw_score, dim=-1)
 
         apply_mask = torch.ones(lp_ref.shape[:-1], dtype=torch.bool, device=lp_ref.device)
         if multichar_mask is not None:
-            top1 = lp_ref.argmax(dim=-1)
             mc = multichar_mask.to(lp_ref.device)
             apply_mask = apply_mask & mc[top1]
+        if max_top1_gain is not None:
+            top1_lp_s = lp_ref.gather(-1, top1.unsqueeze(-1)).squeeze(-1)
+            top1_lp_d = lp_nbr.gather(-1, top1.unsqueeze(-1)).squeeze(-1)
+            apply_mask = apply_mask & ((top1_lp_s - top1_lp_d) <= float(max_top1_gain))
         if is_degraded is not None:
             deg = is_degraded.to(lp_ref.device, dtype=torch.bool)
             while deg.ndim < apply_mask.ndim:
@@ -92,23 +149,13 @@ def hnsd_loss(
     multichar_mask: torch.Tensor | None = None,
     is_degraded: torch.Tensor | None = None,
     ignore_index: int = -100,
+    *,
+    top_k: int = 0,
+    min_prob: float = 0.0,
+    max_top1_gain: float | None = None,
+    max_gain_clip: float | None = None,
 ) -> tuple[torch.Tensor, dict[str, float]]:
-    """Compute unified HNSD amortization KL + ground-truth CE loss on active response tokens.
-
-    Args:
-        student_logits: Trainable student logits on real visual input ``V``, shape ``(B, T, V)``.
-        ref_logits_sharp: Frozen reference logits on ``V``, shape ``(B, T, V)``.
-        ref_logits_neighbor: Frozen reference logits on ``S_h(V)``, shape ``(B, T, V)``.
-        labels: Ground-truth token IDs (``ignore_index`` on prompt/padding tokens), shape ``(B, T)``.
-        alpha: Spatial-specificity strength (identical parameter to test-time HNCD).
-        eps: Probability floor (identical parameter to test-time HNCD).
-        ce_weight: Weight of exact ground-truth cross-entropy anchor.
-        multichar_mask: Optional boolean mask of multi-character lexical tokens.
-        is_degraded: Optional per-example boolean tensor ``(B,)`` marking degraded/blurred images.
-
-    Returns:
-        ``(total_loss, metrics_dict)``.
-    """
+    """Compute unified HNSD amortization KL + optional ground-truth CE loss on active tokens."""
     valid = labels != ignore_index
     if not valid.any():
         zero = student_logits.sum() * 0.0
@@ -121,21 +168,33 @@ def hnsd_loss(
         eps=eps,
         multichar_mask=multichar_mask,
         is_degraded=is_degraded,
+        top_k=top_k,
+        min_prob=min_prob,
+        max_top1_gain=max_top1_gain,
+        max_gain_clip=max_gain_clip,
     )
     student_lp = F.log_softmax(student_logits.float(), dim=-1)
 
-    # Forward KL: KL(target || student) = sum_y target(y) * (log target(y) - log student(y))
-    token_kl = (target_lp.exp() * (target_lp - student_lp)).sum(dim=-1)
+    # Numerically safe forward KL: sum_{target > 0} target * (log target - log student)
+    target_p = target_lp.exp()
+    kl_terms = torch.where(target_p > 0.0, target_p * (target_lp - student_lp), torch.zeros_like(student_lp))
+    token_kl = kl_terms.sum(dim=-1)
     kl_loss = token_kl[valid].mean()
 
-    ce_loss = F.cross_entropy(
-        student_logits.float().reshape(-1, student_logits.shape[-1]),
-        labels.reshape(-1),
-        ignore_index=ignore_index,
-    )
-    total = kl_loss + ce_weight * ce_loss
+    if ce_weight > 0.0:
+        ce_loss = F.cross_entropy(
+            student_logits.float().reshape(-1, student_logits.shape[-1]),
+            labels.reshape(-1),
+            ignore_index=ignore_index,
+        )
+        ce_val = float(ce_loss.detach().item())
+        total = kl_loss + float(ce_weight) * ce_loss
+    else:
+        ce_val = 0.0
+        total = kl_loss
+
     return total, {
         "kl_loss": float(kl_loss.detach().item()),
-        "ce_loss": float(ce_loss.detach().item()),
+        "ce_loss": ce_val,
         "total_loss": float(total.detach().item()),
     }

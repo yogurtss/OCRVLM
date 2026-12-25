@@ -1,8 +1,8 @@
-# Full-scale server evaluation for HNCD across all downloaded benchmarks:
-#   - CHAOS-Bench: all 500 academic paper pages (~1,000+ single-column paragraph strips)
-#   - VisCGEC: all clean handwritten typo & normal lines from test/valid (disjoint from train_pool)
-#   - OmniDocBench + Real5-OmniDocBench: all 448 paired clear & real camera pages (disjoint from train_pool)
-#   - Synthetic controlled text/table faithfulness & heavy blur2.4 stress test
+# Full-scale leak-free server evaluation for HNCD v1/v2 and decisive reviewer baselines:
+#   - CHAOS-Bench: 450 non-dev academic paper pages (817 single-column paragraph strips, 0 overlap with mini_dev)
+#   - VisCGEC: 181 clean handwritten typo & normal lines from test/valid (0 doc_id overlap with mini_dev or train_pool)
+#   - OmniDocBench + Real5-OmniDocBench: 300 paired clear & camera pages (1,480 blocks, 272 tables, 265 formulas)
+#   - Synthetic controlled text/table faithfulness & heavy blur2.4 stress test (heldout families only)
 #
 # Usage (multi-GPU server):
 #   export OCR_MODEL_PADDLE16=/path/to/paddleocr-vl-16
@@ -19,7 +19,8 @@ dataset_build:
   enabled: true
   profile: full
   seed: 20261224
-  # Full evaluation split (strictly disjoint from train_pool.jsonl)
+  exclude_manifests:
+    - data/benchmarks/mini_suite/mini_paddle_dev.jsonl
   chaos_dev_pages: 0
   chaos_lock_pages: 500
   viscgec_typo_dev: 0
@@ -51,24 +52,55 @@ decoding:
     - name: baseline
       alpha: 0.0
       eps: 0.001
+      reference_mode: none
       multichar_only: true
     - name: hncd
       alpha: 2.0
       eps: 0.001
+      reference_mode: horizontal
       multichar_only: true
-    # Uncomment for server sensitivity / ablation sweep:
-    # - name: hncd_a15
-    #   alpha: 1.5
-    #   eps: 0.001
-    #   multichar_only: true
-    # - name: hncd_a25
-    #   alpha: 2.5
-    #   eps: 0.001
-    #   multichar_only: true
-    # - name: hncd_all_steps
-    #   alpha: 2.0
-    #   eps: 0.001
-    #   multichar_only: false
+    - name: identical_b2
+      alpha: 0.0
+      eps: 0.001
+      reference_mode: identical
+      multichar_only: true
+    - name: len_pen_20
+      alpha: 0.0
+      eps: 0.001
+      reference_mode: none
+      length_penalty: 2.0
+      multichar_only: true
+    - name: vcd_vertical
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: vertical
+      multichar_only: true
+    - name: vcd_2d_gaussian
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: 2d_gaussian
+      multichar_only: true
+    - name: hncd_v2_bpe
+      alpha: 2.0
+      eps: 0.001
+      reference_mode: horizontal
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
+    - name: hncd_v2_full
+      alpha: 2.2
+      eps: 0.0002
+      reference_mode: horizontal
+      top_k: 16
+      min_prob: 0.0008
+      max_gain_clip: 5.0
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
 
 runtime:
   dtype: bfloat16
