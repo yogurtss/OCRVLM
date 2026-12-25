@@ -2,6 +2,8 @@
 
 **Research & implementation plan | 2026-12-23 | v1.0**
 
+> 本文保留首版研究计划与验收标准。当前运行方式见[项目首页](README.md)，已有结果与下一轮方案见[文档索引](docs/README.md)。
+
 面向 Codex / Work 的独立项目执行说明。建议工程路径：WSL `~/projects/ocr-mechanistic`；默认模型 PaddleOCR-VL-1.6；支持通过 YAML 更换 OCR 模型。当前文件是研究与工程规格，不是已经实现或完成 GPU 实验的代码。初期只要求真实模型的小规模端到端调通；大规模实验由用户在服务器运行。不要为了获得预期结论而选择性报告结果。
 
 ## 0. 任务范围与原则
