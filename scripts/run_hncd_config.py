@@ -108,6 +108,7 @@ def run_model_methods(
     from ocr_mech.interventions.spatial_contrast import (
         build_multichar_mask,
         build_subword_continuation_tables,
+        build_table_struct_vocab,
         generate_hncd,
         resolve_eos_ids,
     )
@@ -139,6 +140,7 @@ def run_model_methods(
     max_reg = model_cfg.get("max_regular_id")
     mc_mask_cached = build_multichar_mask(tok, vocab_size, max_regular_id=max_reg)
     cont_tables_cached = build_subword_continuation_tables(tok, vocab_size, max_regular_id=max_reg)
+    struct_vocab_cached = build_table_struct_vocab(tok, vocab_size)
     eos_ids = resolve_eos_ids(model, tok)
     merge_sz = getattr(processor.image_processor, "merge_size", None)
 
@@ -183,6 +185,11 @@ def run_model_methods(
         verify_prefix_split = bool(mth.get("verify_prefix_split", False))
         need_tbls = block_midword_space or non_expanding_bpe or preserve_leading_space
         cont_tables = cont_tables_cached if need_tbls else None
+        struct_mode = str(mth.get("struct_mode", "none"))
+        alpha_struct = float(mth.get("alpha_struct", 0.0))
+        eps_struct = float(mth.get("eps_struct", 1e-2))
+        min_prob_struct = float(mth.get("min_prob_struct", 5e-3))
+        rel_plausibility_struct = float(mth.get("rel_plausibility_struct", 0.0))
 
         base_out = out_root / mname / f"{method_name}.jsonl"
         out_path = shard_path(base_out, num_shards, shard_index)
@@ -242,6 +249,12 @@ def run_model_methods(
                     verify_prefix_split=verify_prefix_split,
                     continuation_tables=cont_tables,
                     tokenizer=tok,
+                    struct_vocab=struct_vocab_cached if (alpha_struct > 0.0 and task in ("table", "document")) else None,
+                    struct_mode=struct_mode,
+                    alpha_struct=alpha_struct,
+                    eps_struct=eps_struct,
+                    min_prob_struct=min_prob_struct,
+                    rel_plausibility_struct=rel_plausibility_struct,
                 )
                 if device.startswith("cuda"):
                     torch.cuda.synchronize()

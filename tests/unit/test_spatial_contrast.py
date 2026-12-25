@@ -4,14 +4,17 @@ import torch
 
 from ocr_mech.interventions.spatial_contrast import (
     bounded_spatial_contrast_step,
+    bounded_structural_contrast_step,
     build_multichar_mask,
     build_reference_grid,
     build_subword_continuation_tables,
+    build_table_struct_vocab,
     horizontal_hollow_neighbors,
     resolve_eos_ids,
     vertical_hollow_neighbors,
     visual_high_freq_ratio,
 )
+from ocr_mech.interventions.spatial_distill import spatial_target_log_probs
 
 
 class _DummyTokenizer:
@@ -170,3 +173,79 @@ def test_subword_continuation_and_length_penalty_and_eos_resolution():
         generation_config = _Cfg()
 
     assert resolve_eos_ids(_Model(), tok, extra_eos=99) == {0, 2, 99, 100273}
+
+
+def test_table_struct_vocab_and_orthogonal_max_contrast_and_distill_parity():
+    tok = _DummyTokenizer([
+        "<eos>", "<fcel>", "<ecel>", "<lcel>", "<ucel>", "<xcel>", "<nl>",
+        ">", " colspan", " rowspan", "4", "5", "Tokens", "<td>",
+    ])
+    sv = build_table_struct_vocab(tok, vocab_size=len(tok._tokens))
+    # OTSL atomic tag detection
+    c_otsl = sv.resolve_candidates(2, "<fcel>暂停统计")
+    assert c_otsl is not None and c_otsl.tolist()[:7] == [False, True, True, True, True, True, True]
+    # HTML cell attribute detection only immediately after <td / ><td, never after </td or plain text
+    assert sv.resolve_candidates(7, "<tr><td") is sv.html_td_attr_mask
+    assert sv.resolve_candidates(7, "<tr><td>华南</td") is None
+    assert sv.resolve_candidates(7, "x ") is None
+    # Global multi-row span count digits are intentionally excluded from local 1-patch boundary contrast
+    assert sv.resolve_candidates(10, '<td colspan="') is None
+
+    # Orthogonal max-axis contrast:
+    # Case 1 (vertical-axis failure: <lcel> idx=3 dropped under S_v, NOT under S_h)
+    p_s = torch.full((14,), 1e-4)
+    p_s[2] = 0.85  # wrong <ecel>
+    p_s[3] = 0.148  # true <lcel>
+    p_h = p_s.clone()
+    p_h[2], p_h[3] = 0.70, 0.29  # horizontal kernel has wrong sign
+    p_v = p_s.clone()
+    p_v[2], p_v[3] = 0.87, 0.03  # vertical kernel collapses <lcel>
+
+    lg_s, lg_h, lg_v = torch.log(p_s), torch.log(p_h), torch.log(p_v)
+    nxt_h, _ = bounded_structural_contrast_step(lg_s, lg_h, lg_v, sv.otsl_mask, struct_mode="horizontal", alpha_struct=2.0, eps_struct=1e-2)
+    nxt_max, chg_max = bounded_structural_contrast_step(lg_s, lg_h, lg_v, sv.otsl_mask, struct_mode="max", alpha_struct=2.0, eps_struct=1e-2)
+    assert nxt_h == 2  # horizontal alone fails
+    assert nxt_max == 3 and chg_max is True  # orthogonal max rescues <lcel>
+
+    # Case 2 (horizontal-axis failure: <nl> idx=6 dropped under S_h, NOT under S_v)
+    p_s2 = torch.full((14,), 1e-4)
+    p_s2[3] = 0.866  # wrong <lcel>
+    p_s2[6] = 0.133  # true <nl>
+    p_h2 = p_s2.clone()
+    p_h2[3], p_h2[6] = 0.998, 0.0019  # horizontal kernel collapses <nl> 70x
+    p_v2 = p_s2.clone()
+    p_v2[3], p_v2[6] = 0.817, 0.182  # vertical kernel has wrong sign
+
+    lg_s2, lg_h2, lg_v2 = torch.log(p_s2), torch.log(p_h2), torch.log(p_v2)
+    nxt_v2, _ = bounded_structural_contrast_step(lg_s2, lg_h2, lg_v2, sv.otsl_mask, struct_mode="vertical", alpha_struct=2.0, eps_struct=1e-2)
+    nxt_max2, chg_max2 = bounded_structural_contrast_step(lg_s2, lg_h2, lg_v2, sv.otsl_mask, struct_mode="max", alpha_struct=2.0, eps_struct=1e-2)
+    assert nxt_v2 == 3  # vertical alone fails
+    assert nxt_max2 == 6 and chg_max2 is True  # orthogonal max rescues <nl>
+
+    # Exact argmax parity between online OACD and offline OASD spatial_target_log_probs
+    dist_lp = spatial_target_log_probs(
+        lg_s.view(1, 1, -1),
+        lg_h.view(1, 1, -1),
+        alpha=0.0,
+        ref_logits_vertical=lg_v.view(1, 1, -1),
+        struct_mask=sv.otsl_mask,
+        struct_mode="max",
+        alpha_struct=2.0,
+        eps_struct=1e-2,
+        min_prob_struct=5e-3,
+        rel_plausibility_struct=0.0,
+    )
+    assert int(dist_lp[0, 0].argmax().item()) == nxt_max
+
+    # Moire denoising protection: relative plausibility (beta=0.10) blocks 5.8% tail noise vs 91.5% top-1,
+    # and geometric mean blocks single-axis contradiction (g_h > 0, g_v < 0)
+    p_s3 = torch.full((14,), 1e-4)
+    p_s3[3], p_s3[2] = 0.9148, 0.0585
+    p_h3, p_v3 = p_s3.clone(), p_s3.clone()
+    p_h3[3], p_h3[2] = 0.9455, 0.0252
+    p_v3[3], p_v3[2] = 0.9855, 0.0066
+    nxt_prot, chg_prot = bounded_structural_contrast_step(
+        torch.log(p_s3), torch.log(p_h3), torch.log(p_v3), sv.otsl_mask,
+        struct_mode="mean", alpha_struct=1.5, eps_struct=2e-2, rel_plausibility_struct=0.10,
+    )
+    assert nxt_prot == 3 and chg_prot is False

@@ -1,0 +1,95 @@
+# Frozen Blind-Lockbox Evaluation for Orthogonal Axial Neighbor-Contrastive Decoding (OACD)
+# Evaluates baseline, lexical-only HNCD v2, and unified OACD (horizontal lexical + orthogonal
+# max-axis structural contrast) across three models (two architectures, OTSL + HTML) with
+# zero hyperparameter tuning on any lockbox split.
+#
+# Usage:
+#   python scripts/run_hncd_config.py --config configs/oacd_lockbox.yaml
+
+experiment_name: oacd_mini_lockbox
+output_root: runs/oacd_mini_lockbox
+bench_root: data/benchmarks
+manifest: data/benchmarks/mini_suite/mini_paddle_lock.jsonl
+
+dataset_build:
+  enabled: false
+
+models:
+  - name: paddleocr_vl16
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE16:-runs/local-model}
+    local_files_only: true
+    max_regular_id: 100272
+  - name: paddleocr_vl18
+    arch: paddle
+    path: ${OCR_MODEL_PADDLE18:-/mnt/g/models/paddleocr-vl-18}
+    local_files_only: true
+    max_regular_id: 100272
+  - name: ovisocr3
+    arch: ovis
+    path: ${OCR_MODEL_OVISOCR3:-/mnt/g/models/OvisOCR3}
+    local_files_only: true
+    max_regular_id: null
+
+decoding:
+  methods:
+    - name: baseline
+      alpha: 0.0
+      reference_mode: none
+      multichar_only: true
+    - name: hncd_v2_lex
+      alpha: 2.2
+      eps: 0.0002
+      reference_mode: horizontal
+      top_k: 16
+      min_prob: 0.0008
+      max_gain_clip: 5.0
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
+    - name: oacd_max
+      alpha: 2.2
+      eps: 0.0002
+      reference_mode: horizontal
+      top_k: 16
+      min_prob: 0.0008
+      max_gain_clip: 5.0
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
+      struct_mode: max
+      alpha_struct: 2.0
+      eps_struct: 0.01
+      min_prob_struct: 0.005
+    - name: oacd_mean
+      alpha: 2.2
+      eps: 0.0002
+      reference_mode: horizontal
+      top_k: 16
+      min_prob: 0.0008
+      max_gain_clip: 5.0
+      non_expanding_bpe: true
+      preserve_leading_space: true
+      block_midword_space: true
+      verify_prefix_split: true
+      multichar_only: true
+      struct_mode: mean
+      alpha_struct: 1.5
+      eps_struct: 0.02
+      min_prob_struct: 0.005
+      rel_plausibility_struct: 0.10
+
+runtime:
+  dtype: bfloat16
+  attn_implementation: sdpa
+  longest_edge: 1003520
+  max_new_tokens:
+    text: 512
+    formula: 512
+    table: 1024
+    document: 1024
+  resume: true

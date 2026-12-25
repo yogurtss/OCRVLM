@@ -90,52 +90,89 @@ def spatial_target_log_probs(
     min_prob: float = 0.0,
     max_top1_gain: float | None = None,
     max_gain_clip: float | None = None,
+    ref_logits_vertical: torch.Tensor | None = None,
+    struct_mask: torch.Tensor | None = None,
+    struct_mode: str = "mean",
+    alpha_struct: float = 0.0,
+    eps_struct: float = 2e-2,
+    min_prob_struct: float = 5e-3,
+    rel_plausibility_struct: float = 0.10,
 ) -> torch.Tensor:
     """Compute exact closed-form ``log pi*(. | V, y_<t)`` under the frozen reference model.
 
-    Positions where greedy reference top-1 is not in ``multichar_mask``, where ``is_degraded``
-    is True, or where ``top1`` already exhibits strong visual drop ``> max_top1_gain`` fall back
-    cleanly to ``log pi_ref(. | V, y_<t)``.
+    Unifies 1D horizontal lexical contrast (``S_h`` on multi-character lexical positions) with
+    optional 2D orthogonal axial structural contrast (``max(g_h, g_v)`` on table-topology
+    positions) inside a single closed-form KL teacher distribution.
     """
     with torch.no_grad():
         lp_ref, lp_nbr, gain = spatial_log_gain(
             ref_logits_sharp, ref_logits_neighbor, eps=eps, max_gain_clip=max_gain_clip
         )
-        if alpha == 0.0:
-            return lp_ref
-
-        raw_score = lp_ref + alpha * gain
         top1 = lp_ref.argmax(dim=-1)
+        out_lp = lp_ref
 
-        if top_k > 0 or min_prob > 0.0:
+        if alpha != 0.0:
+            raw_score = lp_ref + alpha * gain
+            if top_k > 0 or min_prob > 0.0:
+                p_s = lp_ref.exp()
+                valid = torch.ones_like(raw_score, dtype=torch.bool)
+                if min_prob > 0.0:
+                    valid = valid & (p_s >= float(min_prob))
+                if top_k > 0 and top_k < raw_score.shape[-1]:
+                    kth_vals = torch.topk(lp_ref, k=int(top_k), dim=-1).values[..., -1:]
+                    valid = valid & (lp_ref >= kth_vals)
+                valid.scatter_(-1, top1.unsqueeze(-1), True)
+                raw_score = raw_score.masked_fill(~valid, float("-inf"))
+
+            log_pi_lex = F.log_softmax(raw_score, dim=-1)
+
+            apply_mask = torch.ones(lp_ref.shape[:-1], dtype=torch.bool, device=lp_ref.device)
+            if multichar_mask is not None:
+                mc = multichar_mask.to(lp_ref.device)
+                apply_mask = apply_mask & mc[top1]
+            if max_top1_gain is not None:
+                top1_lp_s = lp_ref.gather(-1, top1.unsqueeze(-1)).squeeze(-1)
+                top1_lp_d = lp_nbr.gather(-1, top1.unsqueeze(-1)).squeeze(-1)
+                apply_mask = apply_mask & ((top1_lp_s - top1_lp_d) <= float(max_top1_gain))
+            if is_degraded is not None:
+                deg = is_degraded.to(lp_ref.device, dtype=torch.bool)
+                while deg.ndim < apply_mask.ndim:
+                    deg = deg.unsqueeze(-1)
+                apply_mask = apply_mask & (~deg)
+
+            out_lp = torch.where(apply_mask.unsqueeze(-1), log_pi_lex, out_lp)
+
+        if alpha_struct > 0.0 and struct_mask is not None and ref_logits_vertical is not None:
+            sm = struct_mask.to(lp_ref.device)
+            _, _, g_h_st = spatial_log_gain(
+                ref_logits_sharp, ref_logits_neighbor, eps=eps_struct, max_gain_clip=max_gain_clip
+            )
+            _, _, g_v_st = spatial_log_gain(
+                ref_logits_sharp, ref_logits_vertical, eps=eps_struct, max_gain_clip=max_gain_clip
+            )
+            g_perp = 0.5 * (g_h_st + g_v_st) if struct_mode.lower() == "mean" else torch.maximum(g_h_st, g_v_st)
+            st_score = lp_ref + float(alpha_struct) * g_perp
             p_s = lp_ref.exp()
-            valid = torch.ones_like(raw_score, dtype=torch.bool)
-            if min_prob > 0.0:
-                valid = valid & (p_s >= float(min_prob))
-            if top_k > 0 and top_k < raw_score.shape[-1]:
-                kth_vals = torch.topk(lp_ref, k=int(top_k), dim=-1).values[..., -1:]
-                valid = valid & (lp_ref >= kth_vals)
-            valid.scatter_(-1, top1.unsqueeze(-1), True)
-            # Keep non-candidate tail anchored to negligible log-mass while preserving exact argmax & normalization
-            raw_score = raw_score.masked_fill(~valid, float("-inf"))
+            st_valid = sm.expand_as(st_score)
+            if min_prob_struct > 0.0:
+                st_valid = st_valid & (p_s >= float(min_prob_struct))
+            if rel_plausibility_struct > 0.0:
+                top1_p = p_s.gather(-1, top1.unsqueeze(-1))
+                st_valid = st_valid & (p_s >= float(rel_plausibility_struct) * top1_p)
+            st_valid = st_valid.clone()
+            st_valid.scatter_(-1, top1.unsqueeze(-1), True)
+            st_score = st_score.masked_fill(~st_valid, float("-inf"))
+            log_pi_st = F.log_softmax(st_score, dim=-1)
 
-        log_pi_star = F.log_softmax(raw_score, dim=-1)
+            st_apply = sm[top1]
+            if is_degraded is not None:
+                deg = is_degraded.to(lp_ref.device, dtype=torch.bool)
+                while deg.ndim < st_apply.ndim:
+                    deg = deg.unsqueeze(-1)
+                st_apply = st_apply & (~deg)
+            out_lp = torch.where(st_apply.unsqueeze(-1), log_pi_st, out_lp)
 
-        apply_mask = torch.ones(lp_ref.shape[:-1], dtype=torch.bool, device=lp_ref.device)
-        if multichar_mask is not None:
-            mc = multichar_mask.to(lp_ref.device)
-            apply_mask = apply_mask & mc[top1]
-        if max_top1_gain is not None:
-            top1_lp_s = lp_ref.gather(-1, top1.unsqueeze(-1)).squeeze(-1)
-            top1_lp_d = lp_nbr.gather(-1, top1.unsqueeze(-1)).squeeze(-1)
-            apply_mask = apply_mask & ((top1_lp_s - top1_lp_d) <= float(max_top1_gain))
-        if is_degraded is not None:
-            deg = is_degraded.to(lp_ref.device, dtype=torch.bool)
-            while deg.ndim < apply_mask.ndim:
-                deg = deg.unsqueeze(-1)
-            apply_mask = apply_mask & (~deg)
-
-        return torch.where(apply_mask.unsqueeze(-1), log_pi_star, lp_ref)
+        return out_lp
 
 
 def hnsd_loss(

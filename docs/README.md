@@ -1,6 +1,6 @@
 # OCR 研究文档
 
-[项目首页与安装](../README.md) · [对比解码消融与算法改进](records/2026-12-25-hncd-v2-ablation.md) · [结果复核](records/2026-12-24-review.md) · [表格结构研究方案](TABLE_STRUCTURE_RESEARCH.md)
+[项目首页与安装](../README.md) · [**DS-DCD+ 三任务统一去偏**](records/2026-12-25-ds-dcd-unified.md) · [对比解码消融与算法改进](records/2026-12-25-hncd-v2-ablation.md) · [结果复核](records/2026-12-24-review.md) · [表格结构研究方案](TABLE_STRUCTURE_RESEARCH.md)
 
 ## 从哪里开始
 
@@ -23,7 +23,7 @@
 | 文字换位 | [印刷体诗句](records/2026-12-24-print.md) · [手写与外部语料](records/2026-12-24.md) · [段落与跨字形重放](records/2026-12-24-documents.md) |
 | 跨任务与跨模型 | [四模型总表](records/2026-12-24-cross-architecture.md) · [Paddle 1.6 跨任务](records/2026-12-24-cross-task.md) · [Paddle 1.8](records/2026-12-24-paddle18.md) · [OvisOCR3](records/2026-12-24-ovisocr3.md) · [OXR-1.0](records/2026-12-24-oxr1.md) |
 | 早期注意力头干预 | [五种解码方式](records/2026-12-24-mitigation.md) 比较注意力头置零/门控的目标改写率和 CER；[结果复核](records/2026-12-24-review.md) 按整句与整表完全正确重计。 |
-| 特征层对比解码与自蒸馏 | [HNCD 与 HNSD 初版](records/2026-12-25-hncd.md) · [模拟评审](records/2026-12-25-hncd-review.md) · [9 组基线消融与 HNCD v2 改进](records/2026-12-25-hncd-v2-ablation.md) |
+| 特征层对比解码与自蒸馏 | [HNCD 与 HNSD 初版](records/2026-12-25-hncd.md) · [模拟评审](records/2026-12-25-hncd-review.md) · [9 组基线消融与 HNCD v2 改进](records/2026-12-25-hncd-v2-ablation.md) · [OACD 正交双轴（OCR + 表格结构联合优化）](records/2026-12-25-oacd-table-structure.md) · [**DS-DCD+ 深度分层双通道去偏（OCR + 表格 + 公式统一免训练方案）**](records/2026-12-25-ds-dcd-unified.md) |
 
 ## 实施与复现
 
