@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import eval_mini_suite as scoring
 from run_hncd_config import load_config
 from ocr_mech.config import digest, save
+from ocr_mech.data import omnidoc16
 from ocr_mech.data.server import (
     check_ratio,
     composition,
@@ -25,6 +26,7 @@ from ocr_mech.data.server import (
     read_rows,
     render_suite,
     validate_manifest,
+    validate_rows,
     write_rows,
 )
 from ocr_mech.experiments.matrix import bind_run, choose, merge, plan, worker
@@ -74,6 +76,8 @@ def prepare(cfg, args, suite, matrix, count, record):
     seed = spec["seed"]
     ratio = spec["ratio"]
     rates = spec.get("source_ratios", {})
+    omni = spec.get("format") == "omnidoc16"
+    download = omni and args.download_omnidoc16 and not (args.merge_only or args.dry_run)
     for name in matrix:
         if "training_manifest" in cfg["models"][name]:
             excludes.append(Path(cfg["models"][name]["training_manifest"]))
@@ -90,7 +94,7 @@ def prepare(cfg, args, suite, matrix, count, record):
         dest /= f"ratio_{ratio:g}_{signature}"
     if args.limit_per_task:
         dest /= f"per_task_{args.limit_per_task}"
-    if not manifest.is_file() and not args.merge_only and not args.dry_run:
+    if not omni and not manifest.is_file() and not args.merge_only and not args.dry_run:
         if "generate" in spec:
             render_suite(manifest, root, spec["generate"])
         elif "build" in spec:
@@ -102,11 +106,26 @@ def prepare(cfg, args, suite, matrix, count, record):
             if not target.exists():
                 build_from_config(build, bench_root=root)
     if not manifest.is_file() and args.dry_run:
-        print(f"{suite}: missing {manifest}, builder={spec.get('generate') or spec.get('build')}")
+        builder = "--download-omnidoc16" if omni else spec.get("generate") or spec.get("build")
+        print(f"{suite}: missing {manifest}, builder={builder}")
         return
-    original = validate_manifest(manifest, image_root, excludes, check_images=not args.merge_only)
+    if omni:
+        selection["revision"] = omnidoc16.REVISION
+        original = omnidoc16.load_regions(manifest, spec, dest.resolve(), download)
+        validate_rows(
+            original,
+            manifest,
+            image_root,
+            excludes,
+            check_images=False,
+            normalize_group=omnidoc16.document_id,
+        )
+    else:
+        original = validate_manifest(
+            manifest, image_root, excludes, check_images=not args.merge_only
+        )
     rows = limit_per_task(sample_groups(original, seed, ratio, rates), args.limit_per_task)
-    if (
+    if not omni and (
         image_root != (ROOT / "data/benchmarks").resolve()
         or image_root != Path(cfg["bench_root"]).resolve()
     ):
@@ -118,6 +137,12 @@ def prepare(cfg, args, suite, matrix, count, record):
         f"{sum(map(len, matrix.values())) * len(rows)} predictions -> {dest}",
         flush=True,
     )
+    if omni:
+        pages = {row["meta"]["parent_page"] for row in rows}
+        selection["pages"] = len(pages)
+        if args.dry_run:
+            missing = sum(not (image_root / page).is_file() for page in pages)
+            print(f"{suite}: {len(pages)} selected pages, {missing} missing in {image_root}")
     if args.dry_run:
         return
     record["datasets"][suite] = dict(
@@ -130,9 +155,16 @@ def prepare(cfg, args, suite, matrix, count, record):
     )
     snapshot = dest / "manifest.jsonl"
     if snapshot.exists():
-        if read_rows(snapshot) != rows:
+        previous = read_rows(snapshot)
+        if omni:
+            hashes = {r["sample_id"]: r["meta"]["page_sha256"] for r in previous}
+            for row in rows:
+                row["meta"]["page_sha256"] = hashes.get(row["sample_id"])
+        if previous != rows:
             raise ValueError(f"Inputs changed in {snapshot}. Choose another --output-root")
-    elif not args.merge_only:
+    if omni and not args.merge_only:
+        omnidoc16.materialize(rows, image_root, download)
+    if not args.merge_only and not snapshot.exists():
         write_rows(snapshot, rows)
     record["datasets"][suite]["selected_sha256"] = digest(snapshot)
     if not args.prepare_only:
@@ -281,6 +313,11 @@ def main():
         "--dataset-config", type=Path, help="Overlay dataset paths and sampling settings"
     )
     parser.add_argument("--bench-root", type=Path)
+    parser.add_argument(
+        "--download-omnidoc16",
+        action="store_true",
+        help="Download missing pinned OmniDocBench annotations and selected pages",
+    )
     parser.add_argument("--manifest", type=Path, help="Override the manifest for one suite")
     parser.add_argument(
         "--image-root", type=Path, help="Resolve image paths relative to this directory"

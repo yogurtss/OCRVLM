@@ -58,7 +58,10 @@ def render_suite(path, root, kind):
 
 
 def validate_manifest(path, root, excludes, check_images=True):
-    rows = read_rows(path)
+    return validate_rows(read_rows(path), path, root, excludes, check_images)
+
+
+def validate_rows(rows, path, root, excludes, check_images=True, normalize_group=None):
     if not rows:
         raise ValueError(f"Empty manifest {path}")
     groups, images = set(), set()
@@ -66,7 +69,9 @@ def validate_manifest(path, root, excludes, check_images=True):
         other = read_rows(file)
         if not other:
             raise ValueError(f"Empty exclusion file {file}")
-        groups.update(r["group_id"] for r in other)
+        groups.update(
+            normalize_group(r["group_id"]) if normalize_group else r["group_id"] for r in other
+        )
         images.update((root / r["image"]).resolve() for r in other)
     for row in rows:
         sid = row["sample_id"]

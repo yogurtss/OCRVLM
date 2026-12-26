@@ -41,6 +41,17 @@ default_models: [paddle16, paddle18, ovis]
 # generate 本地渲染合成数据，build 指向缺少清单时的构建配置。
 # exclude 校验与开发或训练清单的文档组、图片路径隔离，抽样前检查整份清单。
 suites:
+  # OmniDocBench v1.6 全量标注。原图根目录下应有 OmniDocBench.json 和 images/。
+  # 按文档组抽样后再裁剪，默认使用顶层 ratio。可用 --ratio 0.1 / 0.5 / 1 调整。
+  omnidoc16: &omnidoc16
+    format: omnidoc16
+    root: ${OCR_OMNIDOC16_ROOT:-raw/OmniDocBench}
+    manifest: OmniDocBench.json
+    image_root: images
+    padding: 4  # 每侧外扩像素，裁剪到页面边界
+  # 同一份标注的 10%、50% 快捷配置，和 omnidoc16 一起批跑时无需传 --ratio。
+  omnidoc16_10: {<<: *omnidoc16, ratio: 0.1}
+  omnidoc16_50: {<<: *omnidoc16, ratio: 0.5}
   smoke: {manifest: server_smoke/smoke.jsonl, generate: smoke}
   context: {manifest: server_context/transfer.jsonl, generate: context}
   dev: {manifest: mini_suite/mini_paddle_dev.jsonl, build: configs/hncd_mini.yaml}

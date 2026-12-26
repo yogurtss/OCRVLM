@@ -111,6 +111,30 @@ python scripts/run_matrix.py --models paddle16,paddle18 --preset bvce \
 - **document-mechanisms** 的段落长度、密度、位置、手写、历史和视觉交叉重放见[文档协议](DOCUMENT_EXPERIMENTS.md)。跨任务 2×2 分解、头扫描和 L13 来源阻断使用 `ocr-mech cross-task --config configs/cross_task_full.yaml --mode behavior` 等分阶段命令，先用 `prepare` 生成样本。历史架构复核保留 `scripts/verify_*.py`。
 - **counterfactual-context** 的历史与图像解耦、KV 交换、等长控制、自由生成重排使用 `python -m ocr_mech.experiments.context --model "$OCR_MODEL_PADDLE16" --output runs/context_v1/paddle16 --stage all`。`cec_budget`、`cec_width_pairs` 和 `cec_width_report` 为历史缓存诊断。`scripts/run_oacd_dev_*.py` 保留开发集扫参，`scripts/run_ds_dcd_eval.py` 保留专用聚类自助法评分。
 
+## OmniDocBench 1.6
+
+使用 [OmniDocBench 固定版本](https://huggingface.co/datasets/opendatalab/OmniDocBench/tree/aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec) 的全部 1,651 页标注，按 [server.yaml](../configs/server.yaml) 中的文档组比例抽样。读取未标为忽略的正文、独立公式、表格，分别用 text、LaTeX、HTML 作为真值。1,602 页包含这些区域。按标注框每边外扩 4 像素后裁剪，使用现有 OCR 矩阵。主要看 `clear_text_cer`、`formula_cer`、`teds` 和 `teds_s`。该结果是区域识别指标，与官方整页解析总分口径不同。
+
+```bash
+# 指向含 OmniDocBench.json 和 images/ 的目录。默认在 $OCR_BENCH_ROOT/raw/OmniDocBench。
+export OCR_OMNIDOC16_ROOT=/mnt/datasets/OmniDocBench
+# 联网准备时按需补全原图，离线已备齐时省去 --download-omnidoc16
+python scripts/run_matrix.py --suites omnidoc16 --prepare-only --download-omnidoc16
+# 一个实验同时报告 10%、50% 和全量。只跑全量可将 --suites 改为 omnidoc16。
+python scripts/run_matrix.py --models paddle16,paddle18 --preset core \
+  --suites omnidoc16_10,omnidoc16_50,omnidoc16 --tag omni16
+```
+
+| 套件（默认种子 20261224） | 文档组 | 页 | 正文 | 公式 | 表格 | 区域总数 |
+|---|---:|---:|---:|---:|---:|---:|
+| `omnidoc16_10` | 123 | 165 | 1,804 | 352 | 72 | 2,228 |
+| `omnidoc16_50` | 613 | 739 | 7,514 | 1,057 | 289 | 8,860 |
+| `omnidoc16` | 1,226 | 1,602 | 16,520 | 2,066 | 665 | 19,251 |
+
+也可以只传 `--suites omnidoc16 --ratio 0.1`。命令行比例会覆盖本次所有套件。固定种子下三个规模逐级包含，区域数量随文档长度变化。只测部分样本时，在准备阶段也使用相同比例，脚本会先抽样再下载和裁剪。默认不联网，`--dry-run` 需要本地标注，仅预览数量和缺图数。首次下载需安装项目的 Paddle 可选依赖并确保目标目录可写。
+
+原始标注按 SHA-256 校验，选中页的摘要、页名和区域坐标写入运行目录的 `manifest.jsonl`，裁剪图存入同目录 `crops/`。使用相同路径和配置可续跑。该全量套件与已有 `mini`、`full` 和训练池可能重叠，单独报告结果。使用 LoRA 时仍会检查训练文档组重叠。离线迁移请复制原始标注和 `images/`，无需生成旧版 mini 或 full 清单。
+
 ## 数据迁移、规模和划分
 
 权重、真实数据和历史预测均不随 Git 分发。**已有数据的机器**可打包冻结清单、引用的图片和排除清单。默认只打包 mini 和 full，`--out` 指向新文件。保留原目录结构，包含合成对照引用的两处 `runs/` 图片目录，不含模型、日志或预测。请在有使用权限的机器之间传输。
@@ -191,5 +215,7 @@ Python 3.11、RTX 5070 Ti 单卡、冻结基座，矩阵种子 `20261224`。权�
 | OXR-1.0 `795bb2f1faac579f` | 三条合成输入验证 baseline、MV-HLC、DS-DCD+、OACD-Mean，另以短生成诊断覆盖后缀重放。 |
 
 BVCE 专项验收使用上表两款 Paddle 模型。每款模型用 `--preset bvce` 运行全部 12 张 `smoke` 图和两张已知出现候选分叉的反事实表格，共 112 条预测。两张表格的全局 BVCE 和 C3E 转录、候选选择与候选分数均与原专项脚本缓存一致。用归档 YAML 重新评分后配置摘要一致。定向选样仅检查分支执行与结果一致性。
+
+OmniDocBench 1.6 验收使用 PaddleOCR-VL-1.6 冻结基座、默认种子和 `--limit-per-task 1`，基线与 BVCE-C3E 各完成正文、公式、表格三条预测。三个规模的计数由完整标注核对，未做全量推理。
 
 以上只确认程序执行，未验证所有干预在每个样本都触发。9 套数据清单完成本地打包、解包和路径检查。双分片合并用 CPU 测试数据验证。未执行真实多 GPU 调度、全量模型推理、完整 LoRA 训练或真实模型的 exp1–4 复测。

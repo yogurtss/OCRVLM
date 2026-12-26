@@ -29,6 +29,8 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset
 
 两款 Paddle 模型的 `core` 已包含 [BVCE-C3E](docs/records/2026-12-26-bvce-c3e-unified.md)。传 `--models paddle16,paddle18 --preset bvce` 可批量比较基线、纯似然、全局 BVCE 和 C3E，见[批跑示例与验证指标](docs/DEV_MATRIX.md#bvce-c3e-批量评测)。
 
+[OmniDocBench 1.6 区域评测](docs/DEV_MATRIX.md#omnidocbench-16) 支持 `--suites omnidoc16` 全量运行，也可用 `--suites omnidoc16_10,omnidoc16_50,omnidoc16` 一次报告三个比例。
+
 ## 当前进展
 
 本项目冻结 OCR 模型权重，研究局部视觉证据、上下文和生成历史如何影响转录。已完成四个模型、三类架构的小规模对照。以下结果来自 2026-12-24 的[逐图复核](docs/records/2026-12-24-review.md)。
