@@ -27,6 +27,8 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset
 
 用 `OCR_BENCH_ROOT` 指向挂载目录，或复制[带注释的数据 YAML](configs/datasets/server_example.yaml) 设置各套件的路径与保留比例。传 `--ratio 0.1` 按文档组抽取 10%。每次评分在 `runs/server/experiments/<id>/` 归档配置、报告和指标，可用 `summary.csv` 中的实验编号和 SHA-256 核对。
 
+两款 Paddle 模型的 `core` 已包含 [BVCE-C3E](docs/records/2026-12-26-bvce-c3e-unified.md)。传 `--models paddle16,paddle18 --preset bvce` 可批量比较基线、纯似然、全局 BVCE 和 C3E，见[批跑示例与验证指标](docs/DEV_MATRIX.md#bvce-c3e-批量评测)。
+
 ## 当前进展
 
 本项目冻结 OCR 模型权重，研究局部视觉证据、上下文和生成历史如何影响转录。已完成四个模型、三类架构的小规模对照。以下结果来自 2026-12-24 的[逐图复核](docs/records/2026-12-24-review.md)。

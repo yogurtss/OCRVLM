@@ -162,6 +162,15 @@ def score(manifest, path, baseline, arch, trace):
     sc["provenance"] = trace
     sc["prediction_runs"] = sorted({p.get("experiment_id", "legacy") for p in preds.values()})
     sc["context"] = events
+    # BVCE only verifies tables where two or more distinct token sequences remain.
+    tables = [p for p in preds.values() if p.get("task") == "table" and "n_candidates" in p]
+    if tables:
+        sc["bvce"] = dict(
+            tables=len(tables),
+            verified=sum(p["n_candidates"] > 1 for p in tables),
+            accepted=sum(p["selected"] != "base" for p in tables),
+            selected={k: sum(p["selected"] == k for p in tables) for k in ("base", "dsha", "oacd")},
+        )
     sc["text_cer"] = {k: sum(v) / len(v) if v else None for k, v in text.items()}
     sc["Q_formula"] = dict(
         n=len(formulas),
@@ -209,6 +218,8 @@ def summarize(cfg, matrix, suites, count, root, trace):
                         tables=tbl["n"],
                         teds=tbl["mean_teds"],
                         teds_s=tbl["mean_teds_s"],
+                        bvce_verified=sc.get("bvce", {}).get("verified"),
+                        bvce_accepted=sc.get("bvce", {}).get("accepted"),
                         formulas=sc["Q_formula"]["n"],
                         formula_cer=sc["Q_formula"]["canon_cer"],
                         at_limit=sc["at_limit"],

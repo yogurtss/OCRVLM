@@ -137,3 +137,49 @@ def test_shared_adapter_method_list_has_stable_yaml(tmp_path):
     assert list(restored["methods"]) == ["z", "a"]
     snapshot_config(second, tmp_path, restored, [])
     assert first["config_sha256"] == second["config_sha256"]
+
+
+def test_bvce_plan_and_locked_settings(cfg, tmp_path):
+    from dataclasses import asdict
+    from ocr_mech.interventions.bvce import BVCEConfig
+
+    cfg["models"]["oxr"]["path"] = str(tmp_path)
+    names = "paddle16,paddle18,ovis,oxr"
+    matrix = plan(cfg, names, preset="bvce")
+    assert matrix["paddle16"] == matrix["paddle18"] == ["baseline", "bvce_lam0", "bvce", "bvce_c3e"]
+    assert matrix["ovis"] == matrix["oxr"] == ["baseline"]
+    with pytest.raises(ValueError, match="compatible"):
+        plan(cfg, "ovis,oxr", "bvce_c3e")
+    assert "bvce_c3e" in plan(cfg, "paddle16", preset="core")["paddle16"]
+    for method, mode, weight in (
+        ("bvce_c3e", "c3e", 0.5),
+        ("bvce", "global", 0.5),
+        ("bvce_lam0", "global", 0.0),
+    ):
+        expected = BVCEConfig(verify_mode=mode, pmi_lambda=weight)
+        assert cfg["methods"][method] == dict(engine="bvce", **asdict(expected))
+    cfg["methods"]["bvce_c3e"]["verify_mode"] = "typo"
+    with pytest.raises(ValueError, match="verification mode"):
+        plan(cfg, "paddle16", "bvce_c3e")
+
+
+@pytest.mark.parametrize("task", ["table", "text", "formula"])
+def test_bvce_decoder_uses_yaml_and_preserves_statistics(cfg, task, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from ocr_mech.experiments import benchmark
+
+    decoder = object.__new__(benchmark.Decoder)
+    decoder.cfg = cfg
+    cfg["methods"]["bvce_c3e"]["accept_margin"] = 1.25
+    decoder.adapter = SimpleNamespace(model=object(), tok=object(), merge=2, processor=Mock())
+    decoder.adapter.processor.decode.return_value = "pred"
+    decoder.mask, decoder.tables, decoder.struct, decoder.eos = object(), object(), object(), {4}
+    stats = {"selected": "dsha", "n_candidates": 2} if task == "table" else {"dsha_flips": 1}
+    generate = Mock(return_value=([1, 2], stats))
+    monkeypatch.setattr(benchmark, "generate_bvce", generate)
+    assert decoder.decode({}, task, 17, "bvce_c3e") == ("pred", 2, stats)
+    args, kwargs = generate.call_args
+    assert args[4].accept_margin == 1.25
+    assert kwargs["max_new_tokens"] == 17 and kwargs["task"] == task
+    assert kwargs["struct_vocab"] is (decoder.struct if task == "table" else None)

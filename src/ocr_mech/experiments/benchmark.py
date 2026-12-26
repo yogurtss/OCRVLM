@@ -8,6 +8,7 @@ from PIL import Image
 import torch
 
 from ..adapters.benchmark import BenchmarkModel
+from ..interventions.bvce import BVCEConfig, generate_bvce
 from ..interventions.dual_channel import DualChannelConfig, generate_dual_channel
 from ..interventions.spatial_contrast import (
     build_multichar_mask,
@@ -83,7 +84,9 @@ class Decoder:
             continuation_tables=self.tables,
             struct_vocab=self.struct if task in ("table", "document") else None,
         )
-        if engine == "dual":
+        if engine == "bvce":
+            ids, stats = generate_bvce(*args, BVCEConfig(**opts), task=task, **kwargs)
+        elif engine == "dual":
             ids, stats = generate_dual_channel(
                 *args, DualChannelConfig(**opts), task=task, **kwargs
             )

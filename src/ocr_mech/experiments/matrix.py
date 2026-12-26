@@ -29,6 +29,11 @@ def dependencies(method, opts):
 
 def compatible(arch, options):
     engine = options.get("engine", "spatial")
+    if engine == "bvce":
+        if options.get("verify_mode", "c3e") not in ("c3e", "global"):
+            raise ValueError(f"Unknown BVCE verification mode: {options['verify_mode']}")
+        # The structural proposals use the Paddle OTSL token vocabulary and KV replay.
+        return arch == "paddle"
     if engine in ("heads", "cec", "replay"):
         return arch == "paddle"
     if engine == "dual":

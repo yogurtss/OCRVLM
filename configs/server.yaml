@@ -53,7 +53,9 @@ suites:
 
 # 预设只引用下方的配置名。all 自动选取每个模型兼容的全部配置。
 presets:
-  core: [baseline, hncd_v1, hncd_v2_full, oacd_mean, ds_dcd, ds_dcd_plus]
+  core: [baseline, hncd_v1, hncd_v2_full, oacd_mean, ds_dcd, ds_dcd_plus, bvce_c3e]
+  # 两款 Paddle 模型。三种验证方式共享候选生成和非表格解码参数。
+  bvce: [baseline, bvce_lam0, bvce, bvce_c3e]
   spatial: [baseline, identical_b2, len_pen_10, len_pen_20, vcd_mean_erased, vcd_vertical, vcd_2d_gaussian, vcd_2d_ring, hncd_v1, hncd_v2_bpe, hncd_v2_full]
   structure: [baseline, hncd_v2_full, struct_h, struct_v, struct_2d_ring, oacd_max, oacd_max_e002, oacd_mean]
   dual: [baseline, hncd_v2_full, mv_hlc, dsha, dsha_L0_ctrl, dsha_recent_ctrl, ds_dcd, ds_dcd_plus]
@@ -105,6 +107,36 @@ methods:
   mv_hlc: {engine: dual, dsha_enabled: false}
   dsha_L0_ctrl: {<<: *ds, dsha_cut_layer: 0}
   dsha_recent_ctrl: {<<: *ds, dsha_mask_mode: recent_control}
+  # BVCE 表格验证要求 Paddle 的 OTSL 结构标记。文字和公式沿用 DS-DCD+。
+  # c3e 在首个分歧处扣除盲先验，再检验后续连贯性。global 给全序列评分。
+  bvce_c3e: &bvce
+    engine: bvce
+    verify_mode: c3e
+    pmi_lambda: 0.5           # 盲先验权重，0 表示纯视觉条件似然
+    downstream_weight: 1.0    # C3E 下游连贯性增益权重
+    accept_margin: 0.5        # C3E 总增益严格超过该值（nat）才替换基线
+    enable_dsha_proposal: true  # 晚层历史重放提议
+    enable_oacd_proposal: true  # 正交空间对比提议
+    dsha_cut_layer: null      # null 时按下方比例从模型层数计算
+    dsha_cut_ratio: 0.6666666666666666
+    dsha_window: 4
+    dsha_beta: 0.5
+    dsha_min_prob: 0.005
+    dsha_min_ite: 1.5
+    dsha_max_diff_clip: 5.0
+    # 表格结构与词法分支
+    oacd_alpha_struct: 1.5
+    oacd_eps_struct: 0.02
+    oacd_min_prob_struct: 0.005
+    oacd_rel_plausibility_struct: 0.10
+    oacd_alpha_lex: 2.2
+    oacd_eps_lex: 0.0002
+    oacd_top_k: 16
+    oacd_min_prob_lex: 0.0008
+    oacd_max_gain_clip: 5.0
+    mv_gate_tau: -1.5         # 非表格任务的中层视觉校验阈值
+  bvce: {<<: *bvce, verify_mode: global}
+  bvce_lam0: {<<: *bvce, verify_mode: global, pmi_lambda: 0.0}
   # 以下方法仅支持 Paddle，两种重排引擎自动补齐各自的基线预测。
   head_baseline: {engine: heads}
   const_L13_4_half: {engine: heads, heads: l13, scale: 0.5}

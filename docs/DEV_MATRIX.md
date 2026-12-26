@@ -4,10 +4,11 @@
 
 ## 建议先跑哪组
 
-先用 `core` 比较一维视觉对比、表格双轴对比、晚层历史重放和保护版。文字看异常片段召回与正常文本 CER，表格看 TEDS-S 和截断数，公式看规范化 CER 和完全正确数。用 `dev` 选参数，锁定后再跑 `full`。合成 `smoke` 只检查流程。
+先用 `core` 比较一维视觉对比、表格双轴对比、晚层历史重放、保护版和 BVCE-C3E。文字看异常片段召回与正常文本 CER，表格看 TEDS-S 和截断数，公式看规范化 CER 和完全正确数。用 `dev` 选参数，锁定后再跑 `full`。合成 `smoke` 只检查流程。
 
 | 优先级 | 方法 | 现有证据及放大时要验证的问题 |
 |---|---|---|
+| 首轮 | BVCE-C3E | [BVCE 记录](records/2026-12-26-bvce-c3e-unified.md)显示在两款 Paddle 模型上存在不同的收益与回退。建议分别看实拍和清晰表格的 TEDS-S，以及验证后实际采纳的修正数。 |
 | 首轮 | DS-DCD+、DS-DCD | [历史记录](records/2026-12-25-ds-dcd-unified.md)中 Paddle 1.8 的嵌套公式命中从 95/128 升至 120/128。需验证实拍表格、退化文字和 OXR 的迁移效果。 |
 | 首轮 | HNCD v1、v2 | [开发集消融](records/2026-12-25-hncd-v2-ablation.md)支持水平邻域与 BPE 约束。要同时统计忠实召回增益和正常图误改。 |
 | 首轮 | OACD-Mean、Max | [结构记录](records/2026-12-25-oacd-table-structure.md)显示受控跨格与实拍表现有差异。用 `structure` 对照两个方向、环形滤波及融合方式。 |
@@ -61,15 +62,15 @@ python scripts/run_matrix.py --gpus 0,1 --models paddle16,paddle18 \
 
 | 模型 | `core` 配置数 | `all` 配置数 | 约束 |
 |---|---:|---:|---|
-| `paddle16`、`paddle18` | 各 6 | 各 36 | 含 Paddle 专用选头、CEC、重放和各自的对照 |
+| `paddle16`、`paddle18` | 各 7 | 各 39 | 含 Paddle 专用 BVCE、选头、CEC、重放和各自的对照 |
 | `ovis` | 4 | 18 | 混合注意力不支持 DSHA 和推测步 KV 回滚。保留 MV-HLC、空间对比及可执行的 BPE 约束，跳过单步前瞻校验。 |
 | `oxr` | 6 | 23 | 经本地 OXR 视觉合并和 Qwen3 解码器运行，使用 Markdown 提示。跨架构结果仍需全量验证。 |
 
-四模型全量首轮共 55,374 条预测，全部方法共 284,421 条，含基线和对照。多种方法在非目标任务上可能与基线或 HNCD 相同。单独指定一个完全不支持的方法会报错，跨模型组合以打印的逐模型计划为准。
+四模型全量首轮共 60,408 条预测，全部方法共 299,523 条，含基线和对照。多种方法在非目标任务上可能与基线或 HNCD 相同。单独指定一个完全不支持的方法会报错，跨模型组合以打印的逐模型计划为准。
 
 ## 方法与分支对应关系
 
-三个分支依次继承。`dev` 从 `experiments/counterfactual-context` 的 `1eef955` 建立，保留 `experiments/document-mechanisms` 的 `9723590` 和 `main` 的 `aa1c7c5`。工作区中的 OACD、DS-DCD 与公式评分另存为 `18fdfe8`。以下列出可生成转录的全部预设，精确参数见 YAML。`all` 取全部配置，`core` 取 `baseline,hncd_v1,hncd_v2_full,oacd_mean,ds_dcd,ds_dcd_plus` 的兼容子集。
+三个分支依次继承。`dev` 从 `experiments/counterfactual-context` 的 `1eef955` 建立，保留 `experiments/document-mechanisms` 的 `9723590` 和 `main` 的 `aa1c7c5`。工作区中的 OACD、DS-DCD 与公式评分另存为 `18fdfe8`。以下列出可生成转录的全部预设，精确参数见 YAML。`all` 取全部配置，`core` 取 `baseline,hncd_v1,hncd_v2_full,oacd_mean,ds_dcd,ds_dcd_plus,bvce_c3e` 的兼容子集。
 
 | 来源 / `--preset` | 配置名（共有 `baseline` 省略） | 检验内容 |
 |---|---|---|
@@ -79,6 +80,28 @@ python scripts/run_matrix.py --gpus 0,1 --models paddle16,paddle18 \
 | counterfactual-context / `replay` | `balanced`、`width_deferred`、`width_replay` | 平衡表格或公式历史，推迟决定标题跨度或重放修正前缀。无候选时保留原输出。 |
 | 工作区 / `structure` | `hncd_v2_full`、`struct_h`、`struct_v`、`struct_2d_ring`、`oacd_max`、`oacd_max_e002`、`oacd_mean` | 横向词法对比与结构分支。旧开发脚本的 `oacd_max_e01` 对应 `oacd_max`，`oacd_mean` 用锁定参数。 |
 | 工作区 / `dual` | `hncd_v2_full`、`mv_hlc`、`dsha`、`dsha_L0_ctrl`、`dsha_recent_ctrl`、`ds_dcd`、`ds_dcd_plus` | 单独关闭历史或词法通道，比较全层和近端历史对照，验证跨格及公式版式保护。 |
+| dev / `bvce` | `bvce_lam0`、`bvce`、`bvce_c3e` | 使用相同的表格候选生成，对比纯似然、全局贝叶斯验证和首个分歧处的决策与下游后果验证。 |
+
+### BVCE-C3E 批量评测
+
+```bash
+# 仅比较基线和 C3E，按文档组取 full 的 10%
+python scripts/run_matrix.py --models paddle16,paddle18 --suites full \
+  --methods bvce_c3e --ratio 0.1 --tag bvce-pilot --output-root runs/bvce_trial
+
+# 全部三种验证方式与基线，同一批次分别报告 10%、50%、100% 三种规模
+python scripts/run_matrix.py --models paddle16,paddle18 --preset bvce \
+  --dataset-config configs/datasets/server_example.yaml --suites full10,full50,full \
+  --output-root runs/bvce_scale
+```
+
+`core` 包含锁定的 `bvce_c3e`，`all` 包含三个版本。表格分支使用 Paddle 的 OTSL 结构词表与历史重放，Ovis 和 OXR 跳过这三项。非表格任务均调用带保护的双通道解码器。文字和公式只需运行一次主方法即可检查该路径。
+
+在 [server.yaml](../configs/server.yaml) 的 `methods.bvce_c3e` 下配置候选通道、先验系数和采纳阈值。两个全局对照继承共用参数，分别使用 `pmi_lambda=0` 和 `0.5`。只有 C3E 使用 `downstream_weight` 与 `accept_margin`。做消融时给改动后的参数另起方法名或换输出目录。
+
+汇总表的 `bvce_verified` 为产生多个不同候选、进入验证的表格数，`bvce_accepted` 为最终选择非基线候选的表格数。没有表格验证分支的行留空。逐图 JSONL 保存 `selected`、`n_candidates`、分叉位置，存在分歧时还保存 `cand_scores`。C3E 分数是相对基线的增益，全局版分数是各候选的目标值。采纳修正是否改善结构需结合 TEDS-S 判断。配置可从[实验编号反查](EXPERIMENT_TRACKING.md)。
+
+[历史专项脚本](../scripts/run_bvce_benchmark.py) 保留原六套评测、分来源指标与聚类自助法区间，使用独立缓存。历史 `hncd_v2_lex` 对应矩阵中的 `hncd_v2_full`。历史上下文迁移使用较短的生成预算，原全局版公式的词法开关也曾不同，不能将矩阵重跑直接视作历史结果。
 
 ### 机制实验与专用分析
 
@@ -162,9 +185,11 @@ Python 3.11、RTX 5070 Ti 单卡、冻结基座，矩阵种子 `20261224`。权�
 | 验证对象 | 范围 |
 |---|---|
 | ToyAdapter | `toy` 配置，种子 20261223，核对 72 张行为输出，依序完成 exp1–4。 |
-| PaddleOCR-VL-1.6 `85a479d506a11e72` | `smoke --limit-per-task 1` 下 36 组分别完成三条预测，含追加方法续跑。HNSD 仅以训练池一条样本、种子 20261225 测过一次优化、保存及加载后的基线和 DS-DCD+。 |
+| PaddleOCR-VL-1.6 `85a479d506a11e72` | `smoke --limit-per-task 1` 下原有 36 组分别完成三条预测，含追加方法续跑。HNSD 仅以训练池一条样本、种子 20261225 测过一次优化、保存及加载后的基线和 DS-DCD+。 |
 | PaddleOCR-VL-1.8 `f81de9c1db9fa5ef` | 三条合成输入验证 baseline、MV-HLC、DS-DCD+、OACD-Mean。 |
 | OvisOCR3 `aa2311c6b22b07cf` | 三条合成输入验证 baseline、MV-HLC、OACD-Mean。强制重放诊断显示 DSHA 不可用，已从计划排除。 |
 | OXR-1.0 `795bb2f1faac579f` | 三条合成输入验证 baseline、MV-HLC、DS-DCD+、OACD-Mean，另以短生成诊断覆盖后缀重放。 |
+
+BVCE 专项验收使用上表两款 Paddle 模型。每款模型用 `--preset bvce` 运行全部 12 张 `smoke` 图和两张已知出现候选分叉的反事实表格，共 112 条预测。两张表格的全局 BVCE 和 C3E 转录、候选选择与候选分数均与原专项脚本缓存一致。用归档 YAML 重新评分后配置摘要一致。定向选样仅检查分支执行与结果一致性。
 
 以上只确认程序执行，未验证所有干预在每个样本都触发。9 套数据清单完成本地打包、解包和路径检查。双分片合并用 CPU 测试数据验证。未执行真实多 GPU 调度、全量模型推理、完整 LoRA 训练或真实模型的 exp1–4 复测。
