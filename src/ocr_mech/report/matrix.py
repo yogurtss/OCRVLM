@@ -43,6 +43,8 @@ def section(suite, dataset, rows):
         f"共 {rows[0]['n']} 条，{rows[0]['sample_groups']} 个文档组。来源 `{display(rows[0]['sources'])}`。",
         "",
     ]
+    if any(rows[0][key] is not None for key in ("text_edit", "formula_edit")):
+        lines.extend(["Edit 按标注区域计算，每页汇总后取平均。CER 和完全匹配率为项目对照。", ""])
     for prefix, title in (
         ("ocr", "OCR 正文"),
         ("formula", "Formula 公式"),
@@ -54,6 +56,13 @@ def section(suite, dataset, rows):
             prefix + "_exact": "完全匹配数",
             prefix + "_exact_rate": "完全匹配率 ↑",
         }
+        edit = {"ocr": "text_edit", "formula": "formula_edit"}.get(prefix)
+        if edit and rows[0][edit] is not None:
+            fields = {
+                edit: ("Text Edit ↓" if prefix == "ocr" else "Formula Edit ↓"),
+                edit + "_pages": "页数",
+                **fields,
+            }
         if prefix == "formula":
             fields["formula_raw_cer"] = "原始 CER ↓"
         if prefix == "ocr":

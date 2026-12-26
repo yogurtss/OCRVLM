@@ -256,12 +256,16 @@ def test_dataset_reports_separate_tasks_and_rebuild_without_models(tmp_path):
     assert len(values) == 4
     omni = values["OmniDocBench"]
     assert omni["ocr_n"] == "2" and float(omni["ocr_cer"]) == 0.25
+    assert float(omni["text_edit"]) == 0.25 and omni["text_edit_pages"] == "2"
+    assert float(omni["formula_edit"]) == 0 and omni["formula_edit_pages"] == "1"
     assert float(omni["ocr_exact_rate"]) == 0.5
     assert omni["formula_n"] == "1" and float(omni["formula_cer"]) == 0
     assert float(omni["formula_raw_cer"]) > 0 and float(omni["formula_exact_rate"]) == 1
     assert omni["tables"] == "1" and float(omni["teds"]) == 1
     real = values["Real5-OmniDocBench"]
     assert float(real["ocr_cer"]) == float(real["formula_cer"]) == 1
+    assert float(real["text_edit"]) == float(real["formula_edit"]) == 1
+    assert not values["CHAOS-Bench"]["text_edit"]
     assert real["teds"] == "" and real["clear_text_cer"] == ""
     assert values["CHAOS-Bench"]["ocr_cer"] == "" and float(values["CHAOS-Bench"]["recall"]) == 1
     assert float(values["OmniDocBench 1.6"]["formula_cer"]) == 2 / 3
@@ -274,6 +278,7 @@ def test_dataset_reports_separate_tasks_and_rebuild_without_models(tmp_path):
     assert len(reports) == 4
     single = next(p for p in reports if p.name.endswith("_OmniDocBench.md")).read_text()
     assert "OCR 正文" in single and "Formula 公式" in single and "Real5" not in single
+    assert "Text Edit ↓" in single and "Formula Edit ↓" in single and "CDM" not in single
     with (output / "suite_summary.csv").open() as stream:
         assert [r["n"] for r in csv.DictReader(stream)] == ["10"]
 
@@ -282,7 +287,8 @@ def test_dataset_reports_separate_tasks_and_rebuild_without_models(tmp_path):
     (tmp_path / "mixed.jsonl").unlink()
     (model / "baseline.shard0of1.jsonl").unlink()
     rebuild = [sys.executable, "scripts/report_matrix.py", "--output-root", str(output), "--all"]
-    subprocess.run(rebuild, cwd=ROOT, check=True)
+    quiet = subprocess.run(rebuild + ["--no-progress"], cwd=ROOT, check=True, capture_output=True)
+    assert b"sample/s" not in quiet.stderr
     assert (output / "reports/index.md").exists()
     for name in ("summary.csv", "summary.md", "by_task.csv", "suite_summary.csv"):
         assert (output / "reports" / uid / name).read_bytes() == (archive / name).read_bytes()

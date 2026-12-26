@@ -3,8 +3,10 @@
 from collections import defaultdict
 from statistics import fmean
 
+from ..progress import progress
 from .context import event
 from .formula_metrics import formula_canon_cer
+from .omni_edit import edit_counts, page_edit, page_id
 
 
 DATASETS = {
@@ -60,6 +62,8 @@ def aggregate(samples):
         prediction_runs=",".join(sorted({s["run"] for s in samples})),
         n=len(samples),
         sample_groups=len({s["group"] for s in samples}),
+        **page_edit(samples, "text_edit"),
+        **page_edit(samples, "formula_edit"),
         **errors(samples, "ocr"),
         **errors(samples, "formula"),
         formulas=sum("formula" in s for s in samples),  # Original matrix column name
@@ -87,11 +91,11 @@ def aggregate(samples):
     )
 
 
-def breakdown(rows, preds, details, arch):
+def breakdown(rows, preds, details, arch, *, label=None):
     datasets = defaultdict(list)
     slices = defaultdict(list)
     events = {}
-    for row in rows:
+    for row in progress(rows, f"Metrics {label}") if label else rows:
         sid = row["sample_id"]
         p, s = preds[sid], details[sid]
         source, task, quadrant = row["source"], row["task"], row["quadrant"]
@@ -104,6 +108,13 @@ def breakdown(rows, preds, details, arch):
             at_limit=p["at_limit"],
             latency=p["latency_s"],
         )
+        if (
+            dataset in {"OmniDocBench", "OmniDocBench 1.6", "Real5-OmniDocBench"}
+            and task in ("text", "formula")
+            and row.get("gt")
+        ):
+            s["page"] = page_id(row)
+            s[task + "_edit"] = edit_counts(task, row["gt"], p["pred"])
         if task == "text" and "cer" in s:
             s["ocr"] = s["cer"]
         elif task == "document" and "cer" in s:

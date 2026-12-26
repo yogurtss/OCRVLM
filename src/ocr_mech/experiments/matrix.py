@@ -8,6 +8,7 @@ import re
 
 from ..config import read, save
 from ..data.server import read_rows, write_rows
+from ..progress import progress, tqdm
 
 
 def choose(names, choices):
@@ -154,31 +155,38 @@ def merge(folder, method, rows, shards):
     return dest
 
 
-def worker(cfg, matrix, suites, rank, count, gpu):
+def worker(cfg, matrix, suites, rank, count, gpu, progress_lock=None):
     os.environ["CUDA_VISIBLE_DEVICES"] = gpu
     import torch
     from .benchmark import Decoder
 
+    if progress_lock is not None:
+        tqdm.set_lock(progress_lock)
     torch.manual_seed(cfg["seed"])
     for name, methods in matrix.items():
         decoder = None
         for folder, manifest in suites:
             rows = read_rows(manifest)[rank::count]
+            suite = folder.relative_to(cfg["output_root"]).parts[0]
+            mixed = len({row["source"] for row in rows}) > 1
             for method in methods:
                 path = part(folder / name, method, rank, count)
                 done = checkpoint(path, rows) if cfg["runtime"]["resume"] else {}
-                print(f"[{rank}/{count}] {path} cached {len(done)}/{len(rows)}", flush=True)
+                label = f"GPU {gpu} [{rank + 1}/{count}] {suite} {name}/{method}"
                 if path.exists() and len(done) == len(rows):
+                    tqdm.write(f"{label} cached {len(done)}/{len(rows)}")
                     continue
                 deps = {
                     key: checkpoint(part(folder / name, key, rank, count), rows, True)
                     for key in dependencies(method, cfg["methods"][method])
                 }
                 with path.open("a" if done else "w", encoding="utf8") as out:
-                    for i, row in enumerate(rows, 1):
+                    pending = (row for row in rows if row["sample_id"] not in done)
+                    bar = progress(pending, label, initial=len(done), total=len(rows), position=rank)
+                    for row in bar:
                         sid = row["sample_id"]
-                        if sid in done:
-                            continue
+                        if mixed:
+                            bar.set_postfix_str(row["source"], refresh=False)
                         if decoder is None:
                             decoder = Decoder(cfg, cfg["models"][name], "cuda:0")
                         pred = decoder.predict(
@@ -191,7 +199,5 @@ def worker(cfg, matrix, suites, rank, count, gpu):
                             {k: cfg["provenance"][k] for k in ("experiment_id", "config_sha256")}
                         )
                         print(json.dumps(pred, ensure_ascii=False), file=out, flush=True)
-                        if i % 50 == 0:
-                            print(f"[{rank}/{count}] {name} {method} {i}/{len(rows)}", flush=True)
         del decoder
         torch.cuda.empty_cache()

@@ -173,13 +173,13 @@ def prepare(cfg, args, suite, matrix, count, record):
     return dest, snapshot
 
 
-def score(manifest, path, baseline, arch, trace, rows, *, archive_only=False):
+def score(manifest, path, baseline, arch, trace, rows, *, archive_only=False, label=None):
     details = {}
-    sc = scoring.evaluate(manifest, path, baseline, details=details)
+    sc = scoring.evaluate(manifest, path, baseline, details=details, progress_label=label)
     preds = {p["sample_id"]: p for p in read_rows(path)}
     if preds.keys() != {r["sample_id"] for r in rows}:
         raise ValueError(f"Unexpected or missing predictions in {path}")
-    datasets, tasks, events = breakdown(rows, preds, details, arch)
+    datasets, tasks, events = breakdown(rows, preds, details, arch, label=label)
     sc["by_dataset"] = datasets
     sc["by_task"] = tasks
     formulas = [s["formula"] for s in details.values() if "formula" in s]
@@ -236,6 +236,7 @@ def summarize(cfg, matrix, suites, count, root, trace, folder, *, existing=None)
                     trace,
                     rows,
                     archive_only=existing is not None,
+                    label=f"{suite} {name}/{method}",
                 )
                 if existing is not None and existing[suite, name, method] != sc["prediction_runs"]:
                     raise ValueError(
@@ -337,11 +338,17 @@ def main():
         "--lora-root", type=Path, help="Also test <root>/<model>/<mode>/final_adapter"
     )
     parser.add_argument("--gpus")
+    parser.add_argument("--no-progress", action="store_true", help="Hide progress bars")
     stages = parser.add_mutually_exclusive_group()
     stages.add_argument("--dry-run", action="store_true")
     stages.add_argument("--prepare-only", action="store_true")
     stages.add_argument("--merge-only", action="store_true")
     args = parser.parse_args()
+    if args.no_progress:
+        os.environ["OCR_PROGRESS"] = "0"
+    # Avoid competing weight-loading bars in worker logs and multi-GPU terminals.
+    if not sys.stderr.isatty() or os.environ.get("OCR_PROGRESS") == "0":
+        os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
     os.chdir(ROOT)
     cfg = load_config(args.config)
     defaults = cfg.get("execution", {})
@@ -420,9 +427,13 @@ def execute(cfg, args, record, folder):
     if args.dry_run or args.prepare_only:
         return
     if not args.merge_only:
+        if len(gpus) > 1:
+            os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
         ctx = multiprocessing.get_context("spawn")
+        lock = ctx.RLock()
+        cfg["output_root"] = str(args.output_root or cfg["output_root"])
         workers = [
-            ctx.Process(target=worker, args=(cfg, matrix, suites, i, len(gpus), gpu))
+            ctx.Process(target=worker, args=(cfg, matrix, suites, i, len(gpus), gpu, lock))
             for i, gpu in enumerate(gpus)
         ]
         try:

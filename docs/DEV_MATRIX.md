@@ -4,7 +4,7 @@
 
 ## 建议先跑哪组
 
-先用 `core` 比较一维视觉对比、表格双轴对比、晚层历史重放、保护版和 BVCE-C3E。文字看异常片段召回与正常文本 CER，表格看 TEDS-S 和截断数，公式看规范化 CER 和完全正确数。用 `dev` 选参数，锁定后再跑 `full`。合成 `smoke` 只检查流程。
+先用 `core` 比较一维视觉对比、表格双轴对比、晚层历史重放、保护版和 BVCE-C3E。Omni 系列先看正文 Text Edit、公式 Formula Edit、表格 TEDS 和 TEDS-S。异常文本看忠实召回，同时对照正常文本 CER 和截断数。用 `dev` 选参数，锁定后再跑 `full`。合成 `smoke` 只检查流程。
 
 | 优先级 | 方法 | 现有证据及放大时要验证的问题 |
 |---|---|---|
@@ -113,7 +113,7 @@ python scripts/run_matrix.py --models paddle16,paddle18 --preset bvce \
 
 ## OmniDocBench 1.6
 
-使用 [OmniDocBench 固定版本](https://huggingface.co/datasets/opendatalab/OmniDocBench/tree/aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec) 的全部 1,651 页标注，按 [server.yaml](../configs/server.yaml) 中的文档组比例抽样。读取未标为忽略的正文、独立公式、表格，分别用 text、LaTeX、HTML 作为真值。1,602 页包含这些区域。按标注框每边外扩 4 像素后裁剪，使用现有 OCR 矩阵。主要看 `ocr_cer`、`ocr_exact_rate`、`formula_cer`、`formula_exact_rate`、`teds` 和 `teds_s`。该结果是区域识别指标，与官方整页解析总分口径不同。
+使用 [OmniDocBench 固定版本](https://huggingface.co/datasets/opendatalab/OmniDocBench/tree/aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec) 的全部 1,651 页标注，按 [server.yaml](../configs/server.yaml) 中的文档组比例抽样。读取未标为忽略的正文、独立公式、表格，分别用 text、LaTeX、HTML 作为真值。1,602 页包含这些区域。按标注框每边外扩 4 像素后裁剪，使用现有 OCR 矩阵。主要看 `text_edit`、`formula_edit`、`teds` 和 `teds_s`，详见[指标定义](#指标定义)。该结果是区域识别指标，与官方整页解析总分口径不同。
 
 ```bash
 # 指向含 OmniDocBench.json 和 images/ 的目录。默认在 $OCR_BENCH_ROOT/raw/OmniDocBench。
@@ -206,10 +206,19 @@ CUDA_VISIBLE_DEVICES=0,1 python scripts/run_matrix.py --suites full --models pad
 
 ### 指标定义
 
+**OmniDocBench、OmniDocBench 1.6 和 Real5-OmniDocBench** 的正文和独立公式分别以 `text_edit` 和 `formula_edit` 为主，越低越好。两者沿用 [OmniDocBench Edit_dist 的按页聚合](https://github.com/opendatalab/OmniDocBench/blob/main/src/metrics/cal_metric.py#L333-L365)。每个任务在每页内将各区域的 Levenshtein 距离求和，除以各区域真值和预测两者中较长长度的总和，再对有标注的页等权平均。分母对应的页数见 `text_edit_pages` 和 `formula_edit_pages`。同页两个区域分别错 3 和 0 个字符，较长长度分别为 4 和 6 时，该页 Edit 为 0.3。若另一页全对，两页平均为 0.15。
+
+页面标识优先用 `meta.parent_page`，再用 `meta.source_image` 或 `meta.page_index`。三者都缺失的旧清单按每条样本一页计算。自建清单应保证页标识在同一数据集内唯一。一个文档组可能包含多页。
+
+矩阵使用真值框裁剪和已配对的区域。[本地预处理](../src/ocr_mech/metrics/omni_edit.py) 参考[上游实现](https://github.com/opendatalab/OmniDocBench/blob/main/src/core/preprocess/data_preprocess.py)，正文移除标点、空白并转换简单行内公式，独立公式处理 LaTeX 定界符、编号与排版命令。复杂 TeX 的处理可能与上游不同。公式只做字符串评测，无需额外评测模型或 TeX 渲染。跳过 CDM、整页匹配和阅读顺序，不生成 [OmniDocBench 官方总分](https://github.com/opendatalab/OmniDocBench/blob/main/configs/end2end.yaml) 或 [Real5 榜单总分](https://huggingface.co/datasets/PaddlePaddle/Real5-OmniDocBench)。
+
+**其他来源和历史对照** 按矩阵中的任务报告，不能直接当作原始榜单成绩。
+
 - **OCR 正文** 只统计 `task=text` 且有整段真值的样本。`ocr_n` 为分母，`ocr_cer` 是逐条 CER 的算术平均。`ocr_exact` 和 `ocr_exact_rate` 为文本空白规范化后的完全匹配数与比例。只有异常片段标注的样本仅贡献片段指标，不计入正文 CER。
 - **Formula 公式** 的 `formula_n`、`formula_cer`、`formula_exact` 和 `formula_exact_rate` 单独统计。后面三项使用项目的 [LaTeX 规范化规则](../src/ocr_mech/metrics/formula_metrics.py)。`formula_raw_cer` 仅按普通文本处理空白。完全匹配不能判定数学等价。
-- **Table 表格** 看 `tables`、`teds` 和 `teds_s`。有整表真值才计算。整页任务另计 `document_cer`。没有对应标注的分数在 CSV 中留空。
-- **异常片段** 的 `recall` 以 `spans` 为分母。文字或公式 CER 均按真值长度归一化，插入多时可以超过 1。汇总率使用小数。各数据集内按样本计算，不能直接平均不同来源的汇总值。
+- **Table 表格** 看 `tables`、`teds` 和 `teds_s`。有整表真值才用[项目的表格解析和树编辑实现](../src/ocr_mech/metrics/table_teds.py)计算。整页任务另计 `document_cer`。没有对应标注的分数在 CSV 中留空。
+- **异常片段** 的 `recall` 以 `spans` 为分母。文字或公式 CER 均按真值长度归一化，插入多时可以超过 1。汇总率使用小数。不同来源的汇总值不能直接平均。
+- [CHAOS-Bench](https://github.com/Tencent-Hunyuan/HunyuanOCR/tree/main/benchmarks/CHAOS-Bench) 在这里用标注片段的字符串命中率衡量忠实识别。矩阵对 [VisCGEC](https://github.com/xiaoAugenstern/VisCGEC) 同样关注可见文字，未运行原始语法纠错 P/R/F0.5 评测。合成样本、上下文事件和反事实表格沿用本项目协议。
 
 ### 只用已有预测补表
 
@@ -227,7 +236,7 @@ python scripts/report_matrix.py --output-root runs/scale
 用 [实验索引与配置快照](EXPERIMENT_TRACKING.md#从一行指标找到原配置) 追溯每次运行。汇总中的 `sample_ratio` 表示数据抽样比例，`ratio` 仍表示相对耗时。
 
 - 默认 `runs/server/summary.csv` 和 `summary.md` 按数据集汇总本次命令选中的组合。各模型目录有 `run.json`、分片、合并后的逐图 JSONL 和各方法的 `.score.json`。多个独立作业请指定不同 `--output-root`。
-- `recall` 对异常片段计数，`clear_text_cer` 和 `degraded_text_cer` 仅算正常文字。`suite_summary.csv` 中的 `clear_cer` 和 `degraded_cer` 沿用旧综合口径，受 HTML/OTSL 差异影响。跨架构优先看分任务指标、`teds`、`teds_s`、`formula_cer`。公式规范化是字符串规则，无法判定数学等价。无分母的汇总格留空。`context` 的事件命中数按类型写入评分 JSON，表格事件仅解析 Paddle OTSL。
+- `recall` 对异常片段计数，`clear_text_cer` 和 `degraded_text_cer` 仅算正常文字。`suite_summary.csv` 中的 `clear_cer` 和 `degraded_cer` 沿用旧综合口径，受 HTML/OTSL 差异影响。跨架构优先看分任务指标，Omni 系列使用 `text_edit`、`formula_edit`、`teds`、`teds_s`。公式规范化是字符串规则，无法判定数学等价。无分母的汇总格留空。`context` 的事件命中数按类型写入评分 JSON，表格事件仅解析 Paddle OTSL。
 - 文本、公式、表格分别给 512、1,024、4,096 个新 token。`at_limit` 记录触顶数量。`ratio` 以同模型基线为分母，重排时间加上使用的候选生成耗时，未计一次性校准。短样本含预热，不能据此推断吞吐。
 - 中断时原命令重跑。相同清单、参数、权重路径与分片数下按样本续跑。只重算评分时加 `--merge-only`，保持模型环境变量、方法、卡数和清单不变。缺片、重复 ID、错分片或配置变化时停止。更换代码、输入图、远端模型版本、模板或 GPU 数后使用新输出目录，清单摘要不覆盖图片内容。
 

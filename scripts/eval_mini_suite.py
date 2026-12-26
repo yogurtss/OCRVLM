@@ -24,6 +24,7 @@ if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from ocr_mech.metrics.table_teds import compute_teds  # noqa: E402
+from ocr_mech.progress import progress  # noqa: E402
 
 
 def levenshtein(a: str, b: str) -> int:
@@ -110,7 +111,8 @@ def load_jsonl(path: Path) -> list[dict]:
 
 
 def evaluate(
-    manifest_path: Path, preds_path: Path, baseline_path: Path | None = None, *, details=None
+    manifest_path: Path, preds_path: Path, baseline_path: Path | None = None, *,
+    details=None, progress_label=None
 ) -> dict:
     """Optionally retain per-sample scores for dataset reports without repeating TEDS or CER."""
     records = load_jsonl(manifest_path)
@@ -127,7 +129,7 @@ def evaluate(
     lat_sum, base_lat_sum, tok_sum, base_tok_sum, trig_sum, n_eval = 0.0, 0.0, 0, 0, 0, 0
     missing = 0
 
-    for rec in records:
+    for rec in progress(records, f"Score {progress_label}") if progress_label else records:
         sid = rec["sample_id"]
         if sid not in preds:
             missing += 1

@@ -4,6 +4,7 @@
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 import re
 
@@ -79,6 +80,7 @@ def rebuild_all(root):
         if item["status"] != "completed" or item["stage"] not in ("evaluate", "merge"):
             continue
         uid = item["id"]
+        print(f"Rebuilding {uid}", flush=True)
         try:
             folder = rebuild(root, uid)
         except (OSError, ValueError, KeyError) as exc:
@@ -105,12 +107,15 @@ def rebuild_all(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-root", type=Path, default=Path("runs/server"))
+    parser.add_argument("--no-progress", action="store_true", help="Hide progress bars")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument(
         "--all", action="store_true", help="Report all completed evaluations and merges"
     )
     selection.add_argument("--experiment", help="Experiment ID, defaults to the latest summary")
     args = parser.parse_args()
+    if args.no_progress:
+        os.environ["OCR_PROGRESS"] = "0"
     if args.all:
         rebuild_all(args.output_root)
     else:

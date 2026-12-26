@@ -8,6 +8,7 @@ import re
 from PIL import Image
 
 from ..config import digest, read
+from ..progress import progress
 
 REVISION = "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec"
 ANNOTATION_SHA256 = "a45cd84b04ad8b793e775089640e6b681209abea33ead54c1828ddca35fae496"
@@ -118,7 +119,7 @@ def materialize(rows, image_root, download=False):
     by_page = defaultdict(list)
     for row in rows:
         by_page[row["meta"]["parent_page"]].append(row)
-    for name, blocks in by_page.items():
+    for name, blocks in progress(by_page.items(), "OmniDocBench 1.6 crops", unit="page"):
         path = image_root / name
         if download and not path.exists():
             obtain(path, "images/" + name)

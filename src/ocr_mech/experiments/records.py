@@ -29,7 +29,7 @@ def git(*args):
 
 def environment():
     versions = {"python": platform.python_version()}
-    for name in ("torch", "transformers", "peft", "Pillow", "numpy"):
+    for name in ("torch", "transformers", "peft", "Pillow", "numpy", "pylatexenc", "tqdm"):
         try:
             versions[name] = version(name)
         except PackageNotFoundError:

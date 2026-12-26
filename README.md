@@ -29,9 +29,9 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset
 
 两款 Paddle 模型的 `core` 已包含 [BVCE-C3E](docs/records/2026-12-26-bvce-c3e-unified.md)。传 `--models paddle16,paddle18 --preset bvce` 可批量比较基线、纯似然、全局 BVCE 和 C3E，见[批跑示例与验证指标](docs/DEV_MATRIX.md#bvce-c3e-批量评测)。
 
-[OmniDocBench 1.6 区域评测](docs/DEV_MATRIX.md#omnidocbench-16) 支持 `--suites omnidoc16` 全量运行，也可用 `--suites omnidoc16_10,omnidoc16_50,omnidoc16` 一次报告三个比例。
+[OmniDocBench 1.6 区域评测](docs/DEV_MATRIX.md#omnidocbench-16) 支持 `--suites omnidoc16` 全量运行，也可用 `--suites omnidoc16_10,omnidoc16_50,omnidoc16` 一次报告三个比例。矩阵默认显示分片进度条，支持断点续跑，传 `--no-progress` 可关闭。
 
-[分数据集报告](docs/DEV_MATRIX.md#分数据集查看结果) 在 `summary.md` 中分别展示 OCR、公式、表格和忠实召回指标。已有预测可运行 `python scripts/report_matrix.py --output-root runs/server --all` 补表，打开 `runs/server/reports/index.md` 查看。
+[分数据集报告](docs/DEV_MATRIX.md#分数据集查看结果) 在 `summary.md` 中分别展示 OCR、公式、表格和忠实召回指标。Omni 系列按页展示 [Text Edit 和 Formula Edit](docs/DEV_MATRIX.md#指标定义)，保留 CER 对照，跳过 CDM。已有预测可运行 `python scripts/report_matrix.py --output-root runs/server --all` 补表，打开 `runs/server/reports/index.md` 查看。
 
 ## 当前进展
 

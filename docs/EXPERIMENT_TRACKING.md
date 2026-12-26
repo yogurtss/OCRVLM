@@ -63,6 +63,17 @@ python scripts/run_matrix.py --dataset-config configs/datasets/server_example.ya
 
 先按组匹配的来源配置分桶，在各桶按保留率筛选。多来源配对组共享同一个保留率，同组命中不同保留率时停止。随后按全局或套件 `ratio` 从剩余组抽样，要求 `0 < ratio <= 1`。两步均向上取整，无放回，最后保持原始行序。保留率不会强制各来源在最终样本中占指定份额。固定清单、来源规则和种子后，增大 `ratio` 会包含较小比例的全部组。内置 full 清单在种子 20261224、无来源预筛、10% 时选中 935 组中的 94 组，共 252 条。最后再用 `--limit-per-task` 会拆组，仅用于冒烟检查。
 
+## 查看进度和续跑
+
+`scripts/run_matrix.py` 默认显示 OmniDocBench 1.6 裁剪页数、各 GPU 的推理进度以及评分进度。推理按套件、模型、方法和分片分别计数，混合来源时附当前来源。启用 `runtime.resume` 时，复用同一命令从已写入的样本数继续。已有完整预测的分片显示 `cached`，跳过模型推理。评分先计算基础指标，再按数据集统计 Edit 等指标。
+
+进度条写到标准错误。非交互式作业在开始、结束和运行中约每 30 秒输出一行，刷新时机取决于下一条样本何时完成。用 `2>&1` 同时保存普通输出和进度。矩阵和历史报告都支持 `--no-progress` 或环境变量 `OCR_PROGRESS=0`。显示选项不影响缓存和抽样。
+
+```bash
+python scripts/run_matrix.py --suites omnidoc16_10 --models paddle16 --methods baseline > matrix.log 2>&1
+python scripts/report_matrix.py --output-root runs/server --all --no-progress
+```
+
 ## 从一行指标找到原配置
 
 每次准备、评测或合并都会创建实验编号。以下路径相对 `output_root`。默认批评测目录为 `runs/server`。
