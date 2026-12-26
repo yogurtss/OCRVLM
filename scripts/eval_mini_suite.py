@@ -23,7 +23,7 @@ MINI_ROOT = REPO_ROOT / "data" / "benchmarks" / "mini_suite"
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from ocr_mech.metrics.table_teds import compute_teds
+from ocr_mech.metrics.table_teds import compute_teds  # noqa: E402
 
 
 def levenshtein(a: str, b: str) -> int:
@@ -109,7 +109,10 @@ def load_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.open(encoding="utf8") if line.strip()]
 
 
-def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None = None) -> dict:
+def evaluate(
+    manifest_path: Path, preds_path: Path, baseline_path: Path | None = None, *, details=None
+) -> dict:
+    """Optionally retain per-sample scores for dataset reports without repeating TEDS or CER."""
     records = load_jsonl(manifest_path)
     preds = {r["sample_id"]: r for r in load_jsonl(preds_path)}
     base = {r["sample_id"]: r for r in load_jsonl(baseline_path)} if baseline_path else None
@@ -141,12 +144,16 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
         trig_sum += int(p.get("triggers", 0))
 
         b = base.get(sid) if base else None
+        if details is not None:
+            sample = details[sid] = {"base_latency": (b or p).get("latency_s", 0.0)}
         if b:
             base_lat_sum += float(b.get("latency_s", 0.0))
             base_tok_sum += int(b.get("n_tokens", 0))
 
         if rec.get("task") == "table" and rec.get("gt"):
             teds, tedss = compute_teds(rec["gt"], pred_txt)
+            if details is not None:
+                sample.update(teds=teds, teds_s=tedss)
             tb = tbl_by_key[f"{quad}/{src}"]
             tb["n"] += 1
             tb["teds_sum"] += teds
@@ -167,6 +174,10 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
 
         if quad == "Q1_faithful":
             ns, nf, nr = score_q1_spans(rec, pred_txt)
+            if details is not None:
+                sample.update(spans=ns, faithful=nf)
+                if rec.get("gt") and rec.get("task") in ("text", "formula", "document"):
+                    sample["cer"] = cer(rec["gt"], pred_txt, lang)
             st = q1_by_src[src]
             st["n_imgs"] += 1
             st["spans"] += ns
@@ -177,6 +188,8 @@ def evaluate(manifest_path: Path, preds_path: Path, baseline_path: Path | None =
             bucket = q2_by_src[src] if quad == "Q2_normal_clear" else q3_by_src[src]
             task = rec.get("task", "text")
             c = cer(rec["gt"], pred_txt, lang, task=task)
+            if details is not None:
+                sample["cer"] = c
             ex = c == 0.0
             bucket["n"] += 1
             bucket["cer_sum"] += c

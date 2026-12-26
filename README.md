@@ -31,6 +31,8 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset
 
 [OmniDocBench 1.6 区域评测](docs/DEV_MATRIX.md#omnidocbench-16) 支持 `--suites omnidoc16` 全量运行，也可用 `--suites omnidoc16_10,omnidoc16_50,omnidoc16` 一次报告三个比例。
 
+[分数据集报告](docs/DEV_MATRIX.md#分数据集查看结果) 在 `summary.md` 中分别展示 OCR、公式、表格和忠实召回指标。已有预测可运行 `python scripts/report_matrix.py --output-root runs/server --all` 补表，打开 `runs/server/reports/index.md` 查看。
+
 ## 当前进展
 
 本项目冻结 OCR 模型权重，研究局部视觉证据、上下文和生成历史如何影响转录。已完成四个模型、三类架构的小规模对照。以下结果来自 2026-12-24 的[逐图复核](docs/records/2026-12-24-review.md)。

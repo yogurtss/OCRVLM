@@ -113,7 +113,7 @@ python scripts/run_matrix.py --models paddle16,paddle18 --preset bvce \
 
 ## OmniDocBench 1.6
 
-使用 [OmniDocBench 固定版本](https://huggingface.co/datasets/opendatalab/OmniDocBench/tree/aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec) 的全部 1,651 页标注，按 [server.yaml](../configs/server.yaml) 中的文档组比例抽样。读取未标为忽略的正文、独立公式、表格，分别用 text、LaTeX、HTML 作为真值。1,602 页包含这些区域。按标注框每边外扩 4 像素后裁剪，使用现有 OCR 矩阵。主要看 `clear_text_cer`、`formula_cer`、`teds` 和 `teds_s`。该结果是区域识别指标，与官方整页解析总分口径不同。
+使用 [OmniDocBench 固定版本](https://huggingface.co/datasets/opendatalab/OmniDocBench/tree/aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec) 的全部 1,651 页标注，按 [server.yaml](../configs/server.yaml) 中的文档组比例抽样。读取未标为忽略的正文、独立公式、表格，分别用 text、LaTeX、HTML 作为真值。1,602 页包含这些区域。按标注框每边外扩 4 像素后裁剪，使用现有 OCR 矩阵。主要看 `ocr_cer`、`ocr_exact_rate`、`formula_cer`、`formula_exact_rate`、`teds` 和 `teds_s`。该结果是区域识别指标，与官方整页解析总分口径不同。
 
 ```bash
 # 指向含 OmniDocBench.json 和 images/ 的目录。默认在 $OCR_BENCH_ROOT/raw/OmniDocBench。
@@ -193,12 +193,41 @@ CUDA_VISIBLE_DEVICES=0,1 python scripts/run_matrix.py --suites full --models pad
 
 `--lora-root` 会同时测基础模型和每个 `<model>/<mode>/final_adapter`，要求本次训练保存的 `training.jsonl` 和 `resolved_config.yaml`。基座路径要和训练时一致。任一适配器的训练组或图片路径和评测重叠时，整次比较停止。默认训练配置在 full 不存在时会回退到 mini 训练池，做正式实验前请核对 `train_hnsd.py --dry-run` 的实际路径。
 
+## 分数据集查看结果
+
+打开输出目录的 `summary.md`，按套件和数据集查找。每个数据集下分别比较 OCR、Formula、Table、异常片段和推理开销。清晰的 OmniDocBench 与实拍的 Real5-OmniDocBench 分开统计。不同抽样比例、开发集和测试集也分开报告。
+
+| 文件 | 每行或每份报告的范围 |
+|---|---|
+| `summary.csv` | 套件 × 数据集 × 模型 × 方法。每行有独立的任务分母、配置摘要和预测编号。 |
+| `by_task.csv` | 进一步按清单的 `source`、`task` 和 `quadrant` 拆分。例如查看 OmniDocBench 1.6 的原始来源标签，或只比较退化文字。 |
+| `experiments/<id>/datasets/` | 每个套件中的每个数据集各一份 Markdown 和 CSV，可单独分享。 |
+| `suite_summary.csv` | 原先跨来源的套件汇总，保留旧列和顺序，依赖旧版 summary.csv 的脚本可改读此表。 |
+
+### 指标定义
+
+- **OCR 正文** 只统计 `task=text` 且有整段真值的样本。`ocr_n` 为分母，`ocr_cer` 是逐条 CER 的算术平均。`ocr_exact` 和 `ocr_exact_rate` 为文本空白规范化后的完全匹配数与比例。只有异常片段标注的样本仅贡献片段指标，不计入正文 CER。
+- **Formula 公式** 的 `formula_n`、`formula_cer`、`formula_exact` 和 `formula_exact_rate` 单独统计。后面三项使用项目的 [LaTeX 规范化规则](../src/ocr_mech/metrics/formula_metrics.py)。`formula_raw_cer` 仅按普通文本处理空白。完全匹配不能判定数学等价。
+- **Table 表格** 看 `tables`、`teds` 和 `teds_s`。有整表真值才计算。整页任务另计 `document_cer`。没有对应标注的分数在 CSV 中留空。
+- **异常片段** 的 `recall` 以 `spans` 为分母。文字或公式 CER 均按真值长度归一化，插入多时可以超过 1。汇总率使用小数。各数据集内按样本计算，不能直接平均不同来源的汇总值。
+
+### 只用已有预测补表
+
+```bash
+# 改成原实验的 --output-root，重建全部已完成评测，生成 reports/index.md
+python scripts/report_matrix.py --output-root runs/scale --all
+# 也可只重建最新汇总对应的实验，或追加 --experiment 指定实验编号
+python scripts/report_matrix.py --output-root runs/scale
+```
+
+重建读取归档的配置、记录、原汇总、选中样本的 `manifest.jsonl` 和合并后的逐图预测。无需模型、GPU、原图或原始数据清单。新表写到 `reports/<id>/`，原实验目录保持不变。脚本核对 YAML 和样本清单摘要、样本 ID 以及预测实验编号集合。旧预测若已被替换，先恢复对应缓存。仅剩汇总 CSV 时无法计算缺失的分任务指标。
+
 ## 输出与恢复
 
 用 [实验索引与配置快照](EXPERIMENT_TRACKING.md#从一行指标找到原配置) 追溯每次运行。汇总中的 `sample_ratio` 表示数据抽样比例，`ratio` 仍表示相对耗时。
 
-- 默认 `runs/server/summary.csv` 和 `summary.md` 汇总本次命令选中的组合。各模型目录有 `run.json`、分片、合并后的逐图 JSONL 和各方法的 `.score.json`。多个独立作业请指定不同 `--output-root`。
-- `recall` 对异常片段计数，`clear_text_cer` 和 `degraded_text_cer` 仅算正常文字。`clear_cer` 和 `degraded_cer` 沿用旧综合口径，受 HTML/OTSL 差异影响。跨架构优先看分任务指标、`teds`、`teds_s`、`formula_cer`。公式规范化是字符串规则，无法判定数学等价。无分母的汇总格留空。`context` 的事件命中数按类型写入评分 JSON，表格事件仅解析 Paddle OTSL。
+- 默认 `runs/server/summary.csv` 和 `summary.md` 按数据集汇总本次命令选中的组合。各模型目录有 `run.json`、分片、合并后的逐图 JSONL 和各方法的 `.score.json`。多个独立作业请指定不同 `--output-root`。
+- `recall` 对异常片段计数，`clear_text_cer` 和 `degraded_text_cer` 仅算正常文字。`suite_summary.csv` 中的 `clear_cer` 和 `degraded_cer` 沿用旧综合口径，受 HTML/OTSL 差异影响。跨架构优先看分任务指标、`teds`、`teds_s`、`formula_cer`。公式规范化是字符串规则，无法判定数学等价。无分母的汇总格留空。`context` 的事件命中数按类型写入评分 JSON，表格事件仅解析 Paddle OTSL。
 - 文本、公式、表格分别给 512、1,024、4,096 个新 token。`at_limit` 记录触顶数量。`ratio` 以同模型基线为分母，重排时间加上使用的候选生成耗时，未计一次性校准。短样本含预热，不能据此推断吞吐。
 - 中断时原命令重跑。相同清单、参数、权重路径与分片数下按样本续跑。只重算评分时加 `--merge-only`，保持模型环境变量、方法、卡数和清单不变。缺片、重复 ID、错分片或配置变化时停止。更换代码、输入图、远端模型版本、模板或 GPU 数后使用新输出目录，清单摘要不覆盖图片内容。
 

@@ -2,7 +2,6 @@
 """Batch frozen OCR experiments. All paths are relative to the repository root."""
 
 import argparse
-import csv
 from hashlib import sha256
 import shutil
 from functools import lru_cache
@@ -31,7 +30,8 @@ from ocr_mech.data.server import (
 )
 from ocr_mech.experiments.matrix import bind_run, choose, merge, plan, worker
 from ocr_mech.experiments.records import provenance, record_run, snapshot_config
-from ocr_mech.metrics.formula_metrics import formula_canon_cer
+from ocr_mech.metrics.matrix import breakdown
+from ocr_mech.report.matrix import REPORTS, write_reports
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -173,24 +173,20 @@ def prepare(cfg, args, suite, matrix, count, record):
     return dest, snapshot
 
 
-def score(manifest, path, baseline, arch, trace):
-    sc = scoring.evaluate(manifest, path, baseline)
+def score(manifest, path, baseline, arch, trace, rows, *, archive_only=False):
+    details = {}
+    sc = scoring.evaluate(manifest, path, baseline, details=details)
     preds = {p["sample_id"]: p for p in read_rows(path)}
-    formulas = []
-    text = {"Q2_normal_clear": [], "Q3_degraded_normal": []}
-    events = {}
-    for row in read_rows(manifest):
-        pred = preds[row["sample_id"]]["pred"]
-        if row["task"] == "text" and row["quadrant"] in text:
-            text[row["quadrant"]].append(scoring.cer(row["gt"], pred, row.get("lang", "zh")))
-        if row["task"] == "formula" and row.get("gt"):
-            formulas.append(formula_canon_cer(row["gt"], pred))
-        if row["source"].startswith("context_") and (row["task"] != "table" or arch == "paddle"):
-            from ocr_mech.metrics.context import event
-
-            counts = events.setdefault(row["kind"], {"correct": 0, "n": 0})
-            counts["correct"] += int(event(row, pred) == row["x"])
-            counts["n"] += 1
+    if preds.keys() != {r["sample_id"] for r in rows}:
+        raise ValueError(f"Unexpected or missing predictions in {path}")
+    datasets, tasks, events = breakdown(rows, preds, details, arch)
+    sc["by_dataset"] = datasets
+    sc["by_task"] = tasks
+    formulas = [s["formula"] for s in details.values() if "formula" in s]
+    text = {
+        q: [s["ocr"] for s in details.values() if "ocr" in s and s["quadrant"] == q]
+        for q in ("Q2_normal_clear", "Q3_degraded_normal")
+    }
     sc["provenance"] = trace
     sc["prediction_runs"] = sorted({p.get("experiment_id", "legacy") for p in preds.values()})
     sc["context"] = events
@@ -210,36 +206,61 @@ def score(manifest, path, baseline, arch, trace):
         canon_cer=sum(formulas) / len(formulas) if formulas else None,
     )
     sc["at_limit"] = sum(p["at_limit"] for p in preds.values())
-    save(path.with_suffix(".score.json"), sc)
+    if not archive_only:
+        save(path.with_suffix(".score.json"), sc)
     return sc
 
 
-def summarize(cfg, matrix, suites, count, root, trace):
-    scoring.compute_teds = lru_cache(maxsize=8192)(scoring.compute_teds)
-    results = []
+def summarize(cfg, matrix, suites, count, root, trace, folder, *, existing=None):
+    if not hasattr(scoring.compute_teds, "cache_info"):
+        scoring.compute_teds = lru_cache(maxsize=8192)(scoring.compute_teds)
+    results, tasks, suite_totals = [], [], []
     for dest, manifest in suites:
+        suite = str(dest.relative_to(root))
+        sample_ratio = cfg["suites"][dest.relative_to(root).parts[0]]["ratio"]
         rows = read_rows(manifest)
         n_groups = len({row["group_id"] for row in rows})
         for name, methods in matrix.items():
-            folder = dest / name
-            paths = {m: merge(folder, m, rows, count) for m in methods}
+            model_dir = dest / name
+            if existing is None:
+                paths = {m: merge(model_dir, m, rows, count) for m in methods}
+            else:
+                paths = {m: model_dir / f"{m}.jsonl" for m in methods}
             for method, path in paths.items():
                 base = paths["baseline"] if method != "baseline" else None
-                sc = score(manifest, path, base, cfg["models"][name]["arch"], trace)
+                sc = score(
+                    manifest,
+                    path,
+                    base,
+                    cfg["models"][name]["arch"],
+                    trace,
+                    rows,
+                    archive_only=existing is not None,
+                )
+                if existing is not None and existing[suite, name, method] != sc["prediction_runs"]:
+                    raise ValueError(
+                        f"Prediction runs no longer match the archived summary: {path}"
+                    )
+                labels = dict(
+                    **trace, suite=suite, model=name, method=method, sample_ratio=sample_ratio
+                )
+                for dataset, metrics in sc["by_dataset"].items():
+                    results.append(dict(**labels, dataset=dataset, **metrics))
+                tasks.extend(dict(**labels, **item) for item in sc["by_task"])
                 q1 = sc["Q1_faithful"]["total"]
                 q2 = sc["Q2_normal_clear"]["total"]
                 q3 = sc["Q3_degraded_normal"]["total"]
                 tbl = sc["Q_table_teds"]["total"]
                 speed = sc["Q4_efficiency"]
-                results.append(
+                suite_totals.append(
                     dict(
                         **trace,
                         prediction_runs=",".join(sc["prediction_runs"]),
-                        suite=str(dest.relative_to(root)),
+                        suite=suite,
                         model=name,
                         method=method,
                         n=len(rows),
-                        sample_ratio=cfg["suites"][dest.relative_to(root).parts[0]]["ratio"],
+                        sample_ratio=sample_ratio,
                         sample_groups=n_groups,
                         spans=q1["spans"],
                         recall=q1["faithful_recall"] if q1["spans"] else None,
@@ -259,28 +280,8 @@ def summarize(cfg, matrix, suites, count, root, trace):
                         ratio=speed["latency_ratio_vs_base"] if base else 1.0,
                     )
                 )
-    with (root / "summary.csv").open("w", newline="", encoding="utf8") as f:
-        writer = csv.DictWriter(f, fieldnames=results[0])
-        writer.writeheader()
-        writer.writerows(results)
-    visible = [k for k in results[0] if k not in trace and k != "prediction_runs"]
-    lines = [
-        f"Experiment `{trace['experiment_id']}` · YAML SHA-256 `{trace['config_sha256']}`",
-        "",
-        "| " + " | ".join(visible) + " |",
-        "|" + "---|" * len(visible),
-    ]
-    for r in results:
-        lines.append(
-            "| "
-            + " | ".join(
-                "-" if v is None else str(round(v, 5)) if isinstance(v, float) else str(v)
-                for v in (r[k] for k in visible)
-            )
-            + " |"
-        )
-    (root / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf8")
-    print(f"{len(results)} comparisons saved in {root}/summary.csv and summary.md")
+    write_reports(folder, trace, results, tasks, suite_totals)
+    print(f"{len(results)} dataset comparisons saved in {folder}/summary.csv and summary.md")
 
 
 def add_adapters(cfg, matrix, lora_root):
@@ -437,9 +438,9 @@ def execute(cfg, args, record, folder):
                     process.terminate()
                     process.join()
     root = args.output_root or Path(cfg["output_root"])
-    summarize(cfg, matrix, suites, len(gpus), root, provenance(record))
-    for filename in ("summary.csv", "summary.md"):
-        shutil.copyfile(root / filename, folder / filename)
+    summarize(cfg, matrix, suites, len(gpus), root, provenance(record), folder)
+    for filename in REPORTS:
+        shutil.copyfile(folder / filename, root / filename)
 
 
 if __name__ == "__main__":

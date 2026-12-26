@@ -74,7 +74,10 @@ python scripts/run_matrix.py --dataset-config configs/datasets/server_example.ya
 | `experiments/<id>/resolved.yaml` | 展开环境变量和命令行覆盖项后的配置。评测包含最终模型与方法矩阵。阶段、标签与启动命令见同目录记录。 |
 | `experiments/<id>/experiment.json` | 命令、工作区状态、依赖版本、路径、源清单与所选清单 SHA-256、实际组数及按任务和来源的条数。失败或键盘中断会记录原因。 |
 | `experiments/<id>/report.md` | 适合直接查看的运行报告，含汇总指标或训练最后一步指标。 |
-| `experiments/<id>/summary.csv`、`summary.md` | 每次评分归档的结果。输出根目录的同名文件仅反映最近一次评分。 |
+| `experiments/<id>/summary.csv`、`summary.md` | 每次评分归档的[分数据集结果](DEV_MATRIX.md#分数据集查看结果)。输出根目录的同名文件仅反映最近一次评分。 |
+| `experiments/<id>/datasets/` | 按套件和数据集拆开的 Markdown 与 CSV。 |
+| `experiments/<id>/by_task.csv`、`suite_summary.csv` | 原始来源与任务明细、兼容旧格式的套件总表。 |
+| `reports/<id>/` | [从已有预测补表](DEV_MATRIX.md#只用已有预测补表)时的独立输出目录，保留原实验编号。 |
 | `<套件与抽样子目录>/manifest.jsonl` | 实际使用的样本。位置见 `experiment.json` 的 `datasets.<套件>.output`。模型目录含缓存校验用的 `run.json`、逐样本预测和 `.score.json`。 |
 
 在 CSV 中找 `experiment_id` 和 `config_sha256`，对应本次评分的归档目录和 YAML 文件摘要。`config_path` 是当时的绝对路径。移动结果目录后按编号查找。`sample_ratio` 为请求的抽样比例，`sample_groups` 和 `n` 是实际组数和条数，原有 `ratio` 是相对基线的耗时倍数。
