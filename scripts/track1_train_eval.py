@@ -1,0 +1,1228 @@
+#!/usr/bin/env python3
+"""Track 1: Mechanistic-Guided Hard-Density Counterfactual LoRA Calibration (1.00x Inference).
+
+Self-contained, server-ready training and large-scale evaluation pipeline for Track 1.
+Supports:
+  - Multi-architecture VLM backbones: PaddleOCR-VL-1.8 / 1.6, OvisOCR3 (Qwen3.5 Hybrid),
+    and OXR-1.0 (Qwen3), resolving LLM decoder layers dynamically at runtime.
+  - Strict split isolation: zero target-word overlap with CHAOS-Bench held-out splits;
+    real anchors strictly drawn from `full_train_pool.jsonl`.
+  - All primary arms and scientific ablations via `--arms`:
+      baseline       : Frozen base model (reusable via `--baseline-json`)
+      hard_targeted  : Circuit-targeted mid-late attention layers (hard 11-14px dense blocks)
+      hard_full      : All LLM self-attention layers (hard 11-14px dense blocks)
+      hard_early     : Early-layer control matching targeted layer count
+      hard_random    : Random-layer control matching targeted layer count
+      hard_no_kl     : KL-anchor ablation (`kl_weight=0`)
+      easy_full      : Difficulty ablation (18-24px easy 2-sentence paragraphs)
+  - Evaluation modes:
+      --eval-mode pilot : 100 CHAOS + 180 server_vis + 80 OmniDoc + 80 Real5 (fast sanity)
+      --eval-mode full  : ALL 2,517 blocks of full_paddle_eval.jsonl + server_vis.jsonl,
+                          with automatic per-sample resumable JSONL checkpointing.
+  - 1.00x native greedy inference after `merge_and_unload()`; base weights stay frozen on disk.
+"""
+
+from __future__ import annotations
+
+from argparse import ArgumentParser
+import difflib
+import gc
+import io
+import json
+import os
+from pathlib import Path
+import random
+import re
+import sys
+import textwrap
+import time
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import torch
+import torch.nn.functional as F
+from transformers import AutoModelForImageTextToText, AutoProcessor, get_cosine_schedule_with_warmup
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from ocr_mech.metrics.table_teds import compute_teds
+
+
+# ---------------------------------------------------------------------------
+# 1. Counterfactual Word Bank & Templates (Filtered Against Eval Words at Runtime)
+# ---------------------------------------------------------------------------
+
+EN_WORD_BANK = [
+    ("algorithm", "algorithn"), ("temperature", "tenperature"), ("environment", "enviromment"),
+    ("document", "docunent"), ("parameter", "paraneter"), ("experiment", "experinent"),
+    ("framework", "franework"), ("mechanism", "nechanism"), ("distribution", "distributiom"),
+    ("representation", "representatiom"), ("architecture", "architeoture"), ("optimization", "optinization"),
+    ("evaluation", "evaluatiom"), ("benchmark", "benchwark"), ("prediction", "predictiom"),
+    ("resolution", "resolutiom"), ("comparison", "conparison"), ("computation", "conputation"),
+    ("collection", "collectiom"), ("production", "productiom"), ("connection", "connectiom"),
+    ("foundation", "foundatiom"), ("generation", "generatiom"), ("translation", "translatiom"),
+    ("interaction", "interactiom"), ("information", "informatiom"), ("application", "applicatiom"),
+    ("observation", "observatiom"), ("explanation", "explanatiom"), ("description", "descriptiom"),
+    ("calibration", "calibratiom"), ("measurement", "neasurement"), ("development", "developnent"),
+    ("performance", "perfornance"), ("consequence", "conseguence"), ("difference", "differemce"),
+    ("conference", "conferemce"), ("preference", "preferemce"), ("experience", "experiemce"),
+    ("importance", "inportance"), ("resistance", "resistamce"), ("assistance", "assistamce"),
+    ("acceptance", "acceptamce"), ("compliance", "conpliance"), ("department", "departnent"),
+    ("instrument", "instrunent"), ("government", "governnent"), ("management", "nanagement"),
+    ("assignment", "assignnent"), ("adjustment", "adjustnent"), ("commitment", "connitment"),
+    ("settlement", "settlenent"), ("investment", "investnent"), ("employment", "enployment"),
+    ("equipment", "equipnent"), ("treatment", "treatnent"), ("statement", "statenent"),
+    ("agreement", "agreenent"), ("component", "conponent"), ("continent", "contiment"),
+    ("permanent", "pernanent"), ("prominent", "proninent"), ("sentiment", "sentinent"),
+    ("criterion", "criteriom"), ("dimension", "dimensiom"), ("extension", "extensiom"),
+    ("expansion", "expansiom"), ("precision", "precisiom"), ("provision", "provisiom"),
+    ("selection", "selectiom"), ("reduction", "reductiom"), ("direction", "directiom"),
+    ("condition", "conditiom"), ("tradition", "traditiom"), ("situation", "situatiom"),
+    ("variation", "variatiom"), ("operation", "operatiom"), ("formation", "formatiom"),
+    ("attention", "attentiom"), ("retention", "retentiom"), ("intention", "intentiom"),
+    ("invention", "inventiom"), ("exception", "exceptiom"), ("reception", "receptiom"),
+    ("detection", "detectiom"), ("execution", "executiom"), ("evolution", "evolutiom"),
+    ("structure", "struoture"), ("procedure", "prooedure"), ("signature", "signsture"),
+    ("threshold", "threshcld"), ("principle", "prinoiple"), ("technique", "teohnique"),
+    ("objective", "objeotive"), ("effective", "effeotive"), ("selective", "seleotive"),
+    ("collective", "oollective"), ("perspective", "perspeotive"), ("narrative", "narretive"),
+    ("attribute", "attrihute"), ("institute", "institnte"), ("prototype", "protctype"),
+    ("landscape", "landsoape"), ("blueprint", "blueprimt"), ("histogram", "histogran"),
+    ("paragraph", "paragraqh"), ("catalogue", "oatalogue"), ("knowledge", "knovledge"),
+    ("character", "charaoter"), ("processor", "prooessor"), ("indicator", "indioator"),
+    ("regulator", "regnlator"), ("generator", "genorator"), ("conductor", "conduotor"),
+    ("inspector", "inspeotor"), ("community", "connunity"), ("authority", "authcrity"),
+    ("stability", "stahility"), ("intensity", "intemsity"), ("frequency", "freguency"),
+    ("chemistry", "chenistry"), ("machinery", "maohinery"), ("discovery", "disoovery"),
+    ("territory", "terricory"), ("directory", "direotory"), ("inventory", "invemtory"),
+    ("boundary", "boumdary"), ("category", "oategory"), ("strategy", "strotegy"),
+    ("interval", "intervel"), ("protocol", "protoool"), ("terminal", "terninal"),
+    ("material", "naterial"), ("standard", "stamdart"), ("abstract", "abstraot"),
+    ("contract", "oontract"), ("artifact", "artifaot"), ("spectrum", "speotrum"),
+    ("platform", "platforn"), ("workflow", "workflov"), ("database", "datahase"),
+    ("metadata", "netadata"), ("pipeline", "pipelime"), ("baseline", "baselime"),
+    ("sequence", "seguence"), ("instance", "instamce"), ("distance", "distamce"),
+    ("evidence", "evidemce"), ("sequence", "sequemce"), ("gradient", "gradiemt"),
+    ("residual", "residuol"), ("manifold", "manifcld"), ("topology", "topolcgy"),
+    ("symmetry", "synmetry"), ("velocity", "velooity"), ("capacity", "capaoity"),
+    ("priority", "pricrity"), ("majority", "najority"), ("minority", "ninority"),
+]
+
+DENSE_TEMPLATES = [
+    (
+        "In Section 4.2, we evaluate the {w1} across multiple baseline configurations under standard "
+        "experimental protocols. Previous analyses indicate that small variations in the observed data "
+        "can alter the final distribution significantly. During the second pass, the {w2} remains "
+        "consistent with the recorded measurements reported in Table 3 and Appendix B."
+    ),
+    (
+        "Recent empirical studies examine how each {w1} interacts with noisy acquisition pipelines "
+        "across diverse document collections. Although standard preprocessing stabilizes global layout "
+        "alignment, local ambiguity persists near dense boundaries. Consequently, verifying the {w2} "
+        "directly from pixel evidence is essential before aggregating downstream statistics."
+    ),
+    (
+        "To isolate confounding factors, we first measure the {w1} using a fixed evaluation protocol "
+        "without altering the underlying encoder weights. Independent replications confirm that minor "
+        "shifts in typography or line spacing rarely affect coarse structure. Nevertheless, when the "
+        "same {w2} reappears in the closing remark, autoregressive decoders often over-regularize it."
+    ),
+    (
+        "Table 2 summarizes the primary {w1} observed across twelve held-out validation splits from "
+        "technical publications and archival scans. Every entry was audited independently to ensure "
+        "exact character-level fidelity under low resolution. In the subsequent paragraph, the {w2} "
+        "illustrates why local visual support must override high-frequency lexical expectations."
+    ),
+]
+
+EASY_TEMPLATES = [
+    "In this section, we first inspect the {w1} in detail. Later, the {w2} appears again in the summary.",
+    "The initial report mentions {w1} as a reference point. In the final line, the {w2} is listed verbatim.",
+    "During review, the term {w1} was checked carefully. Subsequently, the {w2} remained visible on page two.",
+    "Our analysis begins with {w1} under standard lighting. At the end, the {w2} is printed without edits.",
+]
+
+ZH_PAIRS = [
+    ("这份技术报告详细记录了实验参数的配置过程。", "这份技术报告详细记录了实验参數的配置过程。", "参数", "参數"),
+    ("系统在凌晨三点完成了全量数据的备份任务。", "系统在凌晨三点完成了全量数据的背份任务。", "备份", "背份"),
+    ("请务必核对发票抬头以及收款账户的完整信息。", "请务必核对发票抬头以及收款账尸的完整信息。", "账户", "账尸"),
+    ("本次评测覆盖了印刷体文档与复杂表格场景。", "本次评测覆盖了印刷体文档与复杂表各场景。", "表格", "表各"),
+    ("研究人员对视觉特征与语言先验进行了定量分析。", "研究人员对视觉特征与语言先检进行了定量分析。", "先验", "先检"),
+    ("该协议明确规定了双方在交付阶段的违约责任。", "该协议明确规定了双方在交付阶段的违约贵任。", "责任", "贵任"),
+    ("我们在标准测试集上统计了字符级编辑距离指标。", "我们在标准测试集上统计了字符级编辑距禽指标。", "距离", "距禽"),
+    ("项目组按计划完成了第三季度的里程碑验收。", "项目组按计划完成了第三季度的里程碑验改。", "验收", "验改"),
+    ("会议纪要应当忠实反映现场讨论的原始表述。", "会议纪要应当忠实反映现场讨论的原始表术。", "表述", "表术"),
+    ("档案数字化流程要求保留原始纸面上的每一个字符。", "档案数字化流程要求保留原始纸面上的每一个字付。", "字符", "字付"),
+    ("模型在低分辨率扫描件上容易受上下文干扰。", "模型在低分辨率扫描件上容易受上下文干拢。", "干扰", "干拢"),
+    ("审核人员发现原始凭证中存在一处明显的拼写差异。", "审核人员发现原始凭证中存在一处明显的拼写差昇。", "差异", "差昇"),
+    ("算法优化的重点在于降低推理延迟与显存占用。", "算法优化的重点在于降低推理延迟与显存战用。", "占用", "战用"),
+    ("实验结果表明局部视觉证据可以纠正先验偏差。", "实验结果表明局部视觉证据可以纠正先验扁差。", "偏差", "扁差"),
+    ("该条款适用于合同签署后的所有补充附件。", "该条款适用于合同签署后的所有补充附伴。", "附件", "附伴"),
+    ("请按照附件清单逐项核查设备编号与序列号。", "请按照附件清单逐项核查设备编号与序例号。", "序列", "序例"),
+    ("工程团队对分布式训练框架进行了稳定性压测。", "工程团队对分布式训练框架进行了稳定性压侧。", "压测", "压侧"),
+    ("历史记录显示该设备曾在去年冬季发生过短暂故障。", "历史记录显示该设备曾在去年冬季发生过短暂故樟。", "故障", "故樟"),
+    ("新版规范对公式排版与标点符号提出了明确要求。", "新版规范对公式排版与标点符号提出了明确要术。", "要求", "要术"),
+    ("本次调研收集了来自十二所高校的公开样本数据。", "本次调研收集了来自十二所高校的公开样木数据。", "样本", "样木"),
+    ("系统日志完整记录了每次请求的时间戳与返回状态。", "系统日志完整记录了每次请求的时间戳与返回壮态。", "状态", "壮态"),
+    ("对比实验验证了轻量级适配模块在多模型上的泛化性。", "对比实验验证了轻量级适配模块在多模型上的泛华性。", "泛化", "泛华"),
+    ("该方案无需修改推理流程即可保持原生吞吐速度。", "该方案无需修改推理流程即可保持原生吞肚速度。", "吞吐", "吞肚"),
+    ("在真实拍摄场景下光照不均会加剧局部识别歧义。", "在真实拍摄场景下光照不均会加剧局部识别歧议。", "歧义", "歧议"),
+    ("财务报表附注说明了本年度研发费用的归集口径。", "财务报表附注说明了本年度研发费用的归集口经。", "口径", "口经"),
+    ("请保留原始文本中的所有专有名词与特殊缩写。", "请保留原始文本中的所有专有名词与特殊缩与。", "缩写", "缩与"),
+    ("检测模块负责定位页面中的段落标题与孤立公式。", "检测模块负责定位页面中的段落标题与孤立公试。", "公式", "公试"),
+    ("数据清洗阶段严格剔除了与评测集重叠的文档编号。", "数据清洗阶段严格剔除了与评测集重叠的文档编亏。", "编号", "编亏"),
+    ("跨架构实验覆盖了混合注意力与标准解码器模型。", "跨架构实验覆盖了混合注意力与标准解码器模刑。", "模型", "模刑"),
+    ("最终结论基于未见过的盲测集统计结果得出。", "最终结论基于未见过的盲测集统计结果得岀。", "得出", "得岀"),
+]
+
+
+# ---------------------------------------------------------------------------
+# 2. Cross-Platform Font Auto-Discovery & Rendering
+# ---------------------------------------------------------------------------
+
+def discover_fonts(extra_font_dir: Path | None = None) -> tuple[list[str], str | None]:
+    en_candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSerif.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/usr/share/fonts/truetype/ubuntu/UbuntuSans[wdth,wght].ttf",
+        "/usr/share/fonts/dejavu/DejaVuSerif.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    ]
+    zh_candidates = [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        "/mnt/c/Windows/Fonts/msyh.ttc",
+        "/mnt/c/Windows/Fonts/simsun.ttc",
+    ]
+    en_fonts = [p for p in en_candidates if Path(p).exists()]
+    zh_font = next((p for p in zh_candidates if Path(p).exists()), None)
+
+    search_roots = []
+    if extra_font_dir and extra_font_dir.exists():
+        search_roots.append(extra_font_dir)
+    if not en_fonts or zh_font is None:
+        for d in (Path("/usr/share/fonts"), Path("/usr/local/share/fonts")):
+            if d.exists():
+                search_roots.append(d)
+
+    for root in search_roots:
+        for p in sorted(root.rglob("*")):
+            if p.suffix.lower() not in (".ttf", ".otf", ".ttc"):
+                continue
+            low = p.name.lower()
+            if zh_font is None and any(k in low for k in ("cjk", "noto", "wqy", "simsun", "msyh", "han", "droidsansfallback")):
+                if any(k in low for k in ("cjk", "wqy", "simsun", "msyh", "han", "sc", "fallback")):
+                    zh_font = str(p)
+            if len(en_fonts) < 4 and any(k in low for k in ("dejavu", "liberation", "nimbus", "free", "ubuntu", "arial", "times")):
+                if "bold" not in low and "italic" not in low and str(p) not in en_fonts:
+                    en_fonts.append(str(p))
+
+    if not en_fonts:
+        raise RuntimeError(
+            "No Latin TrueType/OpenType fonts found! Install `fonts-dejavu-core` or pass --font-dir."
+        )
+    return en_fonts, zh_font
+
+
+def render_block(
+    text: str,
+    font_path: str,
+    font_size: int,
+    wrap_width: int,
+    rng: random.Random,
+    degrade: bool,
+) -> Image.Image:
+    font = ImageFont.truetype(font_path, font_size)
+    lines = textwrap.wrap(text, width=wrap_width) if wrap_width > 0 else [text]
+    pad = rng.randint(6, 12)
+    lh = max(font_size + 2, int(font_size * rng.uniform(1.16, 1.28)))
+    dummy = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    w = max(int(dummy.textlength(ln, font=font)) for ln in lines) + 2 * pad
+    h = lh * len(lines) + 2 * pad
+    bg = rng.randint(245, 255)
+    fg = rng.randint(10, 40)
+    img = Image.new("RGB", (max(w, 80), max(h, 36)), (bg, bg, bg))
+    draw = ImageDraw.Draw(img)
+    for li, ln in enumerate(lines):
+        draw.text((pad, pad + li * lh), ln, fill=(fg, fg, fg), font=font)
+    if degrade:
+        if rng.random() < 0.5:
+            img = img.filter(ImageFilter.GaussianBlur(radius=rng.uniform(0.35, 0.75)))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=rng.randint(55, 85))
+        buf.seek(0)
+        img = Image.open(buf).convert("RGB")
+    return img
+
+
+def degrade_real(img: Image.Image, rng: random.Random) -> Image.Image:
+    out = img
+    if rng.random() < 0.55:
+        out = out.filter(ImageFilter.GaussianBlur(radius=rng.uniform(0.35, 0.85)))
+    if rng.random() < 0.50:
+        w, h = out.size
+        sc = rng.uniform(0.75, 0.92)
+        out = out.resize((max(32, int(w * sc)), max(20, int(h * sc))), Image.Resampling.BILINEAR)
+        out = out.resize((w, h), Image.Resampling.BICUBIC)
+    buf = io.BytesIO()
+    out.save(buf, format="JPEG", quality=rng.randint(55, 85))
+    buf.seek(0)
+    return Image.open(buf).convert("RGB")
+
+
+# ---------------------------------------------------------------------------
+# 3. Leak-Free Data Preparation & Split Management
+# ---------------------------------------------------------------------------
+
+def select_eval_suites(bench_root: Path, eval_mode: str = "pilot", seed: int = 20261228):
+    rng = random.Random(seed)
+    full_eval_path = bench_root / "full_suite/full_paddle_eval.jsonl"
+    if not full_eval_path.exists():
+        raise FileNotFoundError(f"Missing evaluation manifest: {full_eval_path}")
+    full_eval = [
+        json.loads(l)
+        for l in full_eval_path.read_text(encoding="utf-8").splitlines()
+        if l.strip()
+    ]
+
+    server_vis_path = bench_root / "public_mini/server_vis.jsonl"
+    server_vis = (
+        [json.loads(l) for l in server_vis_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        if server_vis_path.exists()
+        else []
+    )
+
+    # Forbid EVERY CHAOS target/prior word across the ENTIRE full_paddle_eval.jsonl!
+    forbidden: set[str] = set()
+    for r in full_eval:
+        if r.get("source") == "chaos_bench_block":
+            for sp in r.get("spans", []):
+                for k in ("visible", "prior"):
+                    if sp.get(k):
+                        forbidden.add(sp[k].lower())
+
+    if eval_mode == "pilot":
+        def take(src: str, task: str, k: int):
+            sub = [r for r in full_eval if r.get("source") == src and r.get("task") == task]
+            rng.shuffle(sub)
+            return sub[:k]
+
+        suites = {
+            "chaos": take("chaos_bench_block", "text", 100),
+            "server_vis": server_vis,
+            "omnidoc_clear": (
+                take("omnidocbench_block", "text", 40)
+                + take("omnidocbench_block", "formula", 20)
+                + take("omnidocbench_block", "table", 20)
+            ),
+            "real5_degraded": (
+                take("real5_omnidocbench_block", "text", 40)
+                + take("real5_omnidocbench_block", "formula", 20)
+                + take("real5_omnidocbench_block", "table", 20)
+            ),
+        }
+    elif eval_mode == "full":
+        suites = {
+            "chaos": [r for r in full_eval if r.get("source") == "chaos_bench_block"],
+            "viscgec_full": [r for r in full_eval if r.get("source") == "viscgec"],
+            "server_vis": server_vis,
+            "omnidoc_clear": [r for r in full_eval if r.get("source") == "omnidocbench_block"],
+            "real5_degraded": [r for r in full_eval if r.get("source") == "real5_omnidocbench_block"],
+        }
+    else:
+        raise ValueError(f"Unknown eval_mode: {eval_mode}")
+
+    return suites, forbidden
+
+
+def build_training_dataset(
+    bench_root: Path,
+    forbidden: set[str],
+    en_fonts: list[str],
+    zh_font: str | None,
+    difficulty: str = "hard",
+    n_en_pairs: int = 90,
+    n_real_anchor: int = 180,
+    seed: int = 20261228,
+) -> list[dict]:
+    rng = random.Random(seed + 101)
+    clean_bank = []
+    seen = set()
+    for o, x in EN_WORD_BANK:
+        if o.lower() in forbidden or x.lower() in forbidden or o.lower() in seen:
+            continue
+        seen.add(o.lower())
+        clean_bank.append((o, x))
+    rng.shuffle(clean_bank)
+    clean_bank = clean_bank[:n_en_pairs]
+
+    records: list[dict] = []
+    templates = DENSE_TEMPLATES if difficulty == "hard" else EASY_TEMPLATES
+    for idx, (o, x) in enumerate(clean_bank):
+        tmpl = templates[idx % len(templates)]
+        for case, (w1, w2) in (("OO", (o, o)), ("OX", (o, x)), ("XO", (x, o)), ("XX", (x, x))):
+            txt = tmpl.format(w1=w1, w2=w2)
+            records.append(
+                dict(
+                    kind="cf_en",
+                    case=case,
+                    gt=txt,
+                    focus_words=[w1, w2],
+                    task="text",
+                    font=en_fonts[(idx + hash(case)) % len(en_fonts)],
+                    font_size=rng.choice([11, 12, 13, 14]) if difficulty == "hard" else rng.randint(18, 24),
+                    wrap_width=rng.randint(64, 78) if difficulty == "hard" else rng.randint(44, 58),
+                    degrade=(rng.random() < (0.35 if difficulty == "hard" else 0.25)),
+                )
+            )
+
+    if zh_font:
+        for s_o, s_x, w_o, w_x in ZH_PAIRS:
+            for case, txt, fw in (("O", s_o, w_o), ("X", s_x, w_x)):
+                records.append(
+                    dict(
+                        kind="cf_zh",
+                        case=case,
+                        gt=txt,
+                        focus_words=[fw],
+                        task="text",
+                        font=zh_font,
+                        font_size=rng.choice([13, 14, 16]) if difficulty == "hard" else rng.randint(22, 30),
+                        wrap_width=0,
+                        degrade=(rng.random() < 0.35),
+                    )
+                )
+    else:
+        print("[WARN] No CJK font found; skipping synthetic Chinese BPE pairs.", flush=True)
+
+    pool_path = bench_root / "full_suite/full_train_pool.jsonl"
+    if pool_path.exists() and n_real_anchor > 0:
+        pool = [json.loads(l) for l in pool_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        omni_pool = [r for r in pool if r.get("source") == "omnidocbench" and r.get("gt")]
+        vis_norm = [r for r in pool if r.get("source") == "viscgec" and r.get("quadrant") == "Q3_degraded_normal" and r.get("gt")]
+        vis_faith = [r for r in pool if r.get("source") == "viscgec" and r.get("quadrant") == "Q1_faithful" and r.get("gt")]
+        rng.shuffle(omni_pool)
+        rng.shuffle(vis_norm)
+        rng.shuffle(vis_faith)
+
+        n_omni = n_real_anchor // 2
+        n_vnorm = n_real_anchor // 3
+        n_vfaith = n_real_anchor - n_omni - n_vnorm
+        for r in omni_pool[:n_omni] + vis_norm[:n_vnorm] + vis_faith[:n_vfaith]:
+            img_p = (bench_root / r["image"]).resolve()
+            if img_p.exists():
+                records.append(
+                    dict(
+                        kind="real_anchor",
+                        source=r.get("source"),
+                        quadrant=r.get("quadrant"),
+                        task=r.get("task") or "text",
+                        gt=r["gt"],
+                        prompt=r.get("prompt"),
+                        image_path=str(img_p),
+                        degrade=(r.get("source") == "omnidocbench" and rng.random() < 0.40),
+                    )
+                )
+    return records
+
+
+# ---------------------------------------------------------------------------
+# 4. Multi-Architecture Model Adapter (PaddleOCR-VL / OvisOCR3 / OXR-1.0)
+# ---------------------------------------------------------------------------
+
+def infer_arch(model_path: str, arch_arg: str) -> str:
+    if arch_arg != "auto":
+        return arch_arg
+    low = model_path.lower()
+    if "ovis" in low:
+        return "ovis"
+    if "oxr" in low:
+        return "oxr"
+    return "paddle"
+
+
+def resolve_model_path(model_path: str | None, arch: str) -> str:
+    if model_path:
+        return model_path
+    env_map = {
+        "paddle": ("OCR_MODEL_PADDLE18", "PaddlePaddle/PaddleOCR-VL-1.8"),
+        "ovis": ("OCR_MODEL_OVISOCR3", "AIDC-AI/OvisOCR3"),
+        "oxr": ("OCR_MODEL_OXR1", ""),
+    }
+    env_key, default = env_map.get(arch, ("OCR_MODEL_PADDLE18", ""))
+    val = os.environ.get(env_key, "").strip()
+    if val:
+        return val
+    if default:
+        return default
+    raise ValueError(f"Please pass --model-path or set ${env_key}")
+
+
+class VLMRunner:
+    """Unified wrapper across PaddleOCR-VL-1.8/1.6, OvisOCR3, and OXR-1.0."""
+
+    def __init__(self, model_path: str, arch: str, device: str = "cuda:0", longest_edge: int = 1003520):
+        self.model_path = model_path
+        self.arch = arch
+        self.device = device
+        self.longest_edge = longest_edge
+        self.prompts: dict[str, str] = {}
+        self.proc_kwargs: dict = {}
+
+        if arch == "oxr":
+            from ocr_mech.adapters.oxr import load_oxr
+
+            self.oxr = load_oxr(model_path, device=device, dtype=torch.bfloat16)
+            self.model = self.oxr.llm
+            self.tok = self.oxr.text_tokenizer
+            self.processor = None
+            self.prompts = {
+                "text": "Convert the document to markdown.",
+                "table": "Convert the document to markdown.",
+                "formula": "Convert the document to markdown.",
+                "document": "Convert the document to markdown.",
+            }
+        else:
+            local_only = Path(model_path).exists()
+            self.processor = AutoProcessor.from_pretrained(model_path, local_files_only=local_only)
+            self.tok = self.processor.tokenizer
+            self.model = AutoModelForImageTextToText.from_pretrained(
+                model_path,
+                local_files_only=local_only,
+                dtype=torch.bfloat16,
+                attn_implementation="sdpa",
+            ).to(device)
+            if arch == "paddle":
+                size = dict(self.processor.image_processor.size, longest_edge=longest_edge)
+                self.proc_kwargs = {"processor_kwargs": {"images_kwargs": {"size": size}}}
+                self.prompts = {
+                    "text": "OCR:",
+                    "table": "Table Recognition:",
+                    "formula": "Formula Recognition:",
+                    "document": "OCR:",
+                }
+            elif arch == "ovis":
+                for task, fname, fallback in (
+                    ("text", "plain_ocr", "Extract all visible text faithfully without correction."),
+                    ("table", "document_markdown", "Convert the table into HTML format faithfully."),
+                    ("formula", "formula_recognition", "Convert the formula into LaTeX format."),
+                ):
+                    pfile = Path(model_path) / "prompts" / f"{fname}.txt"
+                    self.prompts[task] = pfile.read_text(encoding="utf-8").strip() if pfile.exists() else fallback
+                self.prompts["document"] = self.prompts["table"]
+            else:
+                raise ValueError(f"Unsupported arch: {arch}")
+
+        for p in self.model.parameters():
+            p.requires_grad_(False)
+        self.model.eval()
+
+    def get_prompt(self, task: str, explicit_prompt: str | None = None) -> str:
+        if self.arch == "paddle" and explicit_prompt:
+            return explicit_prompt
+        return self.prompts.get(task, self.prompts.get("text", "OCR:"))
+
+    def discover_attn_layers(self) -> tuple[list[int], dict[int, list[str]]]:
+        """Dynamically find all LLM decoder layers that expose self_attn.{q,k,v,o}_proj."""
+        attn_projs = {"q_proj", "k_proj", "v_proj", "o_proj"}
+        by_layer: dict[int, list[str]] = {}
+        for name, _ in self.model.named_modules():
+            leaf = name.rsplit(".", 1)[-1]
+            if leaf not in attn_projs:
+                continue
+            if "visual" in name or "vision" in name:
+                continue
+            m = re.search(r"layers\.(\d+)\.self_attn\.", name)
+            if not m:
+                continue
+            li = int(m.group(1))
+            by_layer.setdefault(li, []).append(name)
+        layers = sorted(by_layer.keys())
+        if not layers:
+            raise RuntimeError(f"Could not find LLM self_attn layers in {self.model_path}")
+        return layers, by_layer
+
+    def resolve_arm_layers(
+        self,
+        arm_name: str,
+        explicit_target_layers: list[int] | None = None,
+        seed: int = 20261228,
+    ) -> list[int] | None:
+        all_layers, _ = self.discover_attn_layers()
+        if arm_name in ("hard_full", "hard_no_kl", "easy_full"):
+            return None  # all LLM self_attn layers
+
+        if explicit_target_layers:
+            targeted = [li for li in explicit_target_layers if li in all_layers]
+        elif self.arch == "paddle" and max(all_layers) == 17:
+            targeted = [12, 13, 14, 15, 16]
+        elif self.arch == "ovis":
+            # Full-attention layers in Qwen3.5 Hybrid are [3, 7, 11, 15, 19, 23]; pick late half
+            targeted = all_layers[len(all_layers) // 2 :]
+        elif self.arch == "oxr" and max(all_layers) == 27:
+            targeted = [19, 20, 21, 22, 23, 24, 25, 26]
+        else:
+            # Generic fallback: ~30% mid-late layers [0.60 .. 0.92]
+            n = len(all_layers)
+            lo = int(round(0.60 * n))
+            hi = max(lo + 1, int(round(0.92 * n)))
+            targeted = all_layers[lo:hi]
+
+        if arm_name == "hard_targeted":
+            return targeted
+        if arm_name == "hard_early":
+            return all_layers[: len(targeted)]
+        if arm_name == "hard_random":
+            rng = random.Random(seed + 777)
+            return sorted(rng.sample(all_layers, len(targeted)))
+        raise ValueError(f"Unknown training arm: {arm_name}")
+
+    def attach_lora(self, layer_subset: list[int] | None, lora_r: int = 16):
+        from peft import LoraConfig, get_peft_model
+
+        all_layers, by_layer = self.discover_attn_layers()
+        chosen_layers = all_layers if layer_subset is None else sorted(set(layer_subset) & set(all_layers))
+        targets = [m for li in chosen_layers for m in by_layer[li]]
+        if not targets:
+            raise RuntimeError(f"No LoRA target modules matched layers={layer_subset}")
+
+        lora_cfg = LoraConfig(
+            r=lora_r,
+            lora_alpha=lora_r * 2,
+            lora_dropout=0.05,
+            target_modules=targets,
+            bias="none",
+            task_type="CAUSAL_LM",
+        )
+        peft_model = get_peft_model(self.model, lora_cfg)
+        self.model = peft_model
+        if self.arch == "oxr":
+            self.oxr.llm = peft_model
+        return chosen_layers, targets
+
+    def load_and_merge_adapter(self, adapter_dir: Path):
+        from peft import PeftModel
+
+        wrapped = PeftModel.from_pretrained(self.model, str(adapter_dir), is_trainable=False)
+        merged = wrapped.merge_and_unload().eval().requires_grad_(False)
+        self.model = merged
+        if self.arch == "oxr":
+            self.oxr.llm = merged
+
+    def merge_and_unload(self):
+        merged = self.model.merge_and_unload().eval().requires_grad_(False)
+        self.model = merged
+        if self.arch == "oxr":
+            self.oxr.llm = merged
+
+    def encode_train_example(self, img: Image.Image, prompt: str, gt_text: str):
+        """Return (forward_kwargs, prompt_len, full_ids_list) or None if too long."""
+        if self.arch == "oxr":
+            msgs = [{"role": "user", "content": [{"type": "image", "image": img}, {"type": "text", "text": prompt}]}]
+            p_ids, pixels, grid = self.oxr.preprocess_inputs(msgs)
+            p_ids = p_ids.to(self.device)
+            pixels = pixels.to(self.device, torch.bfloat16)
+            grid = grid.to(self.device)
+            vis_emb = self.oxr.merge_multimodal(p_ids, pixels, grid)
+            resp_ids = self.tok.encode(gt_text, add_special_tokens=False)
+            if self.tok.eos_token_id is not None:
+                resp_ids = resp_ids + [self.tok.eos_token_id]
+            prompt_len = vis_emb.size(1)
+            if len(resp_ids) <= 1 or prompt_len + len(resp_ids) > 1400:
+                return None
+            resp_t = torch.tensor([resp_ids], device=self.device, dtype=torch.long)
+            emb_layer = self.model.get_input_embeddings()
+            full_emb = torch.cat([vis_emb, emb_layer(resp_t)], dim=1)
+            pos = torch.arange(full_emb.size(1), device=self.device).unsqueeze(0)
+            attn_m = torch.ones((1, full_emb.size(1)), device=self.device, dtype=torch.long)
+            fwd = dict(inputs_embeds=full_emb, position_ids=pos, attention_mask=attn_m)
+            full_ids = [0] * prompt_len + resp_ids
+            return fwd, prompt_len, full_ids, resp_t
+
+        msgs_p = [{"role": "user", "content": [{"type": "image", "image": img}, {"type": "text", "text": prompt}]}]
+        msgs_f = msgs_p + [{"role": "assistant", "content": [{"type": "text", "text": gt_text}]}]
+        p_batch = self.processor.apply_chat_template(
+            msgs_p, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt",
+            **self.proc_kwargs,
+        )
+        f_batch = self.processor.apply_chat_template(
+            msgs_f, tokenize=True, add_generation_prompt=False, return_dict=True, return_tensors="pt",
+            **self.proc_kwargs,
+        ).to(self.device)
+        prompt_len = p_batch["input_ids"].size(1)
+        full_ids = f_batch["input_ids"][0].tolist()
+        if len(full_ids) <= prompt_len + 1 or len(full_ids) > 1400:
+            return None
+        resp_t = f_batch["input_ids"][:, prompt_len:]
+        return f_batch, prompt_len, full_ids, resp_t
+
+    @torch.inference_mode()
+    def generate_one(self, img: Image.Image, prompt: str, max_new: int) -> str:
+        if self.arch == "oxr":
+            msgs = [{"role": "user", "content": [{"type": "image", "image": img}, {"type": "text", "text": prompt}]}]
+            p_ids, pixels, grid = self.oxr.preprocess_inputs(msgs)
+            vis_emb = self.oxr.merge_multimodal(
+                p_ids.to(self.device), pixels.to(self.device, torch.bfloat16), grid.to(self.device)
+            )
+            attn_m = torch.ones((1, vis_emb.size(1)), device=self.device, dtype=torch.long)
+            out = self.model.generate(
+                inputs_embeds=vis_emb,
+                attention_mask=attn_m,
+                max_new_tokens=max_new,
+                do_sample=False,
+                use_cache=True,
+                pad_token_id=self.tok.eos_token_id,
+            )
+            return self.tok.decode(out[0], skip_special_tokens=True)
+
+        msgs = [{"role": "user", "content": [{"type": "image", "image": img}, {"type": "text", "text": prompt}]}]
+        batch = self.processor.apply_chat_template(
+            msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt",
+            **self.proc_kwargs,
+        ).to(self.device)
+        start = batch["input_ids"].size(1)
+        out = self.model.generate(**batch, max_new_tokens=max_new, do_sample=False, use_cache=True)
+        return self.processor.decode(out[0, start:], skip_special_tokens=True)
+
+
+# ---------------------------------------------------------------------------
+# 5. Token Weighting & Training Loop
+# ---------------------------------------------------------------------------
+
+def token_weight_mask(
+    tok,
+    resp_ids: list[int],
+    focus_words: list[str],
+    focus_weight: float = 8.0,
+) -> list[float]:
+    weights = [1.0] * len(resp_ids)
+    if not focus_words:
+        return weights
+    pieces = [tok.decode([tid], skip_special_tokens=True) for tid in resp_ids]
+    joined = "".join(pieces)
+    spans = []
+    cur = 0
+    for pc in pieces:
+        spans.append((cur, cur + len(pc)))
+        cur += len(pc)
+    for fw in set(focus_words):
+        if not fw:
+            continue
+        start = 0
+        while True:
+            pos = joined.find(fw, start)
+            if pos < 0:
+                break
+            end = pos + len(fw)
+            for ti, (ts, te) in enumerate(spans):
+                if te > pos and ts < end:
+                    weights[ti] = focus_weight
+            start = end
+    return weights
+
+
+def train_arm(
+    runner: VLMRunner,
+    arm_name: str,
+    train_records: list[dict],
+    out_dir: Path,
+    explicit_target_layers: list[int] | None = None,
+    epochs: int = 3,
+    lr: float = 2e-4,
+    lora_r: int = 16,
+    focus_weight: float = 8.0,
+    kl_weight: float = 0.3,
+    anchor_kl_weight: float = 0.8,
+    grad_accum: int = 8,
+    seed: int = 20261228,
+) -> dict:
+    t0 = time.time()
+    rng = random.Random(seed)
+    torch.manual_seed(seed)
+
+    layer_subset = runner.resolve_arm_layers(arm_name, explicit_target_layers, seed=seed)
+    chosen_layers, targets = runner.attach_lora(layer_subset, lora_r=lora_r)
+
+    use_kl = arm_name != "hard_no_kl"
+    eff_cf_kl = kl_weight if use_kl else 0.0
+    eff_anc_kl = anchor_kl_weight if use_kl else 0.0
+
+    trainable = sum(p.numel() for p in runner.model.parameters() if p.requires_grad)
+    total = sum(p.numel() for p in runner.model.parameters())
+    print(
+        f"\n[{arm_name}] arch={runner.arch} layers={chosen_layers} targets={len(targets)} | "
+        f"trainable={trainable:,}/{total:,} ({100.0 * trainable / total:.3f}%) | "
+        f"records={len(train_records)} x {epochs}ep | kl={use_kl}",
+        flush=True,
+    )
+
+    optimizer = torch.optim.AdamW(
+        [p for p in runner.model.parameters() if p.requires_grad], lr=lr, weight_decay=0.01
+    )
+    total_opt_steps = max(1, (len(train_records) * epochs + grad_accum - 1) // grad_accum)
+    scheduler = get_cosine_schedule_with_warmup(
+        optimizer, num_warmup_steps=max(5, int(total_opt_steps * 0.08)), num_training_steps=total_opt_steps
+    )
+
+    runner.model.train()
+    optimizer.zero_grad()
+    step, opt_step, skipped = 0, 0, 0
+    stats = {"focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": []}
+
+    for ep in range(1, epochs + 1):
+        order = list(train_records)
+        rng.shuffle(order)
+        for rec in order:
+            if rec["kind"] in ("cf_en", "cf_zh"):
+                img = render_block(
+                    rec["gt"], rec["font"], rec["font_size"], rec["wrap_width"], rng, rec["degrade"]
+                )
+            else:
+                with Image.open(rec["image_path"]) as im:
+                    img = im.convert("RGB")
+                if rec["degrade"]:
+                    img = degrade_real(img, rng)
+
+            prompt = runner.get_prompt(rec.get("task", "text"), rec.get("prompt"))
+            enc = runner.encode_train_example(img, prompt, rec["gt"])
+            if enc is None:
+                skipped += 1
+                continue
+            fwd_kwargs, prompt_len, full_ids, tgt = enc
+
+            if use_kl:
+                with torch.no_grad(), runner.model.disable_adapter():
+                    ref_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
+                    ref_lp = F.log_softmax(ref_logits, dim=-1)
+                    ref_p = ref_lp.exp()
+            else:
+                ref_lp, ref_p = None, None
+
+            stu_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
+            stu_lp = F.log_softmax(stu_logits, dim=-1)
+            ce_tok = F.nll_loss(stu_lp.reshape(-1, stu_lp.size(-1)), tgt.reshape(-1), reduction="none")
+            kl_tok = (
+                (ref_p * (ref_lp - stu_lp)).sum(dim=-1).reshape(-1)
+                if use_kl
+                else torch.zeros_like(ce_tok)
+            )
+
+            if rec["kind"] in ("cf_en", "cf_zh"):
+                w_list = token_weight_mask(
+                    runner.tok, full_ids[prompt_len:], rec.get("focus_words", []), focus_weight=focus_weight
+                )
+                w = torch.tensor(w_list, device=runner.device, dtype=torch.float32)
+                is_focus = w > 1.01
+                non_focus = (~is_focus).float()
+                ce_loss = (ce_tok * w).sum() / w.sum().clamp_min(1.0)
+                kl_loss = (kl_tok * non_focus).sum() / non_focus.sum().clamp_min(1.0)
+                loss = ce_loss + eff_cf_kl * kl_loss
+                if is_focus.any():
+                    stats["focus_ce"].append(float(ce_tok[is_focus].mean().detach()))
+                stats["cf_ce"].append(float(ce_loss.detach()))
+                stats["cf_kl"].append(float(kl_loss.detach()))
+            else:
+                loss = 0.25 * ce_tok.mean() + eff_anc_kl * kl_tok.mean()
+                stats["anc_kl"].append(float(kl_tok.mean().detach()))
+
+            (loss / grad_accum).backward()
+            step += 1
+            if step % grad_accum == 0:
+                torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
+                optimizer.step()
+                scheduler.step()
+                optimizer.zero_grad()
+                opt_step += 1
+                if opt_step % 30 == 0 or opt_step == 1:
+                    avg = lambda xs: sum(xs[-60:]) / max(len(xs[-60:]), 1)
+                    print(
+                        f"  [{arm_name}] ep={ep} opt={opt_step}/{total_opt_steps} ({time.time()-t0:.1f}s) | "
+                        f"focus_ce={avg(stats['focus_ce']):.3f} cf_ce={avg(stats['cf_ce']):.3f} "
+                        f"cf_kl={avg(stats['cf_kl']):.3f} anc_kl={avg(stats['anc_kl']):.3f} skip={skipped}",
+                        flush=True,
+                    )
+
+    if step % grad_accum != 0:
+        torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
+        optimizer.step()
+        optimizer.zero_grad()
+
+    adapter_dir = out_dir / arm_name / "adapter"
+    adapter_dir.mkdir(parents=True, exist_ok=True)
+    runner.model.save_pretrained(adapter_dir)
+    train_sec = round(time.time() - t0, 1)
+    print(f"[{arm_name}] Training done in {train_sec}s (skipped={skipped}) -> {adapter_dir}", flush=True)
+
+    runner.merge_and_unload()
+    del optimizer, scheduler
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    return dict(
+        arm=arm_name,
+        arch=runner.arch,
+        layers=chosen_layers,
+        trainable_params=trainable,
+        total_params=total,
+        trainable_pct=round(100.0 * trainable / total, 4),
+        train_sec=train_sec,
+        skipped=skipped,
+        adapter_dir=str(adapter_dir),
+    )
+
+
+# ---------------------------------------------------------------------------
+# 6. Metrics & Resumable Large-Scale Evaluation
+# ---------------------------------------------------------------------------
+
+def norm_text_eval(s: str) -> str:
+    s = re.sub(r"\\[\(\)\[\]]|\$\$|\$", "", s or "")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def norm_formula_eval(s: str) -> str:
+    s = re.sub(r"\\\[|\\\]|\$\$|\$|\\left|\\right|\\displaystyle|\\,|\\;|\\:|\\!|\\quad|\\qquad|\s+", "", s or "")
+    s = s.replace("\\begin{aligned}", "\\begin{array}").replace("\\end{aligned}", "\\end{array}")
+    s = re.sub(r"\\begin\{array\}\{[^}]*\}", "\\begin{array}", s)
+    return s
+
+
+def edit_ratio(gt: str, pred: str) -> float:
+    if not gt and not pred:
+        return 0.0
+    return 1.0 - difflib.SequenceMatcher(None, gt, pred).ratio()
+
+
+def exact_cer(gt: str, pred: str) -> float:
+    a, b = re.sub(r"\s+", "", gt or ""), re.sub(r"\s+", "", pred or "")
+    if not a:
+        return 0.0 if not b else 1.0
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        curr = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (0 if ca == cb else 1))
+        prev = curr
+    return prev[-1] / len(a)
+
+
+def _load_existing_preds(pred_file: Path) -> dict[str, dict]:
+    done = {}
+    if pred_file.exists():
+        for line in pred_file.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if "sample_id" in row:
+                done[row["sample_id"]] = row
+    return done
+
+
+def _run_suite_resumable(
+    runner: VLMRunner,
+    bench_root: Path,
+    records: list[dict],
+    pred_file: Path,
+    default_max_new: dict[str, int],
+    shard_idx: int = 0,
+    num_shards: int = 1,
+    log_tag: str = "",
+) -> list[dict]:
+    pred_file.parent.mkdir(parents=True, exist_ok=True)
+    if num_shards > 1:
+        pred_file = pred_file.with_name(f"{pred_file.stem}.shard{shard_idx}of{num_shards}{pred_file.suffix}")
+    existing = _load_existing_preds(pred_file)
+
+    my_records = [r for i, r in enumerate(records) if i % num_shards == shard_idx]
+    pending = [r for r in my_records if r.get("sample_id", r["image"]) not in existing]
+    if existing:
+        print(f"  [{log_tag}] Resuming: {len(existing)}/{len(my_records)} already done, {len(pending)} remaining", flush=True)
+
+    t0 = time.time()
+    with pred_file.open("a", encoding="utf-8") as fh:
+        for i, r in enumerate(pending, 1):
+            sid = r.get("sample_id", r["image"])
+            task = r.get("task", "text")
+            lim = default_max_new.get(task, 512)
+            prompt = runner.get_prompt(task, r.get("prompt"))
+            with Image.open((bench_root / r["image"]).resolve()) as im:
+                pred = runner.generate_one(im.convert("RGB"), prompt, lim)
+            row = {"sample_id": sid, "task": task, "quadrant": r.get("quadrant"), "pred": pred}
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            fh.flush()
+            existing[sid] = row
+            if i % 50 == 0 or i == len(pending):
+                print(f"  [{log_tag}] {i}/{len(pending)} new ({time.time()-t0:.1f}s)", flush=True)
+
+    return [existing[r.get("sample_id", r["image"])] for r in my_records]
+
+
+def evaluate_arm(
+    arm_name: str,
+    runner: VLMRunner,
+    bench_root: Path,
+    eval_suites: dict[str, list[dict]],
+    out_dir: Path,
+    eval_mode: str = "pilot",
+    shard_idx: int = 0,
+    num_shards: int = 1,
+) -> dict:
+    t0 = time.time()
+    pred_dir = out_dir / arm_name / f"eval_{eval_mode}"
+    limits = {"text": 512, "formula": 512, "table": 2048, "document": 2048}
+    res: dict = {"arm": arm_name, "arch": runner.arch, "eval_mode": eval_mode}
+    if num_shards > 1:
+        res["shard"] = f"{shard_idx}/{num_shards}"
+
+    # 1. CHAOS-Bench held-out
+    if eval_suites.get("chaos"):
+        recs = [r for i, r in enumerate(eval_suites["chaos"]) if i % num_shards == shard_idx]
+        preds = _run_suite_resumable(
+            runner, bench_root, eval_suites["chaos"], pred_dir / "chaos.jsonl", limits, shard_idx, num_shards, f"{arm_name}/chaos"
+        )
+        hits, tot, eds = 0, 0, []
+        for r, p in zip(recs, preds):
+            pred = p["pred"]
+            for sp in r.get("spans", []):
+                vis = sp.get("visible")
+                if vis:
+                    tot += 1
+                    if vis in pred:
+                        hits += 1
+            if r.get("gt"):
+                eds.append(edit_ratio(norm_text_eval(r["gt"]), norm_text_eval(pred)))
+        res["chaos_heldout"] = dict(
+            n_blocks=len(recs),
+            target_hits=hits,
+            target_total=tot,
+            target_recall_pct=round(100.0 * hits / max(tot, 1), 2),
+            mean_edit_pct=round(100.0 * sum(eds) / max(len(eds), 1), 3),
+        )
+
+    # 2. VisCGEC held-out (`server_vis` and/or `viscgec_full`)
+    for vkey in ("server_vis", "viscgec_full"):
+        if not eval_suites.get(vkey):
+            continue
+        recs = [r for i, r in enumerate(eval_suites[vkey]) if i % num_shards == shard_idx]
+        preds = _run_suite_resumable(
+            runner, bench_root, eval_suites[vkey], pred_dir / f"{vkey}.jsonl",
+            {"text": 256}, shard_idx, num_shards, f"{arm_name}/{vkey}"
+        )
+        f_hits, f_tot, f_cer, n_cer = 0, 0, [], []
+        for r, p in zip(recs, preds):
+            c = exact_cer(r["gt"], p["pred"])
+            if r.get("quadrant") == "Q1_faithful":
+                f_cer.append(c)
+                for sp in r.get("spans", []):
+                    vis = sp.get("visible")
+                    if vis:
+                        f_tot += 1
+                        if vis in p["pred"]:
+                            f_hits += 1
+            else:
+                n_cer.append(c)
+        res[f"{vkey}_heldout"] = dict(
+            n_faithful=len(f_cer),
+            faithful_target_hits=f_hits,
+            faithful_target_total=f_tot,
+            faithful_recall_pct=round(100.0 * f_hits / max(f_tot, 1), 2),
+            faithful_cer_pct=round(100.0 * sum(f_cer) / max(len(f_cer), 1), 3),
+            n_normal=len(n_cer),
+            normal_cer_pct=round(100.0 * sum(n_cer) / max(len(n_cer), 1), 3),
+        )
+
+    # 3 & 4. OmniDocBench Clear & Real5 Degraded (Text / Formula / Table)
+    for tag in ("omnidoc_clear", "real5_degraded"):
+        if not eval_suites.get(tag):
+            continue
+        recs = [r for i, r in enumerate(eval_suites[tag]) if i % num_shards == shard_idx]
+        preds = _run_suite_resumable(
+            runner, bench_root, eval_suites[tag], pred_dir / f"{tag}.jsonl", limits, shard_idx, num_shards, f"{arm_name}/{tag}"
+        )
+        t_ed, f_ed, tbl_teds, tbl_teds_s = [], [], [], []
+        for r, p in zip(recs, preds):
+            task = r["task"]
+            pred = p["pred"]
+            if task == "text":
+                t_ed.append(edit_ratio(norm_text_eval(r["gt"]), norm_text_eval(pred)))
+            elif task == "formula":
+                f_ed.append(edit_ratio(norm_formula_eval(r["gt"]), norm_formula_eval(pred)))
+            elif task == "table":
+                td, tds = compute_teds(pred, r["gt"])
+                tbl_teds.append(td)
+                tbl_teds_s.append(tds)
+        res[tag] = dict(
+            n_text=len(t_ed),
+            n_formula=len(f_ed),
+            n_table=len(tbl_teds),
+            text_edit_pct=round(100.0 * sum(t_ed) / max(len(t_ed), 1), 3),
+            formula_edit_pct=round(100.0 * sum(f_ed) / max(len(f_ed), 1), 3),
+            table_teds_pct=round(100.0 * sum(tbl_teds) / max(len(tbl_teds), 1), 2),
+            table_teds_s_pct=round(100.0 * sum(tbl_teds_s) / max(len(tbl_teds_s), 1), 2),
+        )
+
+    res["eval_sec"] = round(time.time() - t0, 1)
+    print(f"\n=== EVAL {arm_name} ({eval_mode}, {res['eval_sec']}s) ===", flush=True)
+    print(json.dumps(res, ensure_ascii=False, indent=2), flush=True)
+    return res
+
+
+# ---------------------------------------------------------------------------
+# 7. CLI Entry Point
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    ap = ArgumentParser(description=__doc__)
+    ap.add_argument("--model-path", default=None, help="Local path or HF model ID (or use $OCR_MODEL_*)")
+    ap.add_argument("--arch", default="auto", choices=["auto", "paddle", "ovis", "oxr"])
+    ap.add_argument("--bench-root", default=os.environ.get("OCR_BENCH_ROOT", "data/benchmarks"))
+    ap.add_argument("--output", default="runs/track1_exp")
+    ap.add_argument(
+        "--arms",
+        default="baseline,hard_targeted,hard_full",
+        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full",
+    )
+    ap.add_argument("--target-layers", default="", help="Optional explicit comma-separated layer indices for hard_targeted")
+    ap.add_argument("--eval-mode", default="pilot", choices=["pilot", "full"])
+    ap.add_argument("--eval-shard", default="0/1", help="Optional shard k/N for multi-GPU parallel eval")
+    ap.add_argument("--baseline-json", default="", help="Optional existing baseline_eval.json to reuse")
+    ap.add_argument("--adapter-path", default="", help="Skip training and evaluate this saved LoRA adapter")
+    ap.add_argument("--skip-eval", action="store_true", help="Train and save LoRA adapters only")
+    ap.add_argument("--n-en-pairs", type=int, default=90)
+    ap.add_argument("--n-real-anchor", type=int, default=180)
+    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--lr", type=float, default=2e-4)
+    ap.add_argument("--lora-r", type=int, default=16)
+    ap.add_argument("--focus-weight", type=float, default=8.0)
+    ap.add_argument("--kl-weight", type=float, default=0.3)
+    ap.add_argument("--anchor-kl-weight", type=float, default=0.8)
+    ap.add_argument("--grad-accum", type=int, default=8)
+    ap.add_argument("--font-dir", default="", help="Optional extra directory to scan for TTF/OTF/TTC fonts")
+    ap.add_argument("--seed", type=int, default=20261228)
+    ap.add_argument("--device", default="cuda:0")
+    args = ap.parse_args()
+
+    shard_idx, num_shards = (int(x) for x in args.eval_shard.split("/"))
+    assert 0 <= shard_idx < num_shards, f"Invalid --eval-shard {args.eval_shard}"
+
+    bench_root = Path(args.bench_root)
+    out_dir = Path(args.output)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    arch = infer_arch(args.model_path or "", args.arch)
+    model_path = resolve_model_path(args.model_path, arch)
+    explicit_layers = [int(x) for x in args.target_layers.split(",") if x.strip()] or None
+
+    eval_suites, forbidden = select_eval_suites(bench_root, eval_mode=args.eval_mode, seed=args.seed)
+    print(
+        f"Track 1 Config | arch={arch} model={model_path} | eval_mode={args.eval_mode} | "
+        f"suites={{ {', '.join(f'{k}:{len(v)}' for k, v in eval_suites.items())} }} | "
+        f"forbidden_words={len(forbidden)}",
+        flush=True,
+    )
+
+    en_fonts, zh_font = discover_fonts(Path(args.font_dir) if args.font_dir else None)
+    print(f"Fonts ready | en={len(en_fonts)} ({[Path(f).name for f in en_fonts]}) | zh={zh_font}", flush=True)
+
+    summary_path = out_dir / f"summary_{args.eval_mode}.json"
+    all_res = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+
+    if args.baseline_json and Path(args.baseline_json).exists():
+        all_res["baseline"] = json.loads(Path(args.baseline_json).read_text(encoding="utf-8"))
+        print(f"Loaded reusable baseline from {args.baseline_json}", flush=True)
+
+    # Evaluate an existing adapter directly if --adapter-path is provided
+    if args.adapter_path:
+        arm_name = Path(args.adapter_path).parent.name or "custom_adapter"
+        runner = VLMRunner(model_path, arch, device=args.device)
+        runner.load_and_merge_adapter(Path(args.adapter_path))
+        all_res[arm_name] = evaluate_arm(
+            arm_name, runner, bench_root, eval_suites, out_dir,
+            eval_mode=args.eval_mode, shard_idx=shard_idx, num_shards=num_shards,
+        )
+        summary_path.write_text(json.dumps(all_res, ensure_ascii=False, indent=2), encoding="utf-8")
+        return
+
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    train_cache: dict[str, list[dict]] = {}
+
+    for arm in arms:
+        if arm == "baseline" and "baseline" in all_res and args.baseline_json:
+            print("[baseline] Already loaded from --baseline-json, skipping.", flush=True)
+            continue
+
+        runner = VLMRunner(model_path, arch, device=args.device)
+        train_meta = None
+
+        if arm != "baseline":
+            diff = "easy" if arm == "easy_full" else "hard"
+            if diff not in train_cache:
+                train_cache[diff] = build_training_dataset(
+                    bench_root,
+                    forbidden,
+                    en_fonts,
+                    zh_font,
+                    difficulty=diff,
+                    n_en_pairs=args.n_en_pairs,
+                    n_real_anchor=args.n_real_anchor,
+                    seed=args.seed,
+                )
+            train_meta = train_arm(
+                runner,
+                arm_name=arm,
+                train_records=train_cache[diff],
+                out_dir=out_dir,
+                explicit_target_layers=explicit_layers,
+                epochs=args.epochs,
+                lr=args.lr,
+                lora_r=args.lora_r,
+                focus_weight=args.focus_weight,
+                kl_weight=args.kl_weight,
+                anchor_kl_weight=args.anchor_kl_weight,
+                grad_accum=args.grad_accum,
+                seed=args.seed,
+            )
+
+        if not args.skip_eval:
+            ev = evaluate_arm(
+                arm, runner, bench_root, eval_suites, out_dir,
+                eval_mode=args.eval_mode, shard_idx=shard_idx, num_shards=num_shards,
+            )
+            if train_meta:
+                ev["train"] = train_meta
+            suffix = f"_shard{shard_idx}of{num_shards}" if num_shards > 1 else ""
+            arm_eval_path = out_dir / f"{arm}_eval_{args.eval_mode}{suffix}.json"
+            arm_eval_path.write_text(json.dumps(ev, ensure_ascii=False, indent=2), encoding="utf-8")
+            # Rebuild summary from all completed arm JSONs so parallel multi-GPU processes never clobber each other
+            merged_summary = dict(all_res)
+            for p in sorted(out_dir.glob(f"*_eval_{args.eval_mode}.json")):
+                row = json.loads(p.read_text(encoding="utf-8"))
+                merged_summary[row.get("arm", p.stem)] = row
+            merged_summary[arm] = ev
+            tmp_sum = summary_path.with_suffix(".json.tmp")
+            tmp_sum.write_text(json.dumps(merged_summary, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp_sum.replace(summary_path)
+            all_res = merged_summary
+        elif train_meta:
+            all_res[arm] = {"train": train_meta}
+            summary_path.write_text(json.dumps(all_res, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        del runner
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    print(f"\nALL DONE -> {summary_path}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
