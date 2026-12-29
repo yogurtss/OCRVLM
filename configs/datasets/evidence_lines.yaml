@@ -1,0 +1,7 @@
+# Rebuild after selecting the validation parquet with scripts/build_evidence_holdout.py.
+# VisCGEC shares document IDs with earlier LOCAL development lines by design.
+suites:
+  vis_followup:
+    manifest: evidence_lines/vis_followup.jsonl
+    exclude: [public_mini/server_vis.jsonl, public_mini/vis_shift.jsonl]
+  hwdb_followup: {manifest: evidence_lines/hwdb_followup.jsonl}

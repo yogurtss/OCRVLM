@@ -1,0 +1,20 @@
+{
+  "source": "24d5ecbcaefc3e548150dc4bf637052ff42465932985a9da335573b94697c604",
+  "manifest": "ddf9a38ecdc5c92287f82d4b42d35bf209d9ce49cde7b83d19429e7b43b6ea91",
+  "fonts": {
+    "msyh.ttc": "d79c55e68b1131eea0cc1c47be4f572d964f28c682e143db2ad09c1e4cb07a3f",
+    "Deng.ttf": "e051009b42b454352a90ae0c9b8adb58bbdbcd168768750b35bc3357510de141",
+    "simfang.ttf": "fb8fd25dd5ffb09951f54d2038b7a44405659dcf7db059f502a34d62e4d689ee"
+  },
+  "templates": [
+    "d79c55e68b1131eea0cc1c47be4f572d964f28c682e143db2ad09c1e4cb07a3f",
+    "9b1959db3b3abeb7efdaec26edf7dfe871a6039de8d614af7248575207be629e",
+    "1526ac24375f51f6eb73bc2d3f8072dbe4a80a3a65217677c9d9a84f67dab2ab"
+  ],
+  "code": {
+    "src/ocr_mech/metrics/hanzi_cells.py": "97c714f00d151ab18e52784a986546a7301f0f7f02a818bc64b4dfae27a5dbf2",
+    "src/ocr_mech/data/hanzi_lines.py": "b5e6ee0d9ace2233976e51e6de77747d718c1c1021639e986cb4ef0d6c7431f7",
+    "src/ocr_mech/interventions/hanzi_review.py": "28750de6dc437db700cdd4b2c5b93eb049deff1ba7e8522f89e8ffce9d0b5b38",
+    "scripts/hanzi_read.py": "01c28733a7bdab4caa1e0563dc358c5344bb8400fe86ba774d913b1b68a638e3"
+  }
+}

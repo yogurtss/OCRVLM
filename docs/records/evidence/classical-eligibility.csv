@@ -1,0 +1,9 @@
+split,model,agree,eligible,blocked,blocked_native_errors,blocked_pp6_errors,options,fitted
+transfer,paddle18,485,272,11,34,0,20,14
+transfer,paddle16,398,370,,,,,
+lock,paddle18,33,11,172,,,15,13
+lock,paddle16,34,19,163,,,12,10
+dev,paddle18,30,14,180,,,19,19
+dev,paddle16,23,19,182,,,16,16
+flow,paddle18,156,36,,,,,
+flow,paddle16,133,59,,,,,

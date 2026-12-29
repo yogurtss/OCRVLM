@@ -1,0 +1,23 @@
+{
+  "source": "5ebead0104bc49952468ac98a65f6852c7a27b13fbb2c0603e79ded73610d02a",
+  "double_synthetic": {
+    "counts": {
+      "half": 32,
+      "three_quarters": 32,
+      "full": 32,
+      "three_quarters_pad": 32,
+      "full_pad": 32
+    },
+    "n": 160,
+    "groups": 32,
+    "sha256": "0fde42b34581a86fbc0683a0c22ea1ceb99a9152309b0deb8573ae68a25530df"
+  },
+  "double_merged": {
+    "counts": {
+      "merged": 87
+    },
+    "n": 87,
+    "groups": 87,
+    "sha256": "f261e07a7ecfb795b876bcb21829a0f777704d9c43e70e4358b797e1d0913163"
+  }
+}

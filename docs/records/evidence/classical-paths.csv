@@ -1,0 +1,5 @@
+model,split,pages,noncanonical,same,attempts,guided_flips,lm_flips,guided_errors,raw_guided_errors,lm_errors,raw_lm_errors,different,lookahead,skipped
+paddle18,transfer,768,31,409,438,0,0,142,142,351,351,27,2,
+paddle18,hanzi,384,6,397,401,0,3,20,20,37,40,3,1,5
+paddle16,transfer,768,20,541,558,0,3,146,146,451,454,17,,
+paddle16,hanzi,384,2,411,412,0,0,36,36,71,71,1,,6

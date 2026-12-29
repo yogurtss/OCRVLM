@@ -1,0 +1,200 @@
+{
+  "fonts": {
+    "cambria.ttc": "84e70ccc1664482f4a960442c7a166c91a1b2cf98ff88c33cb73f79403f66d7b",
+    "Candara.ttf": "002c1e3378d02ed7dbdb3df1c94d433413a56f3f2f3aa8315a57720ee851dc45"
+  },
+  "records": [
+    {
+      "normal": "anchor",
+      "altered": "anehor",
+      "line": "A heavy {} hung near the bow.",
+      "middle": "The captain gave a quiet signal.",
+      "last": "They raised the {} at dawn.",
+      "control": "sail"
+    },
+    {
+      "normal": "buckle",
+      "altered": "buekle",
+      "line": "A brass {} gleamed in the light.",
+      "middle": "The old belt was too loose.",
+      "last": "He fixed the {} with care.",
+      "control": "strap"
+    },
+    {
+      "normal": "kettle",
+      "altered": "kcttle",
+      "line": "The green {} began to whistle.",
+      "middle": "My guests were getting hungry.",
+      "last": "I took my {} off the stove.",
+      "control": "pot"
+    },
+    {
+      "normal": "beacon",
+      "altered": "bcacon",
+      "line": "The coastal {} glowed all night.",
+      "middle": "A great fog covered the bay.",
+      "last": "We reached a {} near the pier.",
+      "control": "tower"
+    },
+    {
+      "normal": "pickle",
+      "altered": "piokle",
+      "line": "A sliced {} topped the burger.",
+      "middle": "The cook wore a green apron.",
+      "last": "I ordered another {} with lunch.",
+      "control": "salad"
+    },
+    {
+      "normal": "cactus",
+      "altered": "caotus",
+      "line": "The tiny {} grew by the window.",
+      "middle": "Light fell across the garden.",
+      "last": "Meg took a {} to the market.",
+      "control": "fern"
+    },
+    {
+      "normal": "donkey",
+      "altered": "dcnkey",
+      "line": "A gray {} grazed near the barn.",
+      "middle": "The farmer led us up the hill.",
+      "last": "We saw a young {} by the gate.",
+      "control": "pony"
+    },
+    {
+      "normal": "pillow",
+      "altered": "pillcw",
+      "line": "A soft {} lay on the green rug.",
+      "middle": "The guests had gone to bed.",
+      "last": "They left one {} on the chair.",
+      "control": "bag"
+    },
+    {
+      "normal": "hammer",
+      "altered": "hanmer",
+      "line": "The steel {} hung in the shed.",
+      "middle": "A plank was coming loose.",
+      "last": "He brought a {} from his van.",
+      "control": "drill"
+    },
+    {
+      "normal": "pumpkin",
+      "altered": "punpkin",
+      "line": "A giant {} grew in the field.",
+      "middle": "The harvest began in August.",
+      "last": "They cut a ripe {} in half.",
+      "control": "melon"
+    },
+    {
+      "normal": "walnut",
+      "altered": "walmut",
+      "line": "A single {} fell on the grass.",
+      "middle": "The dog looked up quickly.",
+      "last": "I picked a {} from the ground.",
+      "control": "plum"
+    },
+    {
+      "normal": "candle",
+      "altered": "camdle",
+      "line": "A tall {} glowed in the hall.",
+      "middle": "Two guests began to sing.",
+      "last": "We lit another {} at midnight.",
+      "control": "lamp"
+    },
+    {
+      "normal": "shovel",
+      "altered": "showel",
+      "line": "A rusty {} stood by the gate.",
+      "middle": "The garden needed fresh soil.",
+      "last": "They found a {} in the garage.",
+      "control": "rake"
+    },
+    {
+      "normal": "glove",
+      "altered": "glowe",
+      "line": "A leather {} lay on the bench.",
+      "middle": "The game ended before dark.",
+      "last": "I put my {} in the bag.",
+      "control": "cap"
+    },
+    {
+      "normal": "willow",
+      "altered": "villow",
+      "line": "A tall {} shaded the pond.",
+      "middle": "The water was dark green.",
+      "last": "We sat under a {} to rest.",
+      "control": "pine"
+    },
+    {
+      "normal": "meadow",
+      "altered": "meadov",
+      "line": "The grassy {} stretched for miles.",
+      "middle": "The hikers set out at sunrise.",
+      "last": "They crossed a {} before noon.",
+      "control": "ridge"
+    },
+    {
+      "normal": "ribbon",
+      "altered": "rlbbon",
+      "line": "A bright {} held the gift shut.",
+      "middle": "My daughter opened the card.",
+      "last": "I kept the {} as a souvenir.",
+      "control": "box"
+    },
+    {
+      "normal": "tiger",
+      "altered": "tlger",
+      "line": "A young {} slept on the grass.",
+      "middle": "The guide lowered her voice.",
+      "last": "We saw a {} near the river.",
+      "control": "lion"
+    },
+    {
+      "normal": "blanket",
+      "altered": "bianket",
+      "line": "A wool {} hung from the rail.",
+      "middle": "The room was getting cold.",
+      "last": "I spread a {} over the bed.",
+      "control": "quilt"
+    },
+    {
+      "normal": "shelf",
+      "altered": "sheif",
+      "line": "A wooden {} lined the wall.",
+      "middle": "The books were getting dusty.",
+      "last": "He cleaned each {} by hand.",
+      "control": "frame"
+    },
+    {
+      "normal": "waffle",
+      "altered": "watfle",
+      "line": "A hot {} steamed on the plate.",
+      "middle": "The guests asked for more syrup.",
+      "last": "I served a {} with the fruit.",
+      "control": "pancake"
+    },
+    {
+      "normal": "scarf",
+      "altered": "scart",
+      "line": "A long {} covered the collar.",
+      "middle": "The wind was gaining strength.",
+      "last": "I packed a {} for the journey.",
+      "control": "sweater"
+    },
+    {
+      "normal": "button",
+      "altered": "bufton",
+      "line": "A gold {} fell from the coat.",
+      "middle": "The tailor got out a needle.",
+      "last": "She sewed a {} on the sleeve.",
+      "control": "patch"
+    },
+    {
+      "normal": "metal",
+      "altered": "mefal",
+      "line": "The gray {} bent under pressure.",
+      "middle": "The engineers took careful notes.",
+      "last": "They tested the {} again today.",
+      "control": "plastic"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+model,font,render,metric,groups,wins,losses,net,p_exact,p,p_holm
+paddle18,all,all,track,20,0,0,0,1,1.0,1.0
+paddle18,all,all,normal,20,0,0,0,1,1.0,1.0
+paddle18,other,all,track,20,0,0,0,1,1.0,1.0
+paddle18,other,all,normal,20,0,0,0,1,1.0,1.0
+paddle16,all,all,track,20,6,0,12,1/32,0.03125,0.3125
+paddle16,all,all,normal,20,0,0,0,1,1.0,1.0
+paddle16,other,all,track,20,4,0,7,1/8,0.125,1.0
+paddle16,other,all,normal,20,0,0,0,1,1.0,1.0
+ovis,all,all,track,20,16,0,69,1/32768,3.0517578125e-05,0.0003662109375
+ovis,all,all,normal,20,0,0,0,1,1.0,1.0
+ovis,other,all,track,20,14,0,42,1/8192,0.0001220703125,0.0013427734375
+ovis,other,all,normal,20,0,0,0,1,1.0,1.0

@@ -1,0 +1,6 @@
+# Same local source pool, new IDs after the 441-line evaluation.
+suites:
+  hwdb_cells: {manifest: evidence_lines/hwdb_cells.jsonl}
+  vis_cells:
+    manifest: evidence_lines/vis_cells.jsonl
+    exclude: [public_mini/server_vis.jsonl, public_mini/vis_shift.jsonl]

@@ -1,0 +1,35 @@
+# Run scripts/build_public_mini.py first. Never tune on public_test.
+suites:
+  public_dev: {manifest: public_mini/dev.jsonl, exclude: [public_mini/test.jsonl]}
+  public_test: {manifest: public_mini/test.jsonl, exclude: [public_mini/dev.jsonl]}
+  # 同一批原文在屏幕实拍域的迁移检查，有意与 public_test 配对。
+  screen_check: {manifest: public_mini/screen_check.jsonl, exclude: [public_mini/dev.jsonl]}
+  screen_repeat: {manifest: public_mini/screen_repeat.jsonl, exclude: [public_mini/dev.jsonl, public_mini/screen_check.jsonl]}
+  funsd_pairs: {manifest: funsd_pairs/test.jsonl}
+  hwdb_check: {manifest: public_mini/hwdb_check.jsonl}
+  hwdb_repeat: {manifest: public_mini/hwdb_repeat.jsonl, exclude: [public_mini/hwdb_check.jsonl]}
+  hwdb_extent: {manifest: public_mini/hwdb_extent.jsonl, exclude: [public_mini/hwdb_check.jsonl, public_mini/hwdb_repeat.jsonl]}
+  # 仅作开发复查。新行来自本地旧文档，不能称作独立文档留出集。
+  vis_sibling: {manifest: public_mini/vis_sibling.jsonl, exclude: [public_mini/vis_shift.jsonl, public_mini/server_vis.jsonl]}
+  vis_extent: {manifest: public_mini/vis_extent.jsonl, exclude: [public_mini/vis_shift.jsonl, public_mini/server_vis.jsonl]}
+  vis_cover: {manifest: public_mini/vis_cover.jsonl, exclude: [public_mini/vis_shift.jsonl, public_mini/server_vis.jsonl]}
+  hme_dev: {manifest: public_mini/hme_dev.jsonl, exclude: [public_mini/hme_check.jsonl]}
+  hme_check: {manifest: public_mini/hme_check.jsonl, exclude: [public_mini/hme_dev.jsonl]}
+  vis_dev: {manifest: public_mini/vis_dev.jsonl, exclude: [public_mini/vis_check.jsonl]}
+  vis_check: {manifest: public_mini/vis_check.jsonl, exclude: [public_mini/vis_dev.jsonl]}
+  vis_reserve: {manifest: public_mini/vis_reserve.jsonl, exclude: [public_mini/vis_dev.jsonl, public_mini/vis_check.jsonl]}
+  vis_probe: {manifest: public_mini/vis_probe.jsonl, exclude: [public_mini/vis_dev.jsonl, public_mini/vis_check.jsonl, public_mini/vis_reserve.jsonl]}
+  # 旧训练候选池里其余的文档组，仅供冻结推理验证。历史 LoRA 烟测组已剔除。
+  server_vis: {manifest: public_mini/server_vis.jsonl, exclude: [public_mini/vis_dev.jsonl, public_mini/vis_check.jsonl, public_mini/vis_reserve.jsonl, public_mini/vis_probe.jsonl]}
+  # 排除旧清单和服务器保留文档的复杂修改行。只按 source_text 进行整行评测。
+  vis_shift: {manifest: public_mini/vis_shift.jsonl, exclude: [public_mini/vis_dev.jsonl, public_mini/vis_check.jsonl, public_mini/vis_reserve.jsonl, public_mini/vis_probe.jsonl, public_mini/server_vis.jsonl]}
+  natural_dev: {manifest: public_mini/natural_dev.jsonl}
+  # 独立验证。保留其余文档全部合法区域，另标注与开发集定义相同的目标和简单子集。
+  server_fresh:
+    format: omnidoc16
+    root: ${OCR_OMNIDOC16_ROOT:-raw/OmniDocBench}
+    manifest: OmniDocBench.json
+    image_root: images
+    padding: 4
+    omit_lock: configs/datasets/public_mini.lock.json
+    omit_sha256: 3dd3785cb560b84aa01761d06a85de2525661195ebed5f9ecbcb21d75de2ebce

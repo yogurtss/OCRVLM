@@ -1,0 +1,7 @@
+model,language,n,native,common,min_columns,cache_identity,shared_error,batch_drift,split_drift
+paddle18,en,48,48,48,6,0.0,0.0,0.25,0.1875
+paddle18,zh,48,46,48,6,0.0,0.0,0.37098026275634766,0.1875
+paddle16,en,48,48,48,6,0.0,0.0,0.37198543548583984,0.25
+paddle16,zh,48,46,48,6,0.0,0.0,0.3124866485595703,0.25
+ovis,en,48,48,48,4,0.0,0.0,0.0,0.5
+ovis,zh,48,45,48,4,0.0,0.0,0.0,0.5000004768371582

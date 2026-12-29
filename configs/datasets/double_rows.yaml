@@ -1,0 +1,4 @@
+# Stress tests for erroneous line deletion. These are not official CASIA scores.
+suites:
+  double_synthetic: {manifest: double_rows/double_synthetic.jsonl}
+  double_merged: {manifest: double_rows/double_merged.jsonl}

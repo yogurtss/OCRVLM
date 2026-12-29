@@ -1,0 +1,1176 @@
+{
+  "inputs": {
+    "lock": {
+      "path": "mini_suite/mini_paddle_lock.jsonl",
+      "digest": "175e7d0e0109c3ccf2190c882e448ac8844adf505f8488f3e9a00df3c2f0a252"
+    },
+    "dev": {
+      "path": "mini_suite/mini_paddle_dev.jsonl",
+      "digest": "73a3db5fc20bc00d13aa2cea77dedf3e7bc90c8423be71a09c59a1796199dcf9"
+    },
+    "v1": {
+      "path": "full_suite/virgin_tri_task_lock.jsonl",
+      "digest": "c4fe3f00d3f41356a9cc910e24f394da4709e05415be56bb3168fae706269037"
+    },
+    "v2": {
+      "path": "full_suite/virgin_tri_task_lock_v2.jsonl",
+      "digest": "474ed58280b5492de161691989e376e1f094fa8477c593cf67fe484cdf6032d1"
+    },
+    "sib": {
+      "path": "sibling_blocks/manifest.jsonl",
+      "digest": "2cfd814155dfe0e699e7ac512373433ca3b745586466d0d280c1d37e6a7653e0"
+    }
+  },
+  "records": {
+    "chaos_blk_370_s0": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "ec85c5710bbb66fb173eb75137efb6af47e484a87765aec1ebbd50d26c41144a",
+      "positions": [
+        [
+          403,
+          5
+        ],
+        [
+          52,
+          55
+        ]
+      ],
+      "size": [
+        55,
+        13
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "fbb27fbdc4f4dd04e21693a3b56c311cd37f743174c1bad4fc27467605426c28"
+          ]
+        ],
+        [
+          [
+            "9390298f3fb0c5b160498935d79cb139aef28e1c47358b4bbba61862b9c26e59"
+          ],
+          [
+            "fa51fd49abf67705d6a35d18218c115ff5633aec1f9ebfdc9d5d4956416f57f6"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_470_s0": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "61a1e972c76b36d16fa704519d0c29d78a206440f14d7d04560c304ba7e27f9d",
+      "positions": [
+        [
+          73,
+          13
+        ],
+        [
+          45,
+          30
+        ]
+      ],
+      "size": [
+        45,
+        13
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "9ca610606eca7e9e4971097b4e5bbc7f62bdd1c41285559059252ed7cb74e10d"
+          ],
+          [
+            "663ea1bfffe5038f3f0cf667f14c4257eff52d77ce7f2a218f72e9286616ea39"
+          ]
+        ],
+        [
+          [
+            "0b7a461fefbb68e518e51884369a4b88baffdb40b7e578921f3f88649ebc6494"
+          ],
+          [
+            "663ea1bfffe5038f3f0cf667f14c4257eff52d77ce7f2a218f72e9286616ea39"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_392_s1": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "cc1087a777971a57e76c75e9f04f1fcb307f10bf0a3c6f5ebda99d8d8ae5099c",
+      "positions": [
+        [
+          314,
+          5
+        ],
+        [
+          203,
+          76
+        ]
+      ],
+      "size": [
+        47,
+        12
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+          ],
+          [
+            "beeb20fbd67695085c26c5dfa7b5ece4d1985d201cb6f0dd9aa66a36ed987ce5"
+          ]
+        ],
+        [
+          [
+            "c2fb788c7deedbeaa296e424d4c2921b871a4f6cb4cf393c1c1105653ab399b4"
+          ],
+          []
+        ]
+      ],
+      "count": 3
+    },
+    "chaos_blk_473_s0": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "f52756884f27a3a7845ce2a300e338ce3b0e24e89be12168c3ef1915b83d5b76",
+      "positions": [
+        [
+          76,
+          21
+        ],
+        [
+          62,
+          49
+        ]
+      ],
+      "size": [
+        24,
+        9
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "3f1ed352a42d9643a913e6e53cba625e7e9745ef4d4b1d8e45204fdc0eefd96e",
+            "dc7c811b9561739d9b75bb3e9e1715970a868834e62251b0b9ca02e74d0f42c9"
+          ],
+          []
+        ],
+        [
+          [
+            "dc7c811b9561739d9b75bb3e9e1715970a868834e62251b0b9ca02e74d0f42c9"
+          ],
+          [
+            "8e7fc0236af43df9340685fc16f1efe36543cc1707051220a103ad99cf69a2df"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_460_s0": {
+      "source": "lock",
+      "index": 1,
+      "sha256": "e1832f17d0d955188ada14cb5b1b945328f0e31f31d51b93c938e9065237ee18",
+      "positions": [
+        [
+          11,
+          117
+        ],
+        [
+          8,
+          149
+        ]
+      ],
+      "size": [
+        68,
+        13
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [],
+          [
+            "c549779d79e5c8e9c9a6b6da5f1c5e21075eb9319852f858acb227ee855e4ef5",
+            "582967534d0f909d196b97f9e6921342777aea87b46fa52df165389db1fb8ccf"
+          ]
+        ],
+        [
+          [],
+          [
+            "c549779d79e5c8e9c9a6b6da5f1c5e21075eb9319852f858acb227ee855e4ef5",
+            "b63b99f6383ba713b57ddfc77737c5f71639fa6f4663efe60a66a8c6d114b545"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_106_s0": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "bd7e6a217c9faa8cb79cc12085b65da7bb447e84cf22c6890fc0bfc5d335cff7",
+      "positions": [
+        [
+          271,
+          10
+        ],
+        [
+          149,
+          24
+        ]
+      ],
+      "size": [
+        59,
+        8
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+          ],
+          [
+            "ba78973ddcf98d4e5369f5e722d681d94f5106895e5d6cf6fa3ca8240fabdc14"
+          ]
+        ],
+        [
+          [
+            "09f04951af4cd503877815fd30f98e3af8d3d50a0972e83a4aaa42f4fba59761"
+          ],
+          [
+            "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+          ]
+        ]
+      ],
+      "count": 2
+    },
+    "chaos_blk_283_s1": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "9b5137adecdfdcc80d01496b8826d2a1e471da67c80d793c428c13b314cf5ee3",
+      "positions": [
+        [
+          195,
+          10
+        ],
+        [
+          174,
+          23
+        ]
+      ],
+      "size": [
+        37,
+        9
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "de5a6f78116eca62d7fc5ce159d23ae6b889b365a1739ad2cf36f925a140d0cc"
+          ],
+          [
+            "8bc1d53cc57c24b79bf7c260b1f3b29973caab7b8f501c33016b321ebfc274f1"
+          ]
+        ],
+        [
+          [
+            "cd42404d52ad55ccfa9aca4adc828aa5800ad9d385a0671fbcbf724118320619"
+          ],
+          []
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_494_s0": {
+      "source": "lock",
+      "index": 0,
+      "sha256": "7213a98e69f3982b138eac61bbcea3e80985b95caf75da330d75578505bc8973",
+      "positions": [
+        [
+          160,
+          9
+        ],
+        [
+          442,
+          29
+        ]
+      ],
+      "size": [
+        48,
+        12
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "e20a548f23fa36bc8d5ba48237ec3ee4d4f00087841d3614f81749e3c6c1b47e"
+          ],
+          [
+            "663ea1bfffe5038f3f0cf667f14c4257eff52d77ce7f2a218f72e9286616ea39"
+          ]
+        ],
+        [
+          [
+            "8754fcc03c863096a8cc0ed8530f4e3a6617b13a3b51d8c897cbdf5b1e45ad38"
+          ],
+          [
+            "663ea1bfffe5038f3f0cf667f14c4257eff52d77ce7f2a218f72e9286616ea39"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_141_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "a13bc42f712e552665a32c008c9d998eafcbe37a6e91983ae80b1187fd755257",
+      "positions": [
+        [
+          10,
+          15
+        ],
+        [
+          51,
+          32
+        ]
+      ],
+      "size": [
+        77,
+        9
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [],
+          [
+            "ba78973ddcf98d4e5369f5e722d681d94f5106895e5d6cf6fa3ca8240fabdc14"
+          ]
+        ],
+        [
+          [
+            "79a5478768d2447431a90f7f4549df735f50ad541371464c248abc7522dc3a01"
+          ],
+          [
+            "86e1de74820a9b252ba33b2eed445b0cd02c445b5f4b8007205aff1762d7301a"
+          ]
+        ]
+      ],
+      "count": 2
+    },
+    "chaos_blk_419_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "27fd931e81a15524ae83ff5af754952bb7678f51a60ed80771e88dd5e90f3ee9",
+      "positions": [
+        [
+          469,
+          74
+        ],
+        [
+          279,
+          112
+        ]
+      ],
+      "size": [
+        41,
+        11
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "a157d36a739191c1826419da5c87aedf3dd0cd6828565ada2a38a6b68ed741e5"
+          ]
+        ],
+        [
+          [
+            "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+          ],
+          [
+            "c1fa83ed9f3b817e225d7994e58324f4e7da3e260281dfc89bc2ff16953c4304"
+          ]
+        ]
+      ],
+      "count": 2
+    },
+    "chaos_blk_155_s0": {
+      "source": "dev",
+      "index": 1,
+      "sha256": "9b5f1fc5fb7cce247aab791c39416843f18ae879b504df825b7a4315576b6304",
+      "positions": [
+        [
+          201,
+          33
+        ],
+        [
+          68,
+          61
+        ]
+      ],
+      "size": [
+        35,
+        9
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "dd20955d60739e8de3df27eec3931469fb8587e835a7d325435d2174e788d2ba"
+          ],
+          [
+            "a24e10fde71a121ae709d6d866e36dfce91ce464e196f718721d848cbd56d24d"
+          ]
+        ],
+        [
+          [
+            "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+          ],
+          [
+            "ba78973ddcf98d4e5369f5e722d681d94f5106895e5d6cf6fa3ca8240fabdc14"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_174_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "695a3ee801e33c2f9ca672dd0271f71879ddab78c0b683767c277b3fb345fd19",
+      "positions": [
+        [
+          237,
+          38
+        ],
+        [
+          348,
+          68
+        ]
+      ],
+      "size": [
+        34,
+        9
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "a575b79868a2336db378ac89cb6c7d93272b4bb8e74d1096e8630765cf480ef5",
+            "5e60f82448e086da70a55cfb2e9eaca05be559216ae7d28e0d96c8dd960c20c5"
+          ]
+        ],
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "a575b79868a2336db378ac89cb6c7d93272b4bb8e74d1096e8630765cf480ef5",
+            "fa51fd49abf67705d6a35d18218c115ff5633aec1f9ebfdc9d5d4956416f57f6",
+            "4fdd3b6201a22c7814d6e67dbb7a17790224ea0fd32ef0a0ccb0a5485eae4c9d"
+          ]
+        ]
+      ],
+      "count": 2
+    },
+    "chaos_blk_281_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "58264322823293e834d421a6f3082ae5b9a7583cb087ad1803fcfd516d650379",
+      "positions": [
+        [
+          369,
+          64
+        ],
+        [
+          135,
+          102
+        ]
+      ],
+      "size": [
+        37,
+        12
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "7b508dace774f8adc1b121c1812b740904be6dfd37e3b5e3579bc81fbf6f5553"
+          ],
+          []
+        ],
+        [
+          [
+            "5b729e0f619797fd61108a4bb177273222ad9ac5538299c8386f061e29046e60"
+          ],
+          [
+            "8e7fc0236af43df9340685fc16f1efe36543cc1707051220a103ad99cf69a2df"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_260_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "577c0749e7085bb8d9bc3690f54f56d41a99b4d16bcc9fa072e81a015ddb8c5f",
+      "positions": [
+        [
+          135,
+          48
+        ],
+        [
+          444,
+          48
+        ]
+      ],
+      "size": [
+        37,
+        12
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "7309d9f34f5872a79f594efd5008c0fe4cfa08aee20a9150653b0fa210d206f9"
+          ],
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ]
+        ],
+        [
+          [
+            "6bab65a2bddec8af5dbc7f8b24ef22fc58acc385abcde4a6c4e34387d3b29261"
+          ],
+          [
+            "aa5ab35a9174c2062b7f7697b33fafe5ce404cf5fecf6bfbbf0dc96ba0d90046"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_253_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "4db93e901f982dbfbb42f185c0a9f7a41fcf1f4f5c2b526100ddd39815d560d6",
+      "positions": [
+        [
+          367,
+          18
+        ],
+        [
+          11,
+          43
+        ]
+      ],
+      "size": [
+        55,
+        10
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "352b84777d8dd96ac9c0b3c170ecb2c7cca7fc2dbae41a1ec1ed4286fb2c43db"
+          ],
+          [
+            "582967534d0f909d196b97f9e6921342777aea87b46fa52df165389db1fb8ccf"
+          ]
+        ],
+        [
+          [],
+          [
+            "582967534d0f909d196b97f9e6921342777aea87b46fa52df165389db1fb8ccf",
+            "e0007a5bca8d915862749b39bc77cb33e0f6fe5ff504191587e1ba59d8251315"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_366_s1": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "30169017a94ed6ffb60d8e790ed31ad9e15eccbd4d4f7ca97843564762064857",
+      "positions": [
+        [
+          82,
+          55
+        ],
+        [
+          11,
+          106
+        ]
+      ],
+      "size": [
+        56,
+        10
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+          ],
+          [
+            "f44e85c4b8ea2addc796f8beab6600e801d767ccd26c800dce6d88fdaa5eb4e6"
+          ]
+        ],
+        [
+          [],
+          [
+            "f44e85c4b8ea2addc796f8beab6600e801d767ccd26c800dce6d88fdaa5eb4e6",
+            "ba78973ddcf98d4e5369f5e722d681d94f5106895e5d6cf6fa3ca8240fabdc14"
+          ]
+        ]
+      ],
+      "count": 2
+    },
+    "chaos_blk_321_s0": {
+      "source": "dev",
+      "index": 0,
+      "sha256": "d985cad8b176a162d9f9018176562d5dad085433c6ebaef233575dbe35164072",
+      "positions": [
+        [
+          75,
+          14
+        ],
+        [
+          327,
+          29
+        ]
+      ],
+      "size": [
+        62,
+        10
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "d7439bee24773bcbfa2d0a97947ee36227b10d1022b1a55847e928965bb6bfde"
+          ],
+          []
+        ],
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "fbb27fbdc4f4dd04e21693a3b56c311cd37f743174c1bad4fc27467605426c28"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_170_s1": {
+      "source": "v1",
+      "index": 0,
+      "sha256": "f3935827cfdcd0f04b6880b076b46ff969e4cd2c8186ab1429f33d17a4b478bd",
+      "positions": [
+        [
+          112,
+          48
+        ],
+        [
+          175,
+          62
+        ]
+      ],
+      "size": [
+        61,
+        9
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "edcd8e701a2df0cd66a39bae6aa156cf16fe2b9653ef65f7d31742e2352421e4"
+          ],
+          [
+            "28391d3bc64ec15cbb090426b04aa6b7649c3cc85f11230bb0105e02d15e3624"
+          ]
+        ],
+        [
+          [
+            "3009be769fb8f956e8413ee9f3e0836e34968bc40457d0a10c549d2edcf00cc1"
+          ],
+          [
+            "6201111b83a0cb5b0922cb37cc442b9a40e24e3b1ce100a4bb204f4c63fd2ac0"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_196_s0": {
+      "source": "v1",
+      "index": 0,
+      "sha256": "34b875a677bf44740a9e5e4b5fad8017b59339e306d630f34be975ab91331fac",
+      "positions": [
+        [
+          239,
+          14
+        ],
+        [
+          299,
+          51
+        ]
+      ],
+      "size": [
+        62,
+        9
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "b8e1f80bd70ae0784c7855a451731b745fddb67749d23f637be9082b75e9575b"
+          ],
+          [
+            "28391d3bc64ec15cbb090426b04aa6b7649c3cc85f11230bb0105e02d15e3624"
+          ]
+        ],
+        [
+          [
+            "3b21278178ed3463f3bde3a35f088caf6d99ff1b2f647d9a0c2b8de599ec3dc6"
+          ],
+          [
+            "fa51fd49abf67705d6a35d18218c115ff5633aec1f9ebfdc9d5d4956416f57f6"
+          ]
+        ]
+      ],
+      "count": 4
+    },
+    "chaos_blk_490_s0": {
+      "source": "v1",
+      "index": 0,
+      "sha256": "6ec7e3b326dd6ac88d5a8a5cd04369b76808480bb35c54e0a3745a017589984a",
+      "positions": [
+        [
+          436,
+          32
+        ],
+        [
+          324,
+          46
+        ]
+      ],
+      "size": [
+        50,
+        9
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "a08413c4bcb43cfcc6c85fdf9a761bc386c71160c7fc0872171a27d9aed8775d"
+          ],
+          [
+            "dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85"
+          ]
+        ],
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_491_s1": {
+      "source": "v1",
+      "index": 0,
+      "sha256": "092d3d1b8eda6b08a37dca48a65659e0fdb0a1af111b34ab64a66b593a353722",
+      "positions": [
+        [
+          98,
+          50
+        ],
+        [
+          508,
+          50
+        ]
+      ],
+      "size": [
+        54,
+        12
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "403bb493e0652d178ac8ca8544d9ecc16f46122298a4859914c7ff71698fcf5a"
+          ]
+        ],
+        [
+          [
+            "582967534d0f909d196b97f9e6921342777aea87b46fa52df165389db1fb8ccf"
+          ],
+          [
+            "403bb493e0652d178ac8ca8544d9ecc16f46122298a4859914c7ff71698fcf5a"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_484_s0": {
+      "source": "v1",
+      "index": 2,
+      "sha256": "4a9e049dda4781e888fe1d0f1adb8234ec63c94e51fd89787b93f13062c47efc",
+      "positions": [
+        [
+          252,
+          33
+        ],
+        [
+          158,
+          60
+        ]
+      ],
+      "size": [
+        41,
+        8
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+          ],
+          [
+            "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+          ]
+        ],
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          []
+        ]
+      ],
+      "count": 2
+    },
+    "chaos_blk_098_s0": {
+      "source": "v2",
+      "index": 0,
+      "sha256": "01ba23b6776e65eaddf8c18251b572215ea140679ef12ac8ba2fb5f591ac588a",
+      "positions": [
+        [
+          399,
+          21
+        ],
+        [
+          133,
+          55
+        ]
+      ],
+      "size": [
+        65,
+        10
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "b277fd623676a525c29b9eb155afc8c9010681814ceafb2d7627f47b9a232576"
+          ],
+          [
+            "adf5a890f0aec8298377b12d60151946eae14edc97a4e8843f0bf16152c7fb49"
+          ]
+        ],
+        [
+          [
+            "b277fd623676a525c29b9eb155afc8c9010681814ceafb2d7627f47b9a232576"
+          ],
+          [
+            "582967534d0f909d196b97f9e6921342777aea87b46fa52df165389db1fb8ccf"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "chaos_blk_030_s1": {
+      "source": "v2",
+      "index": 0,
+      "sha256": "eca9a2d96c76d6a087b30c6f10d51558c2af86d933dd3e45bdd8904d552dc17c",
+      "positions": [
+        [
+          10,
+          39
+        ],
+        [
+          266,
+          57
+        ]
+      ],
+      "size": [
+        56,
+        8
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [],
+          [
+            "446be308664e1964b816217ba48334a777837850765f863efbba3c6608da6b90",
+            "b427c3dec9045990213ccc3dbffbdf189e75c7ce18e1a86ed7c4fe9a2db5d627"
+          ]
+        ],
+        [
+          [
+            "184df936d41b2da8d10163ada0ad89d1fa80dfd743f266bcec225e1d392d373f"
+          ],
+          [
+            "446be308664e1964b816217ba48334a777837850765f863efbba3c6608da6b90",
+            "fa51fd49abf67705d6a35d18218c115ff5633aec1f9ebfdc9d5d4956416f57f6"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "extra_chaos_032_s1": {
+      "source": "sib",
+      "index": 0,
+      "sha256": "427157b39316e8deb6932fce5542d63bdca08280744a5e595f4c97b2d26ef1bc",
+      "positions": [
+        [
+          211,
+          31
+        ],
+        [
+          59,
+          44
+        ]
+      ],
+      "size": [
+        41,
+        12
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "6929adae851d8522fccccc1cd3059119748cc66eeb8168ce7e5e7c79b98d7d63"
+          ],
+          [
+            "dfca5da56b8cdb627309e2aa5a45e17b0e3e3e09e729209216b4fb0684ad8bae"
+          ]
+        ],
+        [
+          [
+            "ae4e19fd6a9209da19e133f95a920e92f917d30319cf0ac18b5becbd85fc07c1"
+          ],
+          [
+            "dfca5da56b8cdb627309e2aa5a45e17b0e3e3e09e729209216b4fb0684ad8bae"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "extra_chaos_081_s0": {
+      "source": "sib",
+      "index": 0,
+      "sha256": "f850bdd28ca6bb180ec5179287af504cf43d7b400bd72de731c0c45cac37b6b6",
+      "positions": [
+        [
+          11,
+          16
+        ],
+        [
+          156,
+          48
+        ]
+      ],
+      "size": [
+        39,
+        12
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [],
+          [
+            "8de0b3c47f112c59745f717a626932264c422a7563954872e237b223af4ad643",
+            "66a04d9dd0db1ff8ae5c7ef7e42ed70661bbdf0ec85836232dc16a07ef2b7580"
+          ]
+        ],
+        [
+          [
+            "28391d3bc64ec15cbb090426b04aa6b7649c3cc85f11230bb0105e02d15e3624"
+          ],
+          [
+            "8de0b3c47f112c59745f717a626932264c422a7563954872e237b223af4ad643",
+            "c093955cebfac85b136d4eb53ac1968f90c9197bc992cb1befd365ec3f2a9649"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "extra_chaos_307_s0": {
+      "source": "sib",
+      "index": 0,
+      "sha256": "95e9044b2e0d48781a34126b9daf2fab646e3709faa4e8259ade7f8dee30a89a",
+      "positions": [
+        [
+          46,
+          14
+        ],
+        [
+          223,
+          57
+        ]
+      ],
+      "size": [
+        48,
+        12
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+          ],
+          [
+            "fa51fd49abf67705d6a35d18218c115ff5633aec1f9ebfdc9d5d4956416f57f6"
+          ]
+        ],
+        [
+          [
+            "52367a6622b19f08825e915fad80c542ad4f4c34dbcebad9f5007994b3e39208"
+          ],
+          [
+            "f4b06ef6d3c81436f60a318c81c42f8f7e2d774d45a22f3b9b5f3b6980d28146"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "extra_chaos_344_s0": {
+      "source": "sib",
+      "index": 0,
+      "sha256": "5cf31d169673dab591324330b67204a82812312de1f0b2e4f9e1979bc314c979",
+      "positions": [
+        [
+          320,
+          39
+        ],
+        [
+          431,
+          73
+        ]
+      ],
+      "size": [
+        35,
+        10
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "b9776d7ddf459c9ad5b0e1d6ac61e27befb5e99fd62446677600d7cacef544d0"
+          ],
+          [
+            "c697d2981bf416569a16cfbcdec1542b5398f3cc77d2b905819aa99c46ecf6f6"
+          ]
+        ],
+        [
+          [
+            "28391d3bc64ec15cbb090426b04aa6b7649c3cc85f11230bb0105e02d15e3624"
+          ],
+          [
+            "a637996908ea33349070be8ce1b830a7079e199d8ac0fc2f3eed5275fc3a6258"
+          ]
+        ]
+      ],
+      "count": 1
+    },
+    "extra_chaos_399_s0": {
+      "source": "sib",
+      "index": 0,
+      "sha256": "6b60c5d2b05742c6d5cc75c462cb2f20f28c0ba9a6438393ddd446c2f6bae49d",
+      "positions": [
+        [
+          99,
+          66
+        ],
+        [
+          421,
+          66
+        ]
+      ],
+      "size": [
+        50,
+        13
+      ],
+      "original": "OX",
+      "anchors": [
+        [
+          [
+            "a6556e4852e2639053a38b26fb4b2fd4cd61a64010c80ab99bef06edaf41dc06"
+          ],
+          [
+            "1f5be66894e5ef6a6919e1f6499a7c1edd34f8edeaa2a736a6d31c341c9ba6ae"
+          ]
+        ],
+        [
+          [
+            "22466b5a68ad045ff73e3f9c7b0f9edd3fe66651d18efe3b7cfc943acb667093"
+          ],
+          []
+        ]
+      ],
+      "count": 1
+    },
+    "extra_chaos_428_s0": {
+      "source": "sib",
+      "index": 0,
+      "sha256": "251f5bc950f2e619045af48afd5ea5d6336342622a11a6ec7ba1eef6682c3085",
+      "positions": [
+        [
+          211,
+          43
+        ],
+        [
+          228,
+          60
+        ]
+      ],
+      "size": [
+        56,
+        9
+      ],
+      "original": "XO",
+      "anchors": [
+        [
+          [
+            "577bf0c4f4ee4f887ec975d9f5356309244babf9fad24797025228a2092d78fd"
+          ],
+          []
+        ],
+        [
+          [
+            "a9f4b3d22a523fdada41c85c175425bcd15b32b4cd0f54d9433accd52d7195a1"
+          ],
+          []
+        ]
+      ],
+      "count": 1
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "code": {
+    "src/ocr_mech/interventions/glyph_paths.py": "a74a61cf6f0eceb868ef7bcebf994e33f80574ca724bed8e9d8421cbb49addce",
+    "src/ocr_mech/interventions/word_branches.py": "54a7af6d6b70a2213d7630b8fdc281673ee094c635cebefc2efb58a85ceccfd8",
+    "src/ocr_mech/interventions/ink_candidates.py": "a30eb3c318d3c6bc8b36fe0cba4fd757a7bd87cd57b2bb0ff76934ca076c916b",
+    "src/ocr_mech/interventions/visual_decode.py": "d2bc35e4b480963125ad5d44487320ba5b841530a8fbbad802c3df679087c331",
+    "src/ocr_mech/data/classical_pairs.py": "1db9dd6e50ed75ae4f3dd9367ded38d90b9e8a4bd126a7af7e20f0cc02c218c1",
+    "src/ocr_mech/data/glyph_strips.py": "18db1ebf58e5b80918fa35fbe674215595dcd5ff768ca7d36d06ee1a190d5acd",
+    "src/ocr_mech/metrics/glyph_evidence.py": "cf7358bae8654c59735d5921634ac2f6b9b24877d20ae8bab783abc987fe5c9a"
+  },
+  "splits": {
+    "pilot": {
+      "manifest": "4b99dbcd53bce517bfc81a8085d79626ba979724ee50685bf371c08580b5f08d",
+      "source": "b1938dbb24446ee45f1a3c66909e55bf95dda03456d6fd19e3368a22f23c0747",
+      "fonts": {
+        "cambria.ttc": "84e70ccc1664482f4a960442c7a166c91a1b2cf98ff88c33cb73f79403f66d7b",
+        "calibri.ttf": "57e93ff143572bcc092c1f56202d43ddc07bb119aa104c6d7af163470fb551f6"
+      }
+    },
+    "transfer": {
+      "manifest": "ff04c3e5780a15e6f9cf1b43d51a4b75280edc680ad926d0b2ea9bf510c90e49",
+      "source": "b1938dbb24446ee45f1a3c66909e55bf95dda03456d6fd19e3368a22f23c0747",
+      "fonts": {
+        "constan.ttf": "495577bf8ef74deab6ecc2e7acf63cd966184148f9bc2044a1068cd58501577e",
+        "corbel.ttf": "a183b77b655df66793639af7874828fb50f748dc4af57ae40f758156f7f34634"
+      }
+    }
+  },
+  "templates": [
+    "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804",
+    "1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852",
+    "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+    "38dffcaf1fac89492f7c56c600a14daf36ae42f7c21985cd4134ae113124a58f"
+  ]
+}

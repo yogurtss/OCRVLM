@@ -1,0 +1,16 @@
+{
+  "paddleocr_vl16/baseline.jsonl": "6248a131b28245eeb906050b73032d5ed9aff0dfd982b4d2ea5da0a9f749ac52",
+  "paddleocr_vl16/bvce.jsonl": "5bee77b947ba9506e149219fd357a5a565ad592b9c2d60f2851e13fb2fdec796",
+  "paddleocr_vl16/bvce_c3e.jsonl": "61cecc4dfa936685a0f521cb30d716b14c9f0f676a675fce9a82b0e73b07898f",
+  "paddleocr_vl16/ds_dcd.jsonl": "86966d30e6397ac0190673322950a23d68a18451d2873740ecb1f98438796740",
+  "paddleocr_vl16/ds_dcd_plus.jsonl": "7899f42d1ecdc44b3843ee419b001f17a150da1fd6bb71a7bff20a6d0473d5e1",
+  "paddleocr_vl16/hncd_v2_lex.jsonl": "8035f3e6b676a2d118c310259ad14d790200dceb94eda2204676445d43fadf28",
+  "paddleocr_vl16/oacd_mean.jsonl": "58ab45c9f4e17be5673fa3055c29d1f9f5e84703e6a755786e127a1a54445af2",
+  "paddleocr_vl18/baseline.jsonl": "717916f5d903682953a2afe872782499f8d9ca438b59dd4da600c4b6f91d7061",
+  "paddleocr_vl18/bvce.jsonl": "61267161fc6f8938eeaade877e840990ad9cc20bf11364bcf886abba14ab5c64",
+  "paddleocr_vl18/bvce_c3e.jsonl": "4fe19201ec1ca81d713ce1f26d16ade34ae928c77654638eba41beaed63edb98",
+  "paddleocr_vl18/ds_dcd.jsonl": "51c7bc7c3a413497ec10e583bda42e394010b707147b8c92112b74ab310117c6",
+  "paddleocr_vl18/ds_dcd_plus.jsonl": "60167cc453c215e89193bf96d5d08a2ea696a4de4c76e59e4e03c028f1393686",
+  "paddleocr_vl18/hncd_v2_lex.jsonl": "59f8f0b8bdcdcb96692e9d93f2986527b18bbaf77d6c28ddba0cca180e9d772a",
+  "paddleocr_vl18/oacd_mean.jsonl": "743939870b04d89e7af5f97d72849e7ef8f484fbc6331396ff4b57bde2c8f16a"
+}

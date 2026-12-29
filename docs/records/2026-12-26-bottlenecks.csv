@@ -1,0 +1,10 @@
+model,suites,n,original_errors,recovered,decision,correct_content,content_available,no_correct_combination,agreement,other_abstention,extra_unprotected,extra_view
+paddle18,vis_check+vis_probe+vis_shift+vis_sibling+hwdb_check+hwdb_repeat,726,203,42,19,49,3,47,18,25,11,
+paddle16,vis_check+vis_probe+vis_shift+vis_sibling+hwdb_check+hwdb_repeat,726,296,75,24,69,19,63,13,33,25,
+ovis,vis_check+vis_probe+vis_shift+vis_sibling+hwdb_check+hwdb_repeat,726,329,47,25,125,32,60,10,30,107,
+paddle18,vis_extent+hwdb_extent,183,53,11,4,17,1,4,7,9,4,
+paddle16,vis_extent+hwdb_extent,183,84,14,5,44,6,3,7,5,17,
+ovis,vis_extent+hwdb_extent,183,65,13,7,20,4,7,3,11,13,
+paddle18,vis_cover,192,43,5,6,14,0,8,9,1,5,
+paddle16,vis_cover,192,59,21,4,15,2,10,5,2,6,
+ovis,vis_cover,192,93,12,5,49,7,15,3,2,41,

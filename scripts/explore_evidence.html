@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>冻结 OCR 识别器 · 配对比较</title>
+<style>
+:root{color-scheme:light dark;--page:#f6f6f2;--paper:#fff;--ink:#1c2829;--dim:#566567;--rule:#d7dfdb;--good:#006b57;--bad:#ac382a;--tint:#e6f1ed}
+@media(prefers-color-scheme:dark){:root{--page:#101718;--paper:#172123;--ink:#edf7f3;--dim:#b0c1c3;--rule:#384749;--good:#6fe1c5;--bad:#ffa793;--tint:#203c37}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:36px 28px 52px}
+header,.key,section>div,.meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px 18px;flex-wrap:wrap}
+header{border-bottom:2px solid var(--ink);padding-bottom:14px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3vw,33px);font-weight:650;letter-spacing:-.02em}
+h2{font-size:clamp(18px,4.6vw,21px);overflow-wrap:anywhere;text-wrap:balance}
+h3{font-size:17px}
+small,.muted,.key,footer,label{color:var(--dim);font-size:13px}
+form{display:grid;grid-template-columns:1.15fr 1.5fr 1fr 1.2fr;gap:12px;margin:22px 0}
+label{display:grid;gap:5px;min-width:0}
+select{background:var(--paper);color:var(--ink);font:inherit;font-size:15px;line-height:1.3;height:44px;width:100%;border:1px solid var(--rule);border-radius:6px;padding:0 9px;text-overflow:ellipsis}
+.meta{color:var(--good)}
+#scope{margin-top:5px;max-width:80ch}
+.key{margin:12px 0 7px}
+section{margin:12px 0 20px;border-radius:9px;background:var(--paper);padding:16px 20px;border:1px solid var(--rule)}
+section>div{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;text-align:right}
+td,th{padding:10px 8px;border-top:1px solid var(--rule);white-space:nowrap;line-height:1.4}
+thead th{color:var(--dim);font-size:12px;font-weight:500}
+tr>:first-child{text-align:left;padding-left:0}
+tr>:last-child{padding-right:0}
+tbody th{font-weight:500;white-space:normal;overflow-wrap:anywhere;width:24%}
+code{font:12px/1.3 ui-monospace,monospace;color:var(--dim);display:block}
+tbody tr:hover{background:var(--tint)}
+.up{color:var(--good)}
+.down{color:var(--bad)}
+.axis{width:23%;position:relative}
+thead th:nth-child(5){text-align:center}
+.track{position:relative;height:20px;background:linear-gradient(to right,transparent calc(50% - .5px),var(--dim) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))}
+.track:before{content:"";background:var(--rule);height:1px;position:absolute;top:50%;left:0;right:0}
+.range,.point{position:absolute;background:currentColor;top:50%;transform:translateY(-50%)}
+.range{height:3px}
+.point{width:9px;height:9px;border-radius:50%;margin-left:-4.5px}
+footer{line-height:1.8}
+@media(max-width:920px){
+ main{padding:24px 16px}
+ form{grid-template-columns:1fr 1fr}
+ section{padding:12px}
+ td,th{padding:8px 5px}
+ .axis{width:15%}
+}
+@media(max-width:760px){
+ body{font-size:14px}
+ table,tbody{display:block}
+ thead{display:none}
+ tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-top:1px solid var(--rule);padding:11px 0}
+ td,th{padding:0;border:0;text-align:left}
+ tbody th{width:auto;grid-column:1/-1;display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
+ tbody td:before{content:attr(data-label);display:block;font-size:12px;color:var(--dim)}
+ .interval{grid-column:3/5}
+ .axis{width:auto;margin:0 5px}
+ .score,.delta{grid-column:span 1}
+ tbody td:nth-child(n+5){grid-row:3}
+ tbody td.axis{grid-column:1/3}
+}
+@media(max-width:480px){
+ main{padding:18px 10px}form{grid-template-columns:1fr;gap:7px;margin:14px 0}select{font-size:16px}
+ .interval{grid-column:1/-1;grid-row:3}
+ .score,.delta{grid-column:span 2}
+ tbody td:nth-child(n+5){grid-row:4}
+ tbody td.axis{grid-column:1/3}
+}
+@media print{form{display:none}section,tr{break-inside:avoid}body{font-size:12px}main{padding:0}}
+</style>
+<main>
+<header><h1>冻结 OCR 模型配对比较</h1><small id="count"></small></header>
+<form>
+<label>数据集<select id="dataset"></select></label>
+<label>批次及指标<select id="batch"></select></label>
+<label>识别器<select id="model"></select></label>
+<label>干预方法<select id="method"></select></label>
+</form>
+<div aria-live="polite" aria-atomic="true">
+<div class="meta"><h2 id="title"></h2><strong id="denom"></strong></div>
+<p id="scope" class="muted"></p>
+<div class="key"><span>数值乘 100，差值按原指标方向计算。区间为配对 95% 区间。</span><span id="scale"></span></div>
+</div>
+<div id="results"></div>
+<noscript>请启用 JavaScript，或直接查看随附的分项 CSV。</noscript>
+<footer>
+<p id="unit"></p>
+<p>改对表示从未满分变成满分，改坏表示从满分变成未满分。分组数见各模型原读栏。区域指标只覆盖给定的裁图。不同批次可能共享页面、书写者或语句，请勿合并计分。</p>
+<p>PP6 为额外的冻结识别器。缺失的实验保留为空缺。所有区间只针对所选样本，未校正多重比较。</p>
+</footer>
+</main>
+<script type="application/json" id="data">__EVIDENCE_DATA__</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const {metrics,charts}=JSON.parse(byId("data").textContent);
+const names={paddle18:"PaddleOCR-VL-1.8",paddle16:"PaddleOCR-VL-1.6",ovis:"OvisOCR3",pp6:"PP-OCRv6"};
+const titles={
+ lines_726:"历史首批",lines_183:"历史追加",vis_cover:"历史新行",vis_dev:"历史开发行",vis_reserve:"历史复核行",
+ grid_check:"方格检查",hme_all:"公式两组合计",
+ followup:"首轮复核",transfer:"迁移",hwdb_passage:"低重合",recheck:"重检",
+ checked_lock:"组合复核 · 原 375",checked_dev:"组合复核 · 开发 391",
+ final_lock:"同页核对 · 原 375",final_dev:"同页核对 · 开发 391",
+ mini:"原 mini",real:"原 real",virgin:"原 virgin",virgin_v2:"原 virgin_v2",archive:"原始清单合计",
+ public_dev:"公开开发",public_test:"公开评测",hme_dev:"公式开发",hme_check:"公式复核",
+ screen_check:"实拍复核",screen_repeat:"实拍重复",development:"词框开发",regression:"词框回归",
+ repeat:"词框追加",ordinary:"普通字段",siblings:"同页新词",controls:"普通字段复核",
+ controls_letters:"普通字母词",controls_numbers:"数字字段",natural_text:"原尺寸正文",small_text:"缩略正文",
+ natural_reduced:"可缩小正文",small_reduced:"已缩小正文",natural_blocks:"自然块",
+ paired_text:"成对正文",funsd_pairs:"字段",sibling_blocks:"同页其他区块"
+};
+const tasks={text:"文本",formula:"公式",table:"表格",word:"词框"};
+const methodTitles={
+ cover_lines:"旧方法",span_fusion:"完整路径",span_whole:"整行二选一",cover_native:"同终点单路径",
+ ctc_only:"只用 PP6",center_prompt:"修改提示",longest_raw:"保留最长行",evidence_lines:"首轮联合",
+ checked_fields:"字段检查 + PP6",edge_window:"截取原读",isolated_line:"遮挡重读",isolated_checked:"遮挡 + PP6",
+ horizontal_always:"水平遮挡",center_read:"中心投影",center_isolated:"备用遮挡",center_both:"备用遮挡 + PP6",
+ clipped_line:"检查裁边",clipped_both:"检查裁边 + PP6",ruled_line:"排除横线",ruled_both:"排除横线 + PP6",
+ line_prefilter:"一次识别",filtered_fields:"同区域重评分 + PP6",document_evidence:"终止检查",
+ grid_line:"检查格线",grid_fields:"格线 + PP6",spanning_line:"检查格线跨度",spanning_fields:"格线跨度 + PP6",
+ periodic_line:"等间距限制",periodic_fields:"等间距 + PP6",either_rule_line:"单侧横线限制",
+ either_rule_fields:"单侧横线 + PP6",two_weak_line:"双侧横线限制",two_weak_fields:"双侧横线 + PP6",
+ checked:"词内核对与末行检查",document_evidence_preserve:"表格保留标题",
+ support_single:"单次生成后核对",support_checked:"联合复核后核对",retained_checked:"联合版加段落保护",
+ review:"固定版",revised:"修订版",block_check:"整段优先复核",local_first:"单缝优先",spaced_check:"未确认再分散插空",
+ printed_first:"直接采纳局部提议",distributed:"单次分散插空",phase_center:"画布中心",phase_up:"上移",phase_down:"下移",
+ phase_left:"左移",phase_right:"右移",phase_medoid:"五个位置中位串",phase_majority:"至少三处同意",
+ document_fusion:"原区域方法",document_fusion_frame:"原区域方法加标题保护",
+ view_fusion:"原多视图复核",paragraph_rows:"逐行补漏",paragraph_prefix:"前缀检查",
+ document_guard:"保守检查",document_extent:"检查完整性",take_alternate:"总选备选",grid_medoid:"多视图中位串",
+ primary_only:"只看主视图",no_stop_test:"取消终止检查",paragraph_coverage:"段落覆盖",edge_only:"仅裁边缘整行",edge_extent:"边缘和完整性检查",
+ paragraph_scope:"补漏与裁边",coverage_only:"仅补漏与裁边",drop_text:"只看文本差异",drop_pixels:"只看边缘墨迹",shorter_grid:"选短读法",formula_phase:"公式网格",
+ printed_agreement:"印刷词一致性",padded:"两侧补白",gap:"中间插空",spaced:"逐处插空",
+ confirmed:"保留大小写并确认",case_gap:"插空且保留大小写",case_vote:"投票且保留大小写",
+ confirmed_insert:"确认并补漏",support_four:"四票一致",gap_once:"PP6 加单次插空",gap_ctc:"PP6 加插空",
+ pp6:"只用 PP6",parts:"两半各读",reverse:"交换还原",majority:"含原读投票",separated:"断开后投票"
+};
+const primary=new Set(("cover_lines ctc_only grid_line grid_fields spanning_line spanning_fields document_fusion review "+
+ "checked support_single support_checked retained_checked document_guard document_evidence_preserve revised block_check local_first spaced_check distributed formula_phase "+
+ "pp6 confirmed_insert gap_once").split(" "));
+const core=new Set(("cover_lines ctc_only center_read clipped_line clipped_both ruled_line ruled_both line_prefilter filtered_fields "+
+  "document_evidence document_guard document_extent paragraph_coverage edge_only paragraph_scope formula_phase printed_agreement "+
+  "padded gap majority separated confirmed pp6").split(" "));
+const dataset=byId("dataset"),batch=byId("batch"),model=byId("model"),method=byId("method");
+const distinct=values=>[...new Set(values)];
+const label=(map,id)=>Object.hasOwn(map,id)?map[id]:id;
+const metricName=c=>metrics[c.metric][0]+(metrics[c.metric][1]>0?" ↑":" ↓");
+const batchName=c=>c.cohort.startsWith("final_")?
+ [label(titles,c.cohort),label(tasks,c.task),c.n+" 例"].join(" · "):
+ [label(titles,c.cohort)+(c.protocol==="five_views"?"（五图）":""),label(tasks,c.task),c.n+" 例",metricName(c)].join(" · ");
+function fill(select,pairs,value){
+ select.replaceChildren(...pairs.map(([v,s])=>new Option(s,v)));
+ if(pairs.some(([v])=>String(v)===value)) select.value=value;
+}
+function chooseDataset(){
+ const entries=charts.map((c,i)=>[i,c]).filter(([,c])=>c.dataset===dataset.value);
+ const preferred=entries.find(([,c])=>c.cohort==="final_lock"&&c.dataset==="CHAOS-Bench")||
+   entries.find(([,c])=>["transfer","public_test","repeat","hme_check","screen_check"].includes(c.cohort));
+ fill(batch,entries.map(([i,c])=>[i,batchName(c)]),String(preferred?.[0]));
+ chooseBatch();
+}
+function chooseBatch(){
+ const c=charts[batch.value];
+ fill(model,[["*","全部识别器"],...Object.entries(names).filter(([m])=>c.models[m])],model.value);
+ chooseModel();
+}
+function chooseModel(){
+ const all=Object.entries(charts[batch.value].models).filter(([m])=>model.value==="*"||m===model.value);
+ const methods=distinct(all.flatMap(([,c])=>Object.keys(c.rows)));
+ const options=[];
+ if(methods.some(k=>["checked","spanning_fields","grid_fields","review","revised","block_check","confirmed_insert"].includes(k))) options.push(["fixed","主要方法与对照"]);
+ if(methods.some(k=>core.has(k))) options.push(["core","早期方案与对照"]);
+ fill(method,[...options,["*","全部方法"],...methods.map(k=>[k,label(methodTitles,k)])],method.value);
+ draw();
+}
+</script>
+<script>
+"use strict";
+const notes={
+ lines_726:"历史开发。含不同原始拆分中的样本。",lines_183:"历史追加开发。",vis_cover:"历史 192 行，来自已见文档。与迁移批次不同。",
+ followup:"首轮方法的复核批次。后续修订参考过这里的结果。",
+ transfer:"迁移比较。横线检查和一次识别在看过这批结果后提出。",
+ hwdb_passage:"与部分本地清单的八字片段重合较低，文件块可能重复。",
+ recheck:"规则调整后追加的新行。与先前批次共享来源文档或文件块。",
+ grid_check:"新增 345 行 CASIA 和 96 行 VisCGEC 分开计分。直接运行格线与跨度检查，同一来源可能重复。",
+ mini:"原 375 项，已包含在历史合计中。各项均用于开发。正文的修订版以整段优先，当前组合在单缝未确认时再分散插空。",archive:"历史清单合计，包含原 mini。各任务分别计分。",
+ hme_all:"包含 25 题开发和 75 题复核，不能再与两组相加。",
+ paired_text:"同一批文档的对应区域。数字页与屏摄页共享来源。",
+ checked_lock:"原 375 项按同一入口复测。该批结果反复用于开发。正文的两种读法来自同一请求。",
+ final_lock:"375 张原 mini 已反复用于开发。英文改字与可选的两端保护仅用于段落。其他任务沿用联合版的专门处理。",
+ final_dev:"391 张开发图与原 mini 共享三个文档来源。两端保护参考过本批的误删和多抄案例。",
+ checked_dev:"另 391 张开发图，与原 375 张共享三个来源文档。正文的两种读法来自同一请求。",
+ screen_check:"屏摄复核。部分漏读例参与了后续补救规则的设计。",
+ screen_repeat:"另一组屏摄区域。部分区域参与了保护条件与逐行补救的设计。",
+ development:"开发词框。按给定框逐词识别。",regression:"回归词框。按给定框逐词识别。",
+ repeat:"追加词框。按给定框逐词识别。",siblings:"新框，与追加词框共享页面。",
+ controls:"FUNSD 训练页抽取的普通词及数字字段。",controls_letters:"普通字段复核中的字母词。",controls_numbers:"普通字段复核中的数字字段。",ordinary:"普通字母词和数字字段，用于估计误改。",
+ public_test:"公开区域的本地复核。正文、公式、表格按任务分列。",
+ sibling_blocks:"与先前区域同页的另外 103 块，按 108 个目标词计。",funsd_pairs:"保留空白和格式，与普通字段复用同一批词框。",
+ hme_dev:"手写公式开发题。",hme_check:"手写公式复核题。",small_text:"同一组正文的缩略压力测试。"
+};
+const units={
+ visible_rate:"可见词出现率按目标词计。改对和改坏按区块中所有目标词是否均出现计，无法确认对应位置。",
+ word_exact:"整词判定忽略空白，保留大小写和其他字符。",
+ word_accuracy:"严格匹配完整字段，原读保留空格、格式与标点。",
+ hit_rate:"按手写公式题目的匹配规则计数。",
+ cdm:"CDM 单列。参考自匹配只作渲染检查。",
+ teds:"按配对表格的 TEDS 计。结构相同仍可能有正文差异。",
+ text_edit:"正文采用配对区域的页均 Edit。满分表示按该协议归一化后的匹配。",
+ formula_edit:"公式采用配对区域的 Edit。字符串匹配与公式渲染相似度分列。"
+};
+function add(parent,tag,text,cls){
+ const element=document.createElement(tag);
+ if(text!=null) element.textContent=text;
+ if(cls) element.className=cls;
+ parent.append(element);
+ return element;
+}
+const fmt=x=>(Math.abs(x)<.000005?0:x*100).toFixed(3);
+const signed=x=>(x>=.000005?"+":"")+fmt(x);
+const tone=x=>x>=.000005?"up":x<=-.000005?"down":"muted";
+function draw(){
+ const c=charts[batch.value],dir=metrics[c.metric][1];
+ const models=Object.keys(names).filter(k=>c.models[k]&&(model.value==="*"||k===model.value));
+ const accepted=k=>method.value==="*"||(method.value==="fixed"?primary.has(k):method.value==="core"?core.has(k):method.value===k);
+ const entries=models.map(m=>{
+  const rows=c.models[m].rows;
+  const duplicate=k=>k==="block_check"&&Object.hasOwn(rows,"revised")&&
+    JSON.stringify(rows.block_check)===JSON.stringify(rows.revised);
+  return [m,Object.entries(rows).filter(([k])=>accepted(k)&&!(method.value==="fixed"&&duplicate(k)))];
+ });
+ const limit=Math.max(.001,...entries.flatMap(([,rows])=>rows.flatMap(([,r])=>r.slice(1,4).map(Math.abs))));
+ const pos=v=>50+v*dir*48/limit;
+ byId("title").textContent=c.dataset+" · "+label(tasks,c.task)+" · "+metricName(c).replace(" ","\u00a0");
+ byId("denom").textContent=c.cohort+" / "+c.protocol+" · "+c.n+" 例";
+ const scope=notes[c.cohort]||"本地小样本复核，含开发或已有结果的批次。";
+ const replay=c.cohort!=="grid_check"&&Object.values(c.models).some(m=>Object.hasOwn(m.rows,"spanning_fields"));
+ byId("scope").textContent=scope+(replay?" 本批的格线与跨度检查由已有原图和遮挡图的实际读法重放。":"");
+ byId("scale").textContent="图中向右为改善，中心为零，两端约 ±"+fmt(limit)+" 个百分点";
+ byId("unit").textContent=units[c.metric]||"单行按原文逐字计分。保留标点和空格。";
+ const results=byId("results");
+ results.replaceChildren();
+ const headings=["方法",metricName(c),"相对原读","差值区间","退步　|　改善","改对","改坏"];
+ for(const [m,rows] of entries){
+  const base=c.models[m];
+  const section=add(results,"section");
+  const header=add(section,"div");
+  add(header,"h3",names[m]);
+  add(header,"span","原读 "+fmt(base.baseline)+"　满分 "+base.perfect+" / "+c.n+"　"+base.groups+" 组","muted");
+  if(!rows.length){add(section,"p","此方法没有配对结果。","muted");continue;}
+  const table=add(section,"table");
+  table.setAttribute("aria-label",names[m]+" "+batchName(c));
+  const headingsRow=add(add(table,"thead"),"tr");
+  for(const title of headings) add(headingsRow,"th",title).scope="col";
+  const body=add(table,"tbody");
+  for(const [key,[s,d,l,h,r,b]] of rows){
+   const tr=add(body,"tr"),color=tone(d*dir);
+   const name=add(tr,"th",label(methodTitles,key));
+   name.scope="row";
+   if(Object.hasOwn(methodTitles,key)) add(name,"code",key);
+   const cell=(text,cls)=>{
+    const td=add(tr,"td",text,cls);
+    td.dataset.label=headings[tr.children.length-1];
+    return td;
+   };
+   cell(fmt(s),"score");
+   cell(signed(d),"delta "+color);
+   cell("["+signed(l)+", "+signed(h)+"]","interval");
+   const axis=cell(null,"axis "+color);
+   axis.setAttribute("aria-hidden","true");
+   const track=add(axis,"div",null,"track");
+   const range=add(track,"span",null,"range");
+   range.style.left=Math.min(pos(l),pos(h))+"%";
+   range.style.width=Math.abs(pos(l)-pos(h))+"%";
+   add(track,"span",null,"point").style.left=pos(d)+"%";
+   cell(r,r?"up":"muted");
+   cell(b,b?"down":"muted");
+  }
+ }
+}
+dataset.addEventListener("change",chooseDataset);
+batch.addEventListener("change",chooseBatch);
+model.addEventListener("change",chooseModel);
+method.addEventListener("change",draw);
+fill(dataset,distinct(charts.map(c=>c.dataset)).map(k=>[k,k]),"CASIA-HWDB2-line");
+byId("count").textContent=dataset.options.length+" 个数据集　/　"+charts.length+" 个分项";
+chooseDataset();
+</script>
+</html>

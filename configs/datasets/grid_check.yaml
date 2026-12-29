@@ -1,0 +1,6 @@
+# Existing local documents and file blocks, new rows drawn after the broken-grid audit.
+suites:
+  hwdb_grid: {manifest: evidence_lines/hwdb_grid.jsonl}
+  vis_grid:
+    manifest: evidence_lines/vis_grid.jsonl
+    exclude: [public_mini/server_vis.jsonl, public_mini/vis_shift.jsonl]

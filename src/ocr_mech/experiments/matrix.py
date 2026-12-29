@@ -1,10 +1,10 @@
 """Validated model × method plans and resumable per-GPU checkpoints."""
 
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
 import re
+from hashlib import sha256
+from pathlib import Path
 
 from ..config import read, save
 from ..data.server import read_rows, write_rows
@@ -23,19 +23,70 @@ def choose(names, choices):
 
 
 def dependencies(method, opts):
-    if opts.get("engine") not in ("cec", "replay"):
+    if opts.get("engine") == "filtered_fields":
+        return [opts.get("parent_method", "line_prefilter")]
+    if opts.get("engine") == "document_extent":
+        return ["baseline", "document_evidence"]
+    if opts.get("engine") == "detail_replay":
+        return ["baseline", "bvce_c3e"]
+    if opts.get("engine") not in (
+        "cec",
+        "replay",
+        "view_replay",
+        "view_fusion",
+        "factorial",
+        "partition",
+        "document_evidence",
+        "paragraph_coverage",
+        "formula_phase",
+        "edge_replay",
+        "isolated_line",
+        "center_read",
+        "printed_agreement",
+        "line_evidence",
+        "guarded",
+        "band_evidence",
+        "selective",
+        "spectrum",
+        "focus",
+    ):
         return []
     return ["baseline", "hncd_v2_full"] if method.startswith("expanded_") else ["baseline"]
 
 
 def compatible(arch, options):
     engine = options.get("engine", "spatial")
+    # Only the complete native text-line path can run on OvisOCR3. The
+    # decoder rejects non-text tasks instead of scoring a silent fallback.
+    if arch == "ovis" and engine == "selective" and options.get("spans"):
+        return not options.get("second_view")
+    if engine in (
+        "edge_replay", "document_evidence", "document_extent", "isolated_line", "center_read",
+        "line_prompt", "line_prefilter", "filtered_fields", "formula_phase",
+        "printed_agreement", "paragraph_coverage",
+    ):
+        return arch in {"paddle", "ovis"}
     if engine == "bvce":
         if options.get("verify_mode", "c3e") not in ("c3e", "global"):
             raise ValueError(f"Unknown BVCE verification mode: {options['verify_mode']}")
         # The structural proposals use the Paddle OTSL token vocabulary and KV replay.
         return arch == "paddle"
-    if engine in ("heads", "cec", "replay"):
+    if engine in (
+        "heads",
+        "cec",
+        "replay",
+        "view_replay",
+        "view_fusion",
+        "detail_replay",
+        "factorial",
+        "partition",
+        "line_evidence",
+        "guarded",
+        "band_evidence",
+        "selective",
+        "spectrum",
+        "focus",
+    ):
         return arch == "paddle"
     if engine == "dual":
         # OvisOCR3 mixes linear and full attention. Its history cannot be cropped per layer.
@@ -47,17 +98,23 @@ def compatible(arch, options):
 
 def plan(cfg, models=None, methods=None, preset="core"):
     explicit = methods is not None
+    optional = cfg.get("optional_methods", {})
     selected = choose(cfg["default_models"] if models is None else models, cfg["models"])
     if methods is None:
         if preset == "all":
-            methods = list(cfg["methods"])
+            methods = [m for m in cfg["methods"] if m not in optional]
         else:
             choose([preset], cfg["presets"])
             methods = cfg["presets"][preset]
-    requested = choose(methods, cfg["methods"])
+    requested = choose(methods, cfg["methods"] | optional)
     ordered = ["baseline"]
     for method in requested:
-        ordered.extend(dependencies(method, cfg["methods"][method]))
+        if method in optional:
+            cfg["methods"][method] = optional[method]
+        for key in dependencies(method, cfg["methods"][method]):
+            if key in optional:
+                cfg["methods"][key] = optional[key]
+            ordered.append(key)
         ordered.append(method)
     result = {}
     for name in selected:
@@ -158,6 +215,7 @@ def merge(folder, method, rows, shards):
 def worker(cfg, matrix, suites, rank, count, gpu, progress_lock=None):
     os.environ["CUDA_VISIBLE_DEVICES"] = gpu
     import torch
+
     from .benchmark import Decoder
 
     if progress_lock is not None:
@@ -182,7 +240,9 @@ def worker(cfg, matrix, suites, rank, count, gpu, progress_lock=None):
                 }
                 with path.open("a" if done else "w", encoding="utf8") as out:
                     pending = (row for row in rows if row["sample_id"] not in done)
-                    bar = progress(pending, label, initial=len(done), total=len(rows), position=rank)
+                    bar = progress(
+                        pending, label, initial=len(done), total=len(rows), position=rank
+                    )
                     for row in bar:
                         sid = row["sample_id"]
                         if mixed:

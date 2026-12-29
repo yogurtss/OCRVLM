@@ -1,0 +1,193 @@
+cohort,model,protocol,score,dataset,task,groups,n,method,reference,metric,delta,ci_low,ci_high,base_perfect,perfect,rescued,harmed,wins,losses
+final_lock,paddle18,direct,0.28846153846153844,CHAOS-Bench,text,50,88,baseline,baseline,visible_rate,0.0,0.0,0.0,21,21,0,0,0,0
+final_lock,paddle18,direct,0.7788461538461539,CHAOS-Bench,text,50,88,checked,baseline,visible_rate,0.4903846153846154,0.36792452830188677,0.6095238095238096,21,66,46,1,47,1
+final_lock,paddle18,direct,0.7980769230769231,CHAOS-Bench,text,50,88,support_single,baseline,visible_rate,0.5096153846153847,0.40594059405940597,0.6078431372549019,21,67,47,1,50,1
+final_lock,paddle18,direct,0.9134615384615384,CHAOS-Bench,text,50,88,support_checked,baseline,visible_rate,0.625,0.5188679245283019,0.7254901960784313,21,79,59,1,60,1
+final_lock,paddle18,direct,0.9134615384615384,CHAOS-Bench,text,50,88,retained_checked,baseline,visible_rate,0.625,0.5188679245283019,0.7254901960784313,21,79,59,1,60,1
+final_lock,paddle18,direct,0.030816640986132512,VisCGEC,text,90,90,baseline,baseline,cer,0.0,0.0,0.0,60,60,0,0,0,0
+final_lock,paddle18,direct,0.01386748844375963,VisCGEC,text,90,90,support_checked,baseline,cer,-0.01694915254237288,-0.04323527327080388,-0.0023391402770601122,60,69,9,0,11,1
+final_lock,paddle18,direct,0.0019825072199655095,OmniDocBench,text,26,52,baseline,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle18,direct,0.0017277950447235325,OmniDocBench,text,26,52,checked,baseline,text_edit,-0.000254712175241977,-0.0007641365257259297,0.0,46,47,1,0,1,0
+final_lock,paddle18,direct,0.0019825072199655095,OmniDocBench,text,26,52,support_single,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle18,direct,0.0017277950447235325,OmniDocBench,text,26,52,support_checked,baseline,text_edit,-0.000254712175241977,-0.0007641365257259297,0.0,46,47,1,0,1,0
+final_lock,paddle18,direct,0.0017277950447235325,OmniDocBench,text,26,52,retained_checked,baseline,text_edit,-0.000254712175241977,-0.0007641365257259297,0.0,46,47,1,0,1,0
+final_lock,paddle18,direct,0.05541755857310468,Real5-OmniDocBench,text,26,52,baseline,baseline,text_edit,0.0,0.0,0.0,31,31,0,0,0,0
+final_lock,paddle18,direct,0.04852497355094832,Real5-OmniDocBench,text,26,52,checked,baseline,text_edit,-0.00689258502215636,-0.019447727391947986,0.0,31,33,2,0,3,0
+final_lock,paddle18,direct,0.05541755857310468,Real5-OmniDocBench,text,26,52,support_single,baseline,text_edit,0.0,0.0,0.0,31,31,0,0,0,0
+final_lock,paddle18,direct,0.04852497355094832,Real5-OmniDocBench,text,26,52,support_checked,baseline,text_edit,-0.00689258502215636,-0.019447727391947986,0.0,31,33,2,0,3,0
+final_lock,paddle18,direct,0.04852497355094832,Real5-OmniDocBench,text,26,52,retained_checked,baseline,text_edit,-0.00689258502215636,-0.019447727391947986,0.0,31,33,2,0,3,0
+final_lock,paddle18,direct,0.09178443794671864,OmniDocBench,formula,5,10,baseline,baseline,formula_edit,0.0,0.0,0.0,4,4,0,0,0,0
+final_lock,paddle18,direct,0.09178443794671864,OmniDocBench,formula,5,10,support_checked,baseline,formula_edit,0.0,0.0,0.0,4,4,0,0,0,0
+final_lock,paddle18,direct,0.20476394898917052,Real5-OmniDocBench,formula,5,10,baseline,baseline,formula_edit,0.0,0.0,0.0,1,1,0,0,0,0
+final_lock,paddle18,direct,0.20409592822636302,Real5-OmniDocBench,formula,5,10,support_checked,baseline,formula_edit,-0.000668020762807503,-0.002004062288422459,0.0,1,1,0,0,1,0
+final_lock,paddle18,direct,0.9827064324410578,OmniDocBench,table,11,17,baseline,baseline,teds,0.0,0.0,0.0,10,10,0,0,0,0
+final_lock,paddle18,direct,0.9836642365818323,OmniDocBench,table,11,17,support_checked,baseline,teds,0.0009578041407745097,0.0,0.002873412422323921,10,10,0,0,1,0
+final_lock,paddle18,direct,0.965050114271083,Real5-OmniDocBench,table,11,17,baseline,baseline,teds,0.0,0.0,0.0,9,9,0,0,0,0
+final_lock,paddle18,direct,0.9668314842877471,Real5-OmniDocBench,table,11,17,support_checked,baseline,teds,0.0017813700166641189,0.0,0.005047215047215059,9,10,1,0,3,0
+final_lock,paddle18,direct,0.00211864406779661,Synthetic control,text,8,24,baseline,baseline,cer,0.0,0.0,0.0,21,21,0,0,0,0
+final_lock,paddle18,direct,0.00211864406779661,Synthetic control,text,8,24,checked,baseline,cer,0.0,0.0,0.0,21,21,0,0,0,0
+final_lock,paddle18,direct,0.00211864406779661,Synthetic control,text,8,24,support_single,baseline,cer,0.0,0.0,0.0,21,21,0,0,0,0
+final_lock,paddle18,direct,0.00211864406779661,Synthetic control,text,8,24,support_checked,baseline,cer,0.0,0.0,0.0,21,21,0,0,0,0
+final_lock,paddle18,direct,0.00211864406779661,Synthetic control,text,8,24,retained_checked,baseline,cer,0.0,0.0,0.0,21,21,0,0,0,0
+final_lock,paddle18,direct,0.9977652086475616,Synthetic control,table,5,15,baseline,baseline,teds,0.0,0.0,0.0,11,11,0,0,0,0
+final_lock,paddle18,direct,0.9977652086475616,Synthetic control,table,5,15,support_checked,baseline,teds,0.0,0.0,0.0,11,11,0,0,0,0
+final_lock,paddle16,direct,0.15384615384615385,CHAOS-Bench,text,50,88,baseline,baseline,visible_rate,0.0,0.0,0.0,12,12,0,0,0,0
+final_lock,paddle16,direct,0.75,CHAOS-Bench,text,50,88,checked,baseline,visible_rate,0.5961538461538461,0.49,0.7,12,64,53,1,57,1
+final_lock,paddle16,direct,0.7692307692307693,CHAOS-Bench,text,50,88,support_single,baseline,visible_rate,0.6153846153846154,0.51,0.7128712871287128,12,64,53,1,59,1
+final_lock,paddle16,direct,0.8846153846153846,CHAOS-Bench,text,50,88,support_checked,baseline,visible_rate,0.7307692307692307,0.6310521317011398,0.8214285714285714,12,76,65,1,68,1
+final_lock,paddle16,direct,0.8846153846153846,CHAOS-Bench,text,50,88,retained_checked,baseline,visible_rate,0.7307692307692307,0.6310521317011398,0.8214285714285714,12,76,65,1,68,1
+final_lock,paddle16,direct,0.025680534155110426,VisCGEC,text,90,90,baseline,baseline,cer,0.0,0.0,0.0,55,55,0,0,0,0
+final_lock,paddle16,direct,0.015408320493066256,VisCGEC,text,90,90,support_checked,baseline,cer,-0.01027221366204417,-0.015837582390249967,-0.005418452804781768,55,66,11,0,15,0
+final_lock,paddle16,direct,0.0018361374065870213,OmniDocBench,text,26,52,baseline,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle16,direct,0.0018361374065870213,OmniDocBench,text,26,52,checked,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle16,direct,0.0018361374065870213,OmniDocBench,text,26,52,support_single,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle16,direct,0.0018361374065870213,OmniDocBench,text,26,52,support_checked,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle16,direct,0.0018361374065870213,OmniDocBench,text,26,52,retained_checked,baseline,text_edit,0.0,0.0,0.0,46,46,0,0,0,0
+final_lock,paddle16,direct,0.0494366546036816,Real5-OmniDocBench,text,26,52,baseline,baseline,text_edit,0.0,0.0,0.0,33,33,0,0,0,0
+final_lock,paddle16,direct,0.04839557012970934,Real5-OmniDocBench,text,26,52,checked,baseline,text_edit,-0.001041084473972262,-0.004335563622557916,0.0019054218140634345,33,34,1,0,4,2
+final_lock,paddle16,direct,0.0494366546036816,Real5-OmniDocBench,text,26,52,support_single,baseline,text_edit,0.0,0.0,0.0,33,33,0,0,0,0
+final_lock,paddle16,direct,0.04839557012970934,Real5-OmniDocBench,text,26,52,support_checked,baseline,text_edit,-0.001041084473972262,-0.004335563622557916,0.0019054218140634345,33,34,1,0,4,2
+final_lock,paddle16,direct,0.04839557012970934,Real5-OmniDocBench,text,26,52,retained_checked,baseline,text_edit,-0.001041084473972262,-0.004335563622557916,0.0019054218140634345,33,34,1,0,4,2
+final_lock,paddle16,direct,0.04984907068240402,OmniDocBench,formula,5,10,baseline,baseline,formula_edit,0.0,0.0,0.0,5,5,0,0,0,0
+final_lock,paddle16,direct,0.04984907068240402,OmniDocBench,formula,5,10,support_checked,baseline,formula_edit,0.0,0.0,0.0,5,5,0,0,0,0
+final_lock,paddle16,direct,0.15820597455200713,Real5-OmniDocBench,formula,5,10,baseline,baseline,formula_edit,0.0,0.0,0.0,1,1,0,0,0,0
+final_lock,paddle16,direct,0.15820597455200713,Real5-OmniDocBench,formula,5,10,support_checked,baseline,formula_edit,0.0,0.0,0.0,1,1,0,0,0,0
+final_lock,paddle16,direct,0.9655859570807543,OmniDocBench,table,11,17,baseline,baseline,teds,0.0,0.0,0.0,10,10,0,0,0,0
+final_lock,paddle16,direct,0.9661306193901223,OmniDocBench,table,11,17,support_checked,baseline,teds,0.0005446623093680047,0.0,0.0016339869281045824,10,10,0,0,1,0
+final_lock,paddle16,direct,0.915940091617391,Real5-OmniDocBench,table,11,17,baseline,baseline,teds,0.0,0.0,0.0,8,8,0,0,0,0
+final_lock,paddle16,direct,0.9174731360451722,Real5-OmniDocBench,table,11,17,support_checked,baseline,teds,0.0015330444277812383,0.00020639834881319707,0.003005404395593675,8,9,1,0,4,0
+final_lock,paddle16,direct,0.007944915254237288,Synthetic control,text,8,24,baseline,baseline,cer,0.0,0.0,0.0,17,17,0,0,0,0
+final_lock,paddle16,direct,0.005826271186440678,Synthetic control,text,8,24,checked,baseline,cer,-0.0021186440677966097,-0.008075370121130552,0.0,17,18,1,0,1,0
+final_lock,paddle16,direct,0.007944915254237288,Synthetic control,text,8,24,support_single,baseline,cer,0.0,0.0,0.0,17,17,0,0,0,0
+final_lock,paddle16,direct,0.005826271186440678,Synthetic control,text,8,24,support_checked,baseline,cer,-0.0021186440677966097,-0.008075370121130552,0.0,17,18,1,0,1,0
+final_lock,paddle16,direct,0.005826271186440678,Synthetic control,text,8,24,retained_checked,baseline,cer,-0.0021186440677966097,-0.008075370121130552,0.0,17,18,1,0,1,0
+final_lock,paddle16,direct,0.9937782805429864,Synthetic control,table,5,15,baseline,baseline,teds,0.0,0.0,0.0,9,9,0,0,0,0
+final_lock,paddle16,direct,0.9937782805429864,Synthetic control,table,5,15,support_checked,baseline,teds,0.0,0.0,0.0,9,9,0,0,0,0
+final_lock,ovis,direct,0.08653846153846154,CHAOS-Bench,text,50,88,baseline,baseline,visible_rate,0.0,0.0,0.0,8,8,0,0,0,0
+final_lock,ovis,direct,0.6923076923076923,CHAOS-Bench,text,50,88,checked,baseline,visible_rate,0.6057692307692307,0.5102040816326531,0.6952380952380952,8,58,51,1,58,1
+final_lock,ovis,direct,0.7980769230769231,CHAOS-Bench,text,50,88,support_single,baseline,visible_rate,0.7115384615384616,0.61,0.8037383177570093,8,68,61,1,65,1
+final_lock,ovis,direct,0.9326923076923077,CHAOS-Bench,text,50,88,support_checked,baseline,visible_rate,0.8461538461538461,0.7722772277227723,0.9107142857142857,8,81,74,1,75,1
+final_lock,ovis,direct,0.9326923076923077,CHAOS-Bench,text,50,88,retained_checked,baseline,visible_rate,0.8461538461538461,0.7722772277227723,0.9107142857142857,8,81,74,1,75,1
+final_lock,ovis,direct,0.03749357986646122,VisCGEC,text,90,90,baseline,baseline,cer,0.0,0.0,0.0,41,41,0,0,0,0
+final_lock,ovis,direct,0.014894709809964048,VisCGEC,text,90,90,support_checked,baseline,cer,-0.022598870056497175,-0.02961126274466666,-0.015841503047082428,41,67,26,0,30,0
+final_lock,ovis,direct,0.00481822008133543,OmniDocBench,text,26,52,baseline,baseline,text_edit,0.0,0.0,0.0,44,44,0,0,0,0
+final_lock,ovis,direct,0.00457167175786403,OmniDocBench,text,26,52,checked,baseline,text_edit,-0.0002465483234714008,-0.000739644970414201,0.0,44,45,1,0,1,0
+final_lock,ovis,direct,0.00481822008133543,OmniDocBench,text,26,52,support_single,baseline,text_edit,0.0,0.0,0.0,44,44,0,0,0,0
+final_lock,ovis,direct,0.00457167175786403,OmniDocBench,text,26,52,support_checked,baseline,text_edit,-0.0002465483234714008,-0.000739644970414201,0.0,44,45,1,0,1,0
+final_lock,ovis,direct,0.00457167175786403,OmniDocBench,text,26,52,retained_checked,baseline,text_edit,-0.0002465483234714008,-0.000739644970414201,0.0,44,45,1,0,1,0
+final_lock,ovis,direct,0.1042471325797735,Real5-OmniDocBench,text,26,52,baseline,baseline,text_edit,0.0,0.0,0.0,32,32,0,0,0,0
+final_lock,ovis,direct,0.07447841901692845,Real5-OmniDocBench,text,26,52,checked,baseline,text_edit,-0.02976871356284505,-0.0752629650465852,0.0,32,32,0,0,3,0
+final_lock,ovis,direct,0.1042471325797735,Real5-OmniDocBench,text,26,52,support_single,baseline,text_edit,0.0,0.0,0.0,32,32,0,0,0,0
+final_lock,ovis,direct,0.07447841901692845,Real5-OmniDocBench,text,26,52,support_checked,baseline,text_edit,-0.02976871356284505,-0.0752629650465852,0.0,32,32,0,0,3,0
+final_lock,ovis,direct,0.07447841901692845,Real5-OmniDocBench,text,26,52,retained_checked,baseline,text_edit,-0.02976871356284505,-0.0752629650465852,0.0,32,32,0,0,3,0
+final_lock,ovis,direct,0.2147109752992106,OmniDocBench,formula,5,10,baseline,baseline,formula_edit,0.0,0.0,0.0,2,2,0,0,0,0
+final_lock,ovis,direct,0.2022109752992106,OmniDocBench,formula,5,10,support_checked,baseline,formula_edit,-0.012500000000000011,-0.03749999999999999,0.0,2,2,0,0,1,0
+final_lock,ovis,direct,0.18462271082875337,Real5-OmniDocBench,formula,5,10,baseline,baseline,formula_edit,0.0,0.0,0.0,0,0,0,0,0,0
+final_lock,ovis,direct,0.14153141876204728,Real5-OmniDocBench,formula,5,10,support_checked,baseline,formula_edit,-0.04309129206670609,-0.0933328379604259,0.0,0,0,0,0,2,0
+final_lock,ovis,direct,0.9774993495536096,OmniDocBench,table,11,17,baseline,baseline,teds,0.0,0.0,0.0,11,11,0,0,0,0
+final_lock,ovis,direct,0.9774993495536096,OmniDocBench,table,11,17,support_checked,baseline,teds,0.0,0.0,0.0,11,11,0,0,0,0
+final_lock,ovis,direct,0.970446978618304,Real5-OmniDocBench,table,11,17,baseline,baseline,teds,0.0,0.0,0.0,11,11,0,0,0,0
+final_lock,ovis,direct,0.9785854350321612,Real5-OmniDocBench,table,11,17,support_checked,baseline,teds,0.008138456413857242,0.0,0.02403839875051997,11,11,0,0,3,0
+final_lock,ovis,direct,0.01059322033898305,Synthetic control,text,8,24,baseline,baseline,cer,0.0,0.0,0.0,16,16,0,0,0,0
+final_lock,ovis,direct,0.009004237288135594,Synthetic control,text,8,24,checked,baseline,cer,-0.0015889830508474569,-0.003629764065335753,0.0,16,18,2,0,2,0
+final_lock,ovis,direct,0.01059322033898305,Synthetic control,text,8,24,support_single,baseline,cer,0.0,0.0,0.0,16,16,0,0,0,0
+final_lock,ovis,direct,0.009004237288135594,Synthetic control,text,8,24,support_checked,baseline,cer,-0.0015889830508474569,-0.003629764065335753,0.0,16,18,2,0,2,0
+final_lock,ovis,direct,0.009004237288135594,Synthetic control,text,8,24,retained_checked,baseline,cer,-0.0015889830508474569,-0.003629764065335753,0.0,16,18,2,0,2,0
+final_lock,ovis,direct,0.9989190548014076,Synthetic control,table,5,15,baseline,baseline,teds,0.0,0.0,0.0,13,13,0,0,0,0
+final_lock,ovis,direct,0.9989190548014076,Synthetic control,table,5,15,support_checked,baseline,teds,0.0,0.0,0.0,13,13,0,0,0,0
+final_dev,paddle18,direct,0.29411764705882354,CHAOS-Bench,text,50,88,baseline,baseline,visible_rate,0.0,0.0,0.0,24,24,0,0,0,0
+final_dev,paddle18,direct,0.7843137254901961,CHAOS-Bench,text,50,88,checked,baseline,visible_rate,0.49019607843137253,0.3942307692307692,0.5918367346938775,24,67,43,0,48,0
+final_dev,paddle18,direct,0.7352941176470589,CHAOS-Bench,text,50,88,support_single,baseline,visible_rate,0.44117647058823534,0.34615384615384615,0.5408163265306123,24,61,37,0,43,0
+final_dev,paddle18,direct,0.8921568627450981,CHAOS-Bench,text,50,88,support_checked,baseline,visible_rate,0.5980392156862746,0.5,0.6990291262135923,24,77,53,0,55,0
+final_dev,paddle18,direct,0.8921568627450981,CHAOS-Bench,text,50,88,retained_checked,baseline,visible_rate,0.5980392156862746,0.5,0.6990291262135923,24,77,53,0,55,0
+final_dev,paddle18,direct,0.013254786450662739,VisCGEC,text,90,90,baseline,baseline,cer,0.0,0.0,0.0,71,71,0,0,0,0
+final_dev,paddle18,direct,0.009818360333824251,VisCGEC,text,90,90,support_checked,baseline,cer,-0.003436426116838488,-0.00675683832069636,-0.0005047891905493715,71,76,6,1,7,1
+final_dev,paddle18,direct,0.042981472065105726,OmniDocBench,text,25,44,baseline,baseline,text_edit,0.0,0.0,0.0,36,36,0,0,0,0
+final_dev,paddle18,direct,0.04191695593607347,OmniDocBench,text,25,44,checked,baseline,text_edit,-0.0010645161290322586,-0.009000000000000001,0.005806451612903225,36,35,0,1,1,1
+final_dev,paddle18,direct,0.042981472065105726,OmniDocBench,text,25,44,support_single,baseline,text_edit,0.0,0.0,0.0,36,36,0,0,0,0
+final_dev,paddle18,direct,0.04191695593607347,OmniDocBench,text,25,44,support_checked,baseline,text_edit,-0.0010645161290322586,-0.009000000000000001,0.005806451612903225,36,35,0,1,1,1
+final_dev,paddle18,direct,0.03998147206510572,OmniDocBench,text,25,44,retained_checked,baseline,text_edit,-0.0030000000000000027,-0.009000000000000001,0.0,36,36,0,0,1,0
+final_dev,paddle18,direct,0.08923420742607646,Real5-OmniDocBench,text,25,44,baseline,baseline,text_edit,0.0,0.0,0.0,30,30,0,0,0,0
+final_dev,paddle18,direct,0.0842392241484845,Real5-OmniDocBench,text,25,44,checked,baseline,text_edit,-0.004994983277591958,-0.036657190635451496,0.021672240802675585,30,29,0,1,1,1
+final_dev,paddle18,direct,0.08923420742607646,Real5-OmniDocBench,text,25,44,support_single,baseline,text_edit,0.0,0.0,0.0,30,30,0,0,0,0
+final_dev,paddle18,direct,0.0842392241484845,Real5-OmniDocBench,text,25,44,support_checked,baseline,text_edit,-0.004994983277591958,-0.036657190635451496,0.021672240802675585,30,29,0,1,1,1
+final_dev,paddle18,direct,0.07701514388092597,Real5-OmniDocBench,text,25,44,retained_checked,baseline,text_edit,-0.012219063545150496,-0.036657190635451496,0.0,30,30,0,0,1,0
+final_dev,paddle18,direct,0.06200337297111491,OmniDocBench,formula,5,9,baseline,baseline,formula_edit,0.0,0.0,0.0,3,3,0,0,0,0
+final_dev,paddle18,direct,0.05836700933475127,OmniDocBench,formula,5,9,support_checked,baseline,formula_edit,-0.003636363636363639,-0.010909090909090908,0.0,3,3,0,0,1,0
+final_dev,paddle18,direct,0.12965556654952404,Real5-OmniDocBench,formula,5,9,baseline,baseline,formula_edit,0.0,0.0,0.0,3,3,0,0,0,0
+final_dev,paddle18,direct,0.12914536246789138,Real5-OmniDocBench,formula,5,9,support_checked,baseline,formula_edit,-0.0005102040816326592,-0.0015306122448979608,0.0,3,3,0,0,1,0
+final_dev,paddle18,direct,0.9023157641890683,OmniDocBench,table,9,13,baseline,baseline,teds,0.0,0.0,0.0,2,2,0,0,0,0
+final_dev,paddle18,direct,0.9023157641890683,OmniDocBench,table,9,13,support_checked,baseline,teds,0.0,0.0,0.0,2,2,0,0,0,0
+final_dev,paddle18,direct,0.8809001497869008,Real5-OmniDocBench,table,9,13,baseline,baseline,teds,0.0,0.0,0.0,1,1,0,0,0,0
+final_dev,paddle18,direct,0.8813671643533177,Real5-OmniDocBench,table,9,13,support_checked,baseline,teds,0.0004670145664169567,0.0,0.0016557789172969976,1,1,0,0,1,0
+final_dev,paddle18,direct,0.001288992008249549,Synthetic control,text,16,48,baseline,baseline,cer,0.0,0.0,0.0,44,44,0,0,0,0
+final_dev,paddle18,direct,0.0010311936065996391,Synthetic control,text,16,48,checked,baseline,cer,-0.0002577984016499098,-0.0008915370861477085,0.0,44,45,1,0,1,0
+final_dev,paddle18,direct,0.001288992008249549,Synthetic control,text,16,48,support_single,baseline,cer,0.0,0.0,0.0,44,44,0,0,0,0
+final_dev,paddle18,direct,0.0010311936065996391,Synthetic control,text,16,48,support_checked,baseline,cer,-0.0002577984016499098,-0.0008915370861477085,0.0,44,45,1,0,1,0
+final_dev,paddle18,direct,0.0010311936065996391,Synthetic control,text,16,48,retained_checked,baseline,cer,-0.0002577984016499098,-0.0008915370861477085,0.0,44,45,1,0,1,0
+final_dev,paddle18,direct,0.9977661227661228,Synthetic control,table,11,33,baseline,baseline,teds,0.0,0.0,0.0,28,28,0,0,0,0
+final_dev,paddle18,direct,0.9971144446950898,Synthetic control,table,11,33,support_checked,baseline,teds,-0.0006516780710329462,-0.0019550342130987275,0.0,28,27,0,1,0,1
+final_dev,paddle16,direct,0.12745098039215685,CHAOS-Bench,text,50,88,baseline,baseline,visible_rate,0.0,0.0,0.0,9,9,0,0,0,0
+final_dev,paddle16,direct,0.7058823529411765,CHAOS-Bench,text,50,88,checked,baseline,visible_rate,0.5784313725490197,0.46153846153846156,0.69,9,59,51,1,55,1
+final_dev,paddle16,direct,0.7156862745098039,CHAOS-Bench,text,50,88,support_single,baseline,visible_rate,0.5882352941176471,0.4807692307692308,0.6907216494845361,9,60,51,0,55,0
+final_dev,paddle16,direct,0.8627450980392157,CHAOS-Bench,text,50,88,support_checked,baseline,visible_rate,0.7352941176470589,0.6345915841584159,0.8297872340425532,9,74,66,1,68,1
+final_dev,paddle16,direct,0.8627450980392157,CHAOS-Bench,text,50,88,retained_checked,baseline,visible_rate,0.7352941176470589,0.6345915841584159,0.8297872340425532,9,74,66,1,68,1
+final_dev,paddle16,direct,0.01718213058419244,VisCGEC,text,90,90,baseline,baseline,cer,0.0,0.0,0.0,68,68,0,0,0,0
+final_dev,paddle16,direct,0.010800196367206676,VisCGEC,text,90,90,support_checked,baseline,cer,-0.006381934216985765,-0.010962952431477534,-0.0023616936544832326,68,76,10,2,12,2
+final_dev,paddle16,direct,0.030230726083127598,OmniDocBench,text,25,44,baseline,baseline,text_edit,0.0,0.0,0.0,36,36,0,0,0,0
+final_dev,paddle16,direct,0.03216620995409534,OmniDocBench,text,25,44,checked,baseline,text_edit,0.0019354838709677406,0.0,0.005806451612903225,36,35,0,1,0,1
+final_dev,paddle16,direct,0.030230726083127598,OmniDocBench,text,25,44,support_single,baseline,text_edit,0.0,0.0,0.0,36,36,0,0,0,0
+final_dev,paddle16,direct,0.03216620995409534,OmniDocBench,text,25,44,support_checked,baseline,text_edit,0.0019354838709677406,0.0,0.005806451612903225,36,35,0,1,0,1
+final_dev,paddle16,direct,0.030230726083127598,OmniDocBench,text,25,44,retained_checked,baseline,text_edit,0.0,0.0,0.0,36,36,0,0,0,0
+final_dev,paddle16,direct,0.07402689116828451,Real5-OmniDocBench,text,25,44,baseline,baseline,text_edit,0.0,0.0,0.0,33,33,0,0,0,0
+final_dev,paddle16,direct,0.06898579527787356,Real5-OmniDocBench,text,25,44,checked,baseline,text_edit,-0.005041095890410949,-0.015123287671232881,0.0,33,33,0,0,1,0
+final_dev,paddle16,direct,0.07402689116828451,Real5-OmniDocBench,text,25,44,support_single,baseline,text_edit,0.0,0.0,0.0,33,33,0,0,0,0
+final_dev,paddle16,direct,0.06898579527787356,Real5-OmniDocBench,text,25,44,support_checked,baseline,text_edit,-0.005041095890410949,-0.015123287671232881,0.0,33,33,0,0,1,0
+final_dev,paddle16,direct,0.06898579527787356,Real5-OmniDocBench,text,25,44,retained_checked,baseline,text_edit,-0.005041095890410949,-0.015123287671232881,0.0,33,33,0,0,1,0
+final_dev,paddle16,direct,0.05999157277068573,OmniDocBench,formula,5,9,baseline,baseline,formula_edit,0.0,0.0,0.0,4,4,0,0,0,0
+final_dev,paddle16,direct,0.05999157277068573,OmniDocBench,formula,5,9,support_checked,baseline,formula_edit,0.0,0.0,0.0,4,4,0,0,0,0
+final_dev,paddle16,direct,0.11304102421231736,Real5-OmniDocBench,formula,5,9,baseline,baseline,formula_edit,0.0,0.0,0.0,3,3,0,0,0,0
+final_dev,paddle16,direct,0.08215299332428648,Real5-OmniDocBench,formula,5,9,support_checked,baseline,formula_edit,-0.030888030888030882,-0.09266409266409267,0.0,3,3,0,0,1,0
+final_dev,paddle16,direct,0.8849448773656038,OmniDocBench,table,9,13,baseline,baseline,teds,0.0,0.0,0.0,1,1,0,0,0,0
+final_dev,paddle16,direct,0.8843441231063129,OmniDocBench,table,9,13,support_checked,baseline,teds,-0.0006007542592908477,-0.0021299469193039144,0.0,1,1,0,0,0,1
+final_dev,paddle16,direct,0.8588992705004822,Real5-OmniDocBench,table,9,13,baseline,baseline,teds,0.0,0.0,0.0,1,1,0,0,0,0
+final_dev,paddle16,direct,0.8605644048327079,Real5-OmniDocBench,table,9,13,support_checked,baseline,teds,0.001665134332225704,0.0,0.003604171835143912,1,1,0,0,3,0
+final_dev,paddle16,direct,0.0028357824181490074,Synthetic control,text,16,48,baseline,baseline,cer,0.0,0.0,0.0,39,39,0,0,0,0
+final_dev,paddle16,direct,0.002320185614849188,Synthetic control,text,16,48,checked,baseline,cer,-0.0005155968032998196,-0.0014136573684066524,0.0,39,41,2,0,2,0
+final_dev,paddle16,direct,0.002577984016499098,Synthetic control,text,16,48,support_single,baseline,cer,-0.00025779840164990957,-0.0007853505988442731,0.0,39,39,0,0,1,0
+final_dev,paddle16,direct,0.0020623872131992783,Synthetic control,text,16,48,support_checked,baseline,cer,-0.0007733952049497291,-0.0017035896086126222,0.0,39,41,2,0,3,0
+final_dev,paddle16,direct,0.0020623872131992783,Synthetic control,text,16,48,retained_checked,baseline,cer,-0.0007733952049497291,-0.0017035896086126222,0.0,39,41,2,0,3,0
+final_dev,paddle16,direct,0.997008547008547,Synthetic control,table,11,33,baseline,baseline,teds,0.0,0.0,0.0,25,25,0,0,0,0
+final_dev,paddle16,direct,0.997008547008547,Synthetic control,table,11,33,support_checked,baseline,teds,0.0,0.0,0.0,25,25,0,0,0,0
+final_dev,ovis,direct,0.0784313725490196,CHAOS-Bench,text,50,88,baseline,baseline,visible_rate,0.0,0.0,0.0,3,3,0,0,0,0
+final_dev,ovis,direct,0.6372549019607843,CHAOS-Bench,text,50,88,checked,baseline,visible_rate,0.5588235294117647,0.45358879595409457,0.6633663366336634,3,53,50,0,54,0
+final_dev,ovis,direct,0.7156862745098039,CHAOS-Bench,text,50,88,support_single,baseline,visible_rate,0.6372549019607843,0.5416571100917431,0.7326732673267327,3,59,56,0,61,0
+final_dev,ovis,direct,0.8235294117647058,CHAOS-Bench,text,50,88,support_checked,baseline,visible_rate,0.7450980392156863,0.6568627450980392,0.83,3,70,67,0,71,0
+final_dev,ovis,direct,0.8235294117647058,CHAOS-Bench,text,50,88,retained_checked,baseline,visible_rate,0.7450980392156863,0.6568627450980392,0.83,3,70,67,0,71,0
+final_dev,ovis,direct,0.037800687285223365,VisCGEC,text,90,90,baseline,baseline,cer,0.0,0.0,0.0,52,52,0,0,0,0
+final_dev,ovis,direct,0.012272950417280314,VisCGEC,text,90,90,support_checked,baseline,cer,-0.025527736867943053,-0.03256043413912185,-0.01857269538025934,52,74,22,0,32,0
+final_dev,ovis,direct,0.030606192873003483,OmniDocBench,text,25,44,baseline,baseline,text_edit,0.0,0.0,0.0,31,31,0,0,0,0
+final_dev,ovis,direct,0.033567766862363804,OmniDocBench,text,25,44,checked,baseline,text_edit,0.0029615739893603214,1.392272885485553e-06,0.007741632640386713,31,30,1,2,1,4
+final_dev,ovis,direct,0.030606192873003483,OmniDocBench,text,25,44,support_single,baseline,text_edit,0.0,0.0,0.0,31,31,0,0,0,0
+final_dev,ovis,direct,0.033567766862363804,OmniDocBench,text,25,44,support_checked,baseline,text_edit,0.0029615739893603214,1.392272885485553e-06,0.007741632640386713,31,30,1,2,1,4
+final_dev,ovis,direct,0.03163228299139607,OmniDocBench,text,25,44,retained_checked,baseline,text_edit,0.0010260901183925843,0.0,0.002959878872990582,31,31,1,1,1,3
+final_dev,ovis,direct,0.10685292410329046,Real5-OmniDocBench,text,25,44,baseline,baseline,text_edit,0.0,0.0,0.0,27,27,0,0,0,0
+final_dev,ovis,direct,0.09981329957271182,Real5-OmniDocBench,text,25,44,checked,baseline,text_edit,-0.007039624530578645,-0.05712204218142106,0.04604699007664345,27,26,0,1,3,2
+final_dev,ovis,direct,0.10685292410329046,Real5-OmniDocBench,text,25,44,support_single,baseline,text_edit,0.0,0.0,0.0,27,27,0,0,0,0
+final_dev,ovis,direct,0.09981329957271182,Real5-OmniDocBench,text,25,44,support_checked,baseline,text_edit,-0.007039624530578645,-0.05712204218142106,0.04604699007664345,27,26,0,1,3,2
+final_dev,ovis,direct,0.081103622153357,Real5-OmniDocBench,text,25,44,retained_checked,baseline,text_edit,-0.025749301949933467,-0.0670461535687411,0.00015793079410103244,27,26,0,1,3,1
+final_dev,ovis,direct,0.08215199882174905,OmniDocBench,formula,5,9,baseline,baseline,formula_edit,0.0,0.0,0.0,2,2,0,0,0,0
+final_dev,ovis,direct,0.09178474080743222,OmniDocBench,formula,5,9,support_checked,baseline,formula_edit,0.009632741985683174,0.0,0.028898225957049505,2,2,0,0,0,1
+final_dev,ovis,direct,0.17187436481684723,Real5-OmniDocBench,formula,5,9,baseline,baseline,formula_edit,0.0,0.0,0.0,3,3,0,0,0,0
+final_dev,ovis,direct,0.17187436481684723,Real5-OmniDocBench,formula,5,9,support_checked,baseline,formula_edit,0.0,0.0,0.0,3,3,0,0,0,0
+final_dev,ovis,direct,0.8694041939784858,OmniDocBench,table,9,13,baseline,baseline,teds,0.0,0.0,0.0,1,1,0,0,0,0
+final_dev,ovis,direct,0.8694046088314671,OmniDocBench,table,9,13,support_checked,baseline,teds,4.148529813008395e-07,0.0,1.470842388218152e-06,1,1,0,0,1,0
+final_dev,ovis,direct,0.8441044934650251,Real5-OmniDocBench,table,9,13,baseline,baseline,teds,0.0,0.0,0.0,0,0,0,0,0,0
+final_dev,ovis,direct,0.8442760053422227,Real5-OmniDocBench,table,9,13,support_checked,baseline,teds,0.0001715118771975499,0.0,0.0006080875646092831,0,0,0,0,1,0
+final_dev,ovis,direct,0.0074761536478473835,Synthetic control,text,16,48,baseline,baseline,cer,0.0,0.0,0.0,34,34,0,0,0,0
+final_dev,ovis,direct,0.006187161639597835,Synthetic control,text,16,48,checked,baseline,cer,-0.0012889920082495487,-0.0032104450057879584,0.0002259504320648079,34,35,2,1,4,1
+final_dev,ovis,direct,0.007218355246197474,Synthetic control,text,16,48,support_single,baseline,cer,-0.00025779840164990957,-0.0007853505988442731,0.0,34,34,0,0,1,0
+final_dev,ovis,direct,0.005929363237947924,Synthetic control,text,16,48,support_checked,baseline,cer,-0.0015467904098994591,-0.003456952107984248,0.0,34,35,2,1,5,1
+final_dev,ovis,direct,0.005929363237947924,Synthetic control,text,16,48,retained_checked,baseline,cer,-0.0015467904098994591,-0.003456952107984248,0.0,34,35,2,1,5,1
+final_dev,ovis,direct,0.9955298611456969,Synthetic control,table,11,33,baseline,baseline,teds,0.0,0.0,0.0,22,22,0,0,0,0
+final_dev,ovis,direct,0.9960844141196047,Synthetic control,table,11,33,support_checked,baseline,teds,0.0005545529739078292,-0.0006798756798756775,0.002149284407348921,22,23,1,0,2,1

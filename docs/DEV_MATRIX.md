@@ -2,7 +2,19 @@
 
 [统一入口](../scripts/run_matrix.py) · [配置与参数](../configs/server.yaml) · [原始实验记录](README.md) · [分阶段机制实验](SERVER_RUNS.md) · [YAML 配置、抽样与实验追溯](EXPERIMENT_TRACKING.md)
 
-## 建议先跑哪组
+## 冻结模型的快速迭代
+
+本地优先用 Paddle 1.8 的 `vis_dev` 或 `public_dev`。指定 `--dataset-config configs/datasets/public_eval.yaml` 和所需的 `--methods`，沿用同一原读，单独评估改对、改坏与成本。服务器预留 `server_vis` 和 `server_fresh`。见[方法实测](records/2026-12-26-frozen-ocr.md)和[数据准备与命令](FROZEN_OCR_PROTOCOL.md)。这些可选方法不改变下方历史预设的范围。
+
+| 用途 | 显式指定的方法 | 对照与限制 |
+|---|---|---|
+| 单行纠错 | `cover_lines,span_fusion,boundary_sum` | 均需额外的冻结 PP-OCRv6。依次比较首个共同右邻处的路径和、原生完整分、单处修改。`score_lines.py` 可重算单条路径、首步、整行、组合最高分等对照。 |
+| 混排文档回归 | `cover_lines,span_lines,span_fusion,paddle_regions` | 分开评估单行检查、题注、格线和编号。保留原读全对变错的计数。 |
+| 无额外权重 | `view_fusion,right_context,focus` | 测同模型重读及图像干预。逐条计入额外前向，避免当作等成本。 |
+| 混排二次读图 | `cover_lines,document_fusion,view_fusion` | 较慢。先检查第二视图能多改对哪些内容，单列外框误判。 |
+| 跨架构 | `--models ovis --methods cover_lines,span_fusion` | 只用纯文字套件及 Ovis 自带的提示。混合套件会报错。表格与公式分支限定 Paddle。 |
+
+## 复现既有批跑
 
 先用 `core` 比较一维视觉对比、表格双轴对比、晚层历史重放、保护版和 BVCE-C3E。Omni 系列先看正文 Text Edit、公式 Formula Edit、表格 TEDS 和 TEDS-S。异常文本看忠实召回，同时对照正常文本 CER 和截断数。用 `dev` 选参数，锁定后再跑 `full`。合成 `smoke` 只检查流程。
 

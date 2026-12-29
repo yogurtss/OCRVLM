@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>邻行干扰 · 逐图核对</title>
+<style>
+:root {
+ color-scheme:light dark;
+ --paper:light-dark(#f7f7f4,#161b1c);--panel:light-dark(#fff,#202628);
+ --ink:light-dark(#172728,#eaf0ee);--soft:light-dark(#4e625f,#b5c5c1);
+ --line:light-dark(#d0dad7,#3c4949);--teal:light-dark(#04665b,#83dfcd);
+ --extra:light-dark(#824210,#ffbd82);--diff:light-dark(#962949,#ff9fba);
+}
+*{box-sizing:border-box}
+body{font:16px/1.6 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;margin:0;background:var(--paper);color:var(--ink)}
+main{max-width:1040px;margin:auto;padding:32px 26px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(23px,3vw,33px);font-weight:670;letter-spacing:.025em;line-height:1.4}
+h2{font-size:17px}
+.sub{color:var(--soft);font-size:14px}
+.rail,.line,.controls,.steps,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.rail{margin-bottom:18px;justify-content:space-between}
+.rail strong{letter-spacing:.06em;color:var(--teal);font-size:13px}
+.line{justify-content:space-between}
+.controls{margin:22px 0 12px;align-items:end}
+.steps{gap:5px}
+label{display:flex;flex-direction:column;gap:4px;color:var(--soft);font-size:13px;min-width:0}
+button,select{font:inherit;font-size:15px;max-width:100%;min-height:40px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button:hover:enabled,select:hover{border-color:var(--teal)}
+#item{max-width:100%;font-variant-numeric:tabular-nums}
+#sample{flex:1 0 217px}
+#showMask,#showDiff{display:flex;flex-flow:row;align-items:center;font-size:14px;gap:6px}
+input{margin:0;accent-color:var(--teal);height:17px;width:17px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure{position:relative;line-height:1}
+img{display:block;width:100%;height:auto}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+svg[hidden]{display:none}
+svg line{vector-effect:non-scaling-stroke;stroke:var(--teal);stroke-width:2;stroke-dasharray:7 3}
+svg polygon{fill:color-mix(in srgb,var(--teal) 20%,transparent)}
+figcaption{font-size:14px}
+.note,.answer{padding:12px 17px}
+.note{border-bottom:1px solid var(--line)}
+.answer{display:grid;grid-template-columns:87px 1fr;color:var(--teal);background:color-mix(in srgb,var(--teal) 6%,var(--panel));align-items:baseline}
+.answer b{font-size:14px}
+.answer span,.reading{overflow-wrap:anywhere;min-width:0;white-space:pre-wrap;line-height:1.85}
+.summary{margin:24px 0 10px}
+#all{font-size:14px;font-variant-numeric:tabular-nums;color:var(--soft)}
+.legend{font-size:14px;margin:14px 0;color:var(--soft)}
+.ins,.substitute,.missing{padding-block:1px}
+.ins{color:var(--extra);background:color-mix(in srgb,var(--extra) 12%,transparent);text-decoration:underline dotted;text-underline-offset:4px}
+.substitute{color:var(--diff);background:color-mix(in srgb,var(--diff) 10%,transparent);text-decoration:underline;text-underline-offset:4px}
+.missing{color:var(--soft);text-decoration:line-through}
+.entry{display:grid;grid-template-columns:135px minmax(0,1fr) 76px;gap:4px 15px;padding:12px 17px;align-items:baseline}
+.entry+.entry{border-top:1px solid var(--line)}
+.entry strong{font-weight:570;font-size:15px}
+.entry.primary{background:color-mix(in srgb,var(--teal) 6%,var(--panel))}
+.entry.primary strong{color:var(--teal)}
+.amount{font-size:14px;white-space:nowrap;text-align:end;font-variant-numeric:tabular-nums}
+.limit{font-size:12px;color:var(--diff);margin-left:6px}
+details{margin:12px 0}
+summary{cursor:pointer;color:var(--teal);font-size:15px;padding:7px 0}
+footer{border-top:1px solid var(--line);margin-top:23px;padding-top:14px}
+#trouble{color:var(--diff);padding:15px}
+@media(max-width:700px){
+ main{padding:20px 14px}.entry{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ .entry,.note,.answer{padding:10px 13px}.reading{grid-column:1/-1;grid-row:2}
+ .answer{grid-template-columns:1fr}#sample{flex-basis:min(100%,208px)}
+ .legend{gap:5px 12px}.steps{flex:1 1 auto}.steps button{flex:auto}
+ select,button{font-size:16px;min-height:44px}.controls{gap:11px}.box{border-radius:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="rail"><strong>CASIA–HWDB2　/　逐图核对</strong><span class="sub">本机实验 · 仅限内部查阅</span></div>
+<h1>多抄发生在开头还是结尾？</h1>
+<p class="sub">同一张手写图，只要求抄中间一行。每条读法都由冻结模型自由生成。</p>
+</header>
+<div class="controls">
+<label>批次<select id="suite"></select></label>
+<label>识别器<select id="model"></select></label>
+<label id="sample">样本与首步加停笔后的编辑数<select id="item"></select></label>
+<div class="steps"><button id="prev" type="button">上一张</button><button id="next" type="button">下一张</button></div>
+</div>
+<section class="box" aria-label="裁图和参考">
+<div class="line note"><a id="id" class="sub" target="_blank" rel="noopener"></a>
+<label id="showMask"><input id="mask" type="checkbox" checked>标出遮挡区域</label></div>
+<figure>
+<img id="crop" alt="原始手写裁图">
+<svg id="overlay" aria-hidden="true" viewBox="0 0 1 1" preserveAspectRatio="none">
+<polygon id="upper"></polygon><polygon id="lower"></polygon>
+<line id="top" x1="0" x2="1"></line><line id="bottom" x1="0" x2="1"></line>
+</svg>
+</figure>
+<div id="trouble" hidden role="alert">请把本页和本机原始图像放回生成时的相对位置。</div>
+<p class="answer"><b>目标原文</b><span id="truth"></span></p>
+</section>
+<section aria-label="输出">
+<div class="line summary"><h2>逐字核对</h2><span id="all"></span></div>
+<div class="legend"><label id="showDiff"><input id="diff" type="checkbox" checked>对齐目标原文</label>
+<span class="ins">多抄</span><span class="substitute">写错</span><span class="missing">漏掉的原字</span>
+<span>按原始字符计编辑数，含空格和换行</span></div>
+<div id="output" class="box" aria-live="polite"></div>
+<details>
+<summary>对照前三步与上下缘反转</summary>
+<div id="extra" class="box"></div>
+<p class="sub">“上起下停”让去掉上缘的图决定首步，去掉下缘的图决定是否提前停止。“下起上停”交换这两个角色。</p>
+</details>
+</section>
+<footer class="sub">
+<p>辅助图只遮住两条虚线以外的笔迹。首步借用它的第一个输出 ID。停笔只在相同历史下由辅助图提前结束，其余步骤仍读原图。每次最多生成 160 个 ID。</p>
+<p>打开页面时从第一张原读未触顶、首步与停笔干预改变了输出的图开始。选择样本编号可查看原图。只展示上下邻行均能配准且估出了两条分界的图。标出的边缘由图像估计，可能包含目标笔迹。相同编辑距离可以有多种对齐。</p>
+</footer>
+</main>
+<script id="cases" type="application/json">__LOCAL_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {suites,models,methods}=JSON.parse($("cases").textContent);
+const labels=["原图","只借首步","只借停笔","首步与停笔","全程遮挡","前三步与停笔","上起下停","下起上停"];
+const names={paddle18:"PaddleOCR-VL-1.8",paddle16:"PaddleOCR-VL-1.6",ovis:"OvisOCR3"};
+const batches={hwdb_test8:"迁移",hwdb_followup:"复核",hwdb_passage:"换篇"};
+const options=(box,items)=>box.replaceChildren(...items.map(([key,value])=>new Option(value,key)));
+const make=(tag,cls,txt)=>{
+ const node=document.createElement(tag);
+ if(cls)node.className=cls;
+ node.textContent=txt;
+ return node;
+};
+function align(reference,output,cost){
+ const a=Array.from(reference), b=Array.from(output);
+ const D=Array.from({length:a.length+1},()=>new Uint32Array(b.length+1));
+ D[0].forEach((n,j)=>D[0][j]=j);
+ for(let i=1;i<=a.length;i++){
+  D[i][0]=i;
+  for(let j=1;j<=b.length;j++)
+   D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(a[i-1]!==b[j-1]));
+ }
+ if(D[a.length][b.length]!==cost)throw new Error("编辑距离与原始记录不一致");
+ let i=a.length,j=b.length;
+ const stream=[];
+ while(i||j){
+  if(i&&j&&D[i][j]===D[i-1][j-1]+(a[i-1]!==b[j-1])){
+   const cls=a[i-1]===b[j-1]?"":"substitute";
+   stream.push([cls,b[--j]]);i--;
+  }else if(j&&D[i][j]===D[i][j-1]+1){
+   stream.push(["ins",b[--j]]);
+  }else{
+   stream.push(["missing",a[--i]]);
+  }
+ }
+ return stream.reverse();
+}
+const suite=()=>$("suite").value, model=()=>$("model").value;
+const examples=()=>suites[suite()];
+const position=()=>Number($("item").value);
+function textCell(sample,idx){
+ const [which,cost,capped]=sample.outputs[model()][idx];
+ const row=make("div","entry"+(idx===3?" primary":""),"");
+ const title=make("strong","",labels[idx]);
+ if(capped)title.append(make("span","limit","触顶"));
+ const text=sample.texts[which];
+ const reading=make("div","reading","");
+ reading.setAttribute("aria-label",text||"空输出");
+ if($("diff").checked){
+  const pieces=align(sample.gt,text,cost);
+  for(const [cls,ch] of pieces){
+   const s=ch==="\n"?"↵\n":ch===" "?"␣":ch;
+   if(reading.lastChild&&reading.lastChild.className===cls)
+    reading.lastChild.textContent+=s;
+   else reading.append(make("span",cls,s));
+  }
+ }else reading.textContent=text||"（空输出）";
+ row.append(title,reading,make("div","amount",cost+" 处"));
+ return row;
+}
+function paint(){
+ const p=position(), data=examples(), sample=data[p];
+ $("id").textContent=(p+1)+" / "+data.length+"　"+sample.id;
+ $("id").href=sample.image;
+ const crop=$("crop");
+ if(crop.getAttribute("src")!==sample.image){
+  $("trouble").hidden=true;
+  crop.alt="中间行手写图 "+sample.id;
+  crop.src=sample.image;
+ }
+ const [top,bottom,slope]=sample.band;
+ for(const [key,fill,y,y0] of [["top","upper",top,0],["bottom","lower",bottom,1]]){
+  const l=y-slope/2,r=y+slope/2;
+  $(key).setAttribute("y1",l);$(key).setAttribute("y2",r);
+  $(fill).setAttribute("points",[[0,y0],[0,l],[1,r],[1,y0]].map(q=>q.join(",")).join(" "));
+ }
+ $("prev").disabled=p===0;
+ $("next").disabled=p===data.length-1;
+ $("truth").textContent=sample.gt;
+ $("output").replaceChildren(...[0,1,2,3,4].map(i=>textCell(sample,i)));
+ $("extra").replaceChildren(...[5,6,7].map(i=>textCell(sample,i)));
+ const totals=[0,3].map(i=>data.reduce((n,s)=>n+s.outputs[model()][i][1],0));
+ $("all").textContent="本批 "+data.length+" 行　原图 "+totals[0]+" → 两项合用 "+totals[1]+" 处";
+}
+function load(reset){
+ const p=reset?0:position();
+ options($("item"),examples().map((s,i)=>{
+  const v=s.outputs[model()];
+  return [i,(i+1)+"　"+s.id+"　"+v[0][1]+" → "+v[3][1]];
+ }));
+ $("item").value=String(p);
+ paint();
+}
+$("prev").onclick=()=>{$("item").selectedIndex--;paint()};
+$("next").onclick=()=>{$("item").selectedIndex++;paint()};
+$("suite").onchange=()=>load(true);
+$("model").onchange=()=>load(false);
+$("item").onchange=paint;
+$("diff").onchange=paint;
+$("mask").onchange=()=>$("overlay").toggleAttribute("hidden",!$("mask").checked);
+$("crop").onerror=()=>$("trouble").hidden=false;
+options($("suite"),Object.keys(batches).map(k=>[k,batches[k]+" · "+suites[k].length+" 行"]));
+options($("model"),models.map(k=>[k,names[k]]));
+if(methods.length!==labels.length)throw new Error("缺少干预读法");
+load(true);
+const first=examples().findIndex(s=>{
+ const r=s.outputs[model()];
+ return !r[0][2] && r[0][0]!==r[3][0];
+});
+if(first>=0){$("item").selectedIndex=first;paint()}
+</script>
+</body>
+</html>

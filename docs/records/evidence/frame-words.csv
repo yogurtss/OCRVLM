@@ -1,0 +1,10 @@
+model,group,n,original_changed,nonlocal_blocks,local_edits,outside,changed,reverted,before,after,refused
+paddle18,mini,216,67,17,55,1,0,0,81,81,0
+paddle18,targets,311,179,30,160,5,1,2,258,258,0
+paddle18,ordinary,565,58,57,1,0,0,0,0,0,0
+paddle16,mini,216,79,20,65,0,0,0,78,78,0
+paddle16,targets,311,215,28,200,2,1,1,243,243,0
+paddle16,ordinary,565,51,50,1,0,0,0,0,0,0
+ovis,mini,216,81,20,67,1,0,0,72,72,0
+ovis,targets,311,227,27,221,7,1,2,230,230,0
+ovis,ordinary,565,90,89,1,0,0,0,0,0,0

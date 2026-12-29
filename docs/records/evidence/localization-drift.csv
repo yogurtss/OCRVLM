@@ -1,0 +1,6 @@
+group,dataset,model,n,earlier,latest,shared,changed_pool,changed_order,different_span,different_step,moved_fixed,fixed_fallback,moved_cursor,unavailable,strict_different,strict_different_same_pool,strict_earlier_edits,strict_latest_edits,no_render_different,no_render_different_same_pool,no_render_earlier_edits,no_render_latest_edits
+vis_dev,VisCGEC,paddle18,90,75,75,75,0,0,0,0,0,0,18,0,0,0,23,23,0,0,23,23
+dev726,VisCGEC,paddle18,502,446,448,443,5,5,0,0,0,0,77,0,0,0,228,228,0,0,228,228
+dev726,CASIA-HWDB2-line,paddle18,224,207,207,205,2,2,0,0,0,0,50,0,1,0,230,231,1,0,235,236
+fresh375,VisCGEC,paddle18,288,187,187,186,2,2,0,0,0,0,27,0,0,0,80,80,0,0,80,80
+fresh375,CASIA-HWDB2-line,paddle18,87,95,95,94,1,1,0,0,0,0,21,0,0,0,180,180,0,0,181,181

@@ -1,0 +1,13 @@
+model,reference,metric,n,wins,losses,net,p_exact,p,p_holm
+normal,source,track,20,20,0,134,1/524288,1.9073486328125e-06,2.288818359375e-05
+normal,source,normal,20,0,0,0,1,1.0,1.0
+normal,source,edits,20,20,0,134,1/524288,1.9073486328125e-06,2.288818359375e-05
+normal,residual,track,20,0,2,-2,1/2,0.5,1.0
+normal,residual,normal,20,0,0,0,1,1.0,1.0
+normal,residual,edits,20,0,2,-2,1/2,0.5,1.0
+altered,source,track,20,20,0,118,1/524288,1.9073486328125e-06,2.288818359375e-05
+altered,source,normal,20,20,0,118,1/524288,1.9073486328125e-06,2.288818359375e-05
+altered,source,edits,20,20,0,118,1/524288,1.9073486328125e-06,2.288818359375e-05
+altered,residual,track,20,0,0,0,1,1.0,1.0
+altered,residual,normal,20,0,0,0,1,1.0,1.0
+altered,residual,edits,20,2,0,3,1/2,0.5,1.0

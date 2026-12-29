@@ -1,0 +1,20 @@
+{
+  "v16/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "v16/src/metrics/cal_metric.py": "8cad72aa277581f7c2b63e7fc22ca4992992f407be2933353e66268b1b79246b",
+  "v16/src/metrics/cdm/cdm.py": "6e07d3e8271740295d8f4e874f7a55942379327e12d74c56db5f1cb41fd2bbf7",
+  "v16/src/metrics/cdm/modules/latex2bbox_color.py": "df6f61f2d89f7fe12d317b3987fea9cfb3484472522852a0c5f6a56953b42daf",
+  "v16/src/metrics/cdm/modules/latex_processor.py": "87bdd03e674b970ba96e966f6bfd352f968b3dd4f8625e3bf7c32a2d8599f209",
+  "v16/src/metrics/cdm/modules/ransac.py": "2ea2d0bfa06ff150a108a959a060782beb30efc4aecb25c19cc25967378ebde0",
+  "v16/src/metrics/cdm/modules/texlive_env.py": "59395404645c6658953299c92cbecc4d0423aa7b3a324a89bfee15fcb2d2a876",
+  "v16/src/metrics/cdm/modules/tokenize_latex/katex_nodes.py": "e818410d1f164f5a9100ea8fe4b1806a2ca76f3f62206812c46ae0933ebcc288",
+  "v16/src/metrics/cdm/modules/tokenize_latex/katex_renderer.py": "5763d61e21c27608778c0b52120c2a84a3145e525fe08357444627ccbad7dd8e",
+  "v16/src/metrics/cdm/modules/tokenize_latex/options.py": "330c32f2a39f708d5adee1f8a63acc45870f0c8443a45a258cdca968c0e73bce",
+  "v16/src/metrics/cdm/modules/tokenize_latex/parse_guard.py": "2caa82605ebe3f9399d5dd0c00feaa4ac8201f8ae13826aa4e0da7deadf0c440",
+  "v16/src/metrics/cdm/modules/tokenize_latex/preprocess_formula.py": "b6a344cc47c3662a6f64153de2d6f91026aa84add027d59c7aa7fde3cfd2e37c",
+  "v16/src/metrics/cdm/modules/tokenize_latex/preprocess_tabular.py": "bd71ee1aa580011bdfcdcec9d093430eaf59674323f9791bd65f4113b847fcbf",
+  "v16/src/metrics/cdm/modules/tokenize_latex/pylatexenc_to_katex.py": "214be62fc429273f871f4b4e29290555bd37c4ff28f0a89186340163d87beeff",
+  "v16/src/metrics/cdm/modules/tokenize_latex/pylatexenc_tokenizer.py": "2ea3d0ffe9947e9ca48e6bec1ddc2fc5f05471daa620c4369a59465f81159e31",
+  "v16/src/metrics/cdm/modules/tokenize_latex/tokenize_latex.py": "9f77e5dc3194f3fce9cd7f2162a5c9a23cd7bb162ac27717d1c5cbc44a7fa0d5",
+  "v16/src/metrics/cdm/modules/visual_matcher.py": "6c51325e6d7ad7047d85db0c653f6fa730ae717e219cb18253c0473a825c3257",
+  "v16/src/metrics/cdm_metric.py": "13bb3282c3967d2851023c4367b71a0af668f49a2c34972a10370a17be16602c"
+}

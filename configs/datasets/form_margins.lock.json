@@ -1,0 +1,26 @@
+{
+  "source_sha256": "c31735649e4f441bcbb4fd0f379574f7520b42286e80b01d80b445649d54761f",
+  "margin": 0.8,
+  "frozen": {
+    "form_lines": {
+      "n": 136,
+      "groups": 45,
+      "counts": {
+        "clear": 56,
+        "partial": 31,
+        "neighbor": 49
+      },
+      "sha256": "db526a5300eb3375de2ee390d86d7b2a2444fba5b5bccba0daa35341f14d9e9c"
+    },
+    "form_controls": {
+      "n": 680,
+      "groups": 45,
+      "counts": {
+        "clear": 280,
+        "partial": 155,
+        "neighbor": 245
+      },
+      "sha256": "13abcf4db1fe826e9910472cf1ce8af2d802a7d64f35b9d3f89a0afb65bff742"
+    }
+  }
+}

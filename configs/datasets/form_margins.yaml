@@ -1,0 +1,4 @@
+# Same fields in two paired suites. Never pool them as independent observations.
+suites:
+  form_lines: {manifest: form_margins/form_lines.jsonl}
+  form_controls: {manifest: form_margins/form_controls.jsonl}

@@ -6,7 +6,10 @@ from transformers import AutoModelForImageTextToText, AutoProcessor
 
 
 class ContextPaddle:
-    def __init__(self, path=None, device="cuda", *, model=None, processor=None):
+    def __init__(
+        self, path=None, device="cuda", *, model=None, processor=None, longest_edge=1003520
+    ):
+        self.longest_edge = longest_edge
         if model is not None:
             self.bind(model, processor, device)
             return
@@ -44,7 +47,7 @@ class ContextPaddle:
             ]
             for im in images
         ]
-        size = dict(self.proc.image_processor.size, longest_edge=1003520)
+        size = dict(self.proc.image_processor.size, longest_edge=self.longest_edge)
         batch = self.proc.apply_chat_template(
             messages,
             tokenize=True,

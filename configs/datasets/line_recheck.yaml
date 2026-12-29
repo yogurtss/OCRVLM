@@ -1,0 +1,6 @@
+# Additional rows of previously observed file blocks and documents.
+suites:
+  hwdb_recheck: {manifest: evidence_lines/hwdb_recheck.jsonl}
+  vis_recheck:
+    manifest: evidence_lines/vis_recheck.jsonl
+    exclude: [public_mini/server_vis.jsonl, public_mini/vis_shift.jsonl]

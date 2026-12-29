@@ -1,0 +1,4 @@
+model,n,available,from_pp6,same_length_OX,stable,matched,one_token,from_paddle18,from_paddle16,causal,error,split_drift
+paddle18,30,30,20,1,30,30,30,7,3,0.125,0,0.1875
+paddle16,30,30,20,1,30,30,30,7,3,0.1875,0,0.4375
+ovis,30,30,20,0,30,29,25,7,3,1.6875,0,0.5

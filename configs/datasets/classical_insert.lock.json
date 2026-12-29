@@ -1,0 +1,14 @@
+{
+  "manifest": "14d7586826acc3ded1f4efa14136d9af9b3f015e8ad894b1eed6e5e133afcc5c",
+  "source": "ae8da8b8f132e77ccc87beeca15f5dfb37162e0dc202d085fbfbd3c404991002",
+  "fonts": {
+    "times.ttf": "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804",
+    "bahnschrift.ttf": "eaad201da94cb323401fdb8cc760650803ddf8fd704cb9fa56317e6c69bc6fd6"
+  },
+  "code": {
+    "src/ocr_mech/data/classical_insert.py": "1622b4f736409cfe89ac7bba653eb5831224239ae548aca874a8f7a3c2ac4b63",
+    "src/ocr_mech/data/classical_flow.py": "916073c16ba1094e773a5824a1793b842209f62198f9d94477e6077d22d3dc14",
+    "src/ocr_mech/interventions/glyph_doubles.py": "2a675a8a1010d3cf268851177e04dab92f7d1a32352cb9700ce9f92dc482eaea",
+    "scripts/classical_doubles.py": "c73a0588f5766f391ea8073d0fadbbfaaccbe248149b577b1ba4c9890d06c34a"
+  }
+}

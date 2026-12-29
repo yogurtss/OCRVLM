@@ -80,6 +80,138 @@ head_sets:
   top10: [[13, 0], [13, 4], [17, 10], [13, 5], [12, 3], [13, 10], [16, 8], [11, 3], [10, 7], [17, 0]]
 
 # YAML 的 & 定义参数组，<< 合并并允许覆盖。alpha 是对比强度，eps 是平滑下限。
+# 仅显式 --methods 选择。可选的外部冻结识别器不随 --preset all 加载。
+optional_methods:
+  # 仅依赖 Paddle 的局部反事实复核。定位头沿用早期实验发现的视觉通路。
+  focus: {engine: focus, layer: 12, read_heads: [4, 12, 13], min_prob: 0.05, max_sites: 4, steps: 10, horizon: 6, max_checks: 2, clip: 5.0, margin: 1.38629436112}
+  line_evidence: &line
+    engine: line_evidence
+    root: ${OCR_MODEL_PP6:-runs/line_ctc}
+    horizon: 6
+    max_edits: 3
+    clip: 5.0
+    margin: 0.5
+  local_evidence: {<<: *line, local: true}
+  band_evidence: {engine: band_evidence, root: "${OCR_MODEL_PP6:-runs/line_ctc}", max_lines: 16, flank: 2, horizon: 6, max_edits: 3, clip: 5.0, margin: 1.38629436112}
+  grounded: &grounded
+    engine: guarded
+    root: ${OCR_MODEL_PP6:-runs/line_ctc}
+    line: {horizon: 6, max_edits: 3, clip: 5.0, margin: 0.5, local: true}
+    cut_ratio: 0.6666666666666666
+    window: 4
+    horizon: 6
+    max_sites: 6
+    min_prob: 0.005
+    margin: 0.5
+    clip: 5.0
+  registered: {<<: *grounded, registration: mass, formula_select: image}
+  # 复核后提出的服务器候选。三个任务共用冻结的基线，只接受局部改动。
+  selective: &selective
+    engine: selective
+    root: ${OCR_MODEL_PP6:-runs/line_ctc}
+    line: {horizon: 6, max_edits: 3, clip: 5.0, margin: 0.5, local: true}
+    table: {cut_ratio: 0.6666666666666666, window: 4, horizon: 6, max_sites: 6, min_prob: 0.005, margin: 0.5, clip: 5.0}
+    registration: mass
+    budget: 6
+  # 表格只复核几何边界和外部题注。正文行可使用同一冻结 CTC。
+  regional: {<<: *selective, table: {reader: paddle}}
+  # 整个分歧段和同样的后续边界，与单调识别的双上下文证据直接相加。
+  # trace 在同一批 logits 上保存首步、分歧末端和一个共同 token 的对照。
+  boundary_sum: {<<: *selective, line: {horizon: 6, max_edits: 3, clip: null, margin: 0.5, trace: true}, table: {reader: paddle}}
+  # 两个读者共有的字符作锚点，枚举至多 8 种组合。每处修改须在其他分歧的所有读法下胜出。
+  span_fusion: {<<: *selective, line: null, spans: {max_spans: 3, margin: 1.38629436112}, table: {reader: paddle}}
+  # 用于混合文档。单调读者只能接管一条文字带，保留原始版本作对照。
+  span_lines: {<<: *selective, line: null, spans: {max_spans: 3, margin: 1.38629436112}, table: {reader: paddle}, require_single_line: true}
+  # 对每个分歧以及右侧第一个共同字，按可见前缀合并概率。超出预算时退回两条原生路径分。
+  cover_lines: &cover_lines {<<: *selective, line: null, spans: {max_spans: 3, margin: 1.38629436112}, table: {reader: paddle}, require_single_line: true, cover_budget: 16}
+  # 先核对保留的行范围，再处理字形分歧。符号宽度另作可移除的对照。
+  scope_lines: &scope_lines {<<: *cover_lines, scope: {width: true}}
+  # 两个长度估计都支持同一条带，且横向投影看不到第二条完整行，才接受范围改变。
+  evidence_lines: &evidence_lines {<<: *scope_lines, verify_band: true}
+  # 只用当前模型。审计版另记整图遮挡重读，不参与停笔决策。
+  edge_replay: {engine: edge_replay}
+  edge_audit: {engine: edge_replay, audit: true}
+  edge_window: {engine: edge_replay, restart_tokens: 8}
+  window_audit: {engine: edge_replay, restart_tokens: 8, audit: true}
+  # 只改指令，保留模型聊天格式及图像不变。该对照不参与其他方法的选择。
+  center_prompt:
+    engine: line_prompt
+    prompt: >-
+      OCR: Transcribe only the main line closest to the vertical center of the image.
+      Ignore clipped lines at the top and bottom. Preserve the text exactly as written,
+      including mistakes. Output just that one line.
+  # 只根据像素确定相邻行，另记录不校正倾斜的固定水平遮挡。
+  # 只在输入约定为居中单行时启用。原生提示、一次解码，不使用已有预测。
+  line_prefilter: &line_prefilter {engine: line_prefilter, min_border_ratio: 0.25, rule_threshold: 0.6}
+  # 原生解码与字段复核看同一幅图。只依赖上一项，不把另一次原图转录交给方法。
+  filtered_fields: {engine: filtered_fields, parent: *line_prefilter, primary: *evidence_lines, width_margin: 6.931471805599453}
+  # 竖直格线可能在去掉横线后被读成表格分隔符。解码前只检查像素。
+  grid_line: &grid_line {<<: *line_prefilter, protect_grid: true}
+  grid_fields: {engine: filtered_fields, parent_method: grid_line, parent: *grid_line, primary: *evidence_lines, width_margin: 6.931471805599453}
+  # 排除局部手写字竖笔引起的误判。
+  spanning_line: &spanning_line {<<: *grid_line, min_grid_span: 0.5}
+  spanning_fields: {engine: filtered_fields, parent_method: spanning_line, parent: *spanning_line, primary: *evidence_lines, width_margin: 6.931471805599453}
+  center_read: {engine: center_read}
+  center_audit: {engine: center_read, audit: true}
+  # 遮挡后只接受显著缩短的单行。第一项只加载当前模型，第二项加上字段复核。
+  isolated_line: {engine: isolated_line}
+  isolated_checked: {engine: isolated_line, primary: *evidence_lines, width_margin: 6.931471805599453}
+  # 输入约定为居中单行。前两项只用当前 VLM，最后一项在未改时增加字段复核。
+  isolated_retry: {engine: center_read, fallback: true, retry_only: true}
+  center_isolated: {engine: center_read, fallback: true}
+  center_both: {engine: center_read, fallback: true, primary: *evidence_lines, width_margin: 6.931471805599453}
+  # 删除邻行前，要求边界处仍有笔迹且读法的起点或终点发生改变。
+  clipped_line: &clipped_line {engine: center_read, fallback: true, min_border_ratio: 0.25}
+  clipped_both: &clipped_both {engine: center_read, fallback: true, min_border_ratio: 0.25, primary: *evidence_lines, width_margin: 6.931471805599453}
+  # 横线纸上的墨量可能来自纸张边线。
+  ruled_line: {<<: *clipped_line, rule_threshold: 0.6}
+  ruled_both: {<<: *clipped_both, rule_threshold: 0.6}
+  # 保留原模型在各采样网格上真实生成的 token。第三个网格只检验，不提出候选。
+  document_evidence: &document_evidence
+    engine: document_evidence
+    primary: *evidence_lines
+    grid: {scale: 1.55, verify: 1.25, margin: 1.38629436112, cap: 1024, area: 1003520}
+  document_guard: {<<: *document_evidence, guard: {max_space_jump: 0.25}}
+  # 正文疑似漏读时，用上下两部分的独立读法核对完整的放大候选。
+  paragraph_coverage: {engine: paragraph_coverage, scale: 2.0, area: 1003520}
+  # 检查短读的终止位置，异议时再解码第三个网格。依赖原读和既有网格候选。
+  document_extent: {engine: document_extent, parent: *document_evidence}
+  # 仅在印刷英文中定位单字母分歧，要求原行与局部读法一致。其余区域原样返回。
+  printed_agreement: {engine: printed_agreement, root: "${OCR_MODEL_PP6:-runs/line_ctc}"}
+  # 只用于纯公式集。固定五个平移位置，记录各自贪心轨迹及共享历史的平均概率。
+  formula_phase: {engine: formula_phase, area: 1003520}
+  # 较慢的跨任务复验。未改的表格、公式和不适合单行识别的正文再按另一尺度确认内容。
+  document_fusion:
+    <<: *cover_lines
+    second_view: {scale: 1.55, max_spans: 3, margin: 1.38629436112, cap: 1024}
+  # 额外读者消融。第二读法也来自同一个冻结 Paddle，只改图像的采样网格。
+  view_fusion: {engine: view_fusion, scale: 1.55, max_spans: 3, margin: 1.38629436112, cap: 1024}
+  regional_ctc: {<<: *selective, table: {reader: ctc}}
+  # 只改变短行的接受规则。同样的候选，不再重读两个局部模糊视图。
+  regional_lite: {<<: *selective, line: {horizon: 6, max_edits: 3, clip: 5.0, margin: 1.38629436112, local: false}, table: {reader: paddle}}
+  # 词块受益与字形分数冲突时才做等长验证。分词额外贡献受局部图像证据上限约束。
+  regional_units: {<<: *selective, line: {horizon: 6, max_edits: 3, margin: 0.5, local: true, units: true}, table: {reader: paddle}}
+  # 单模型对照，短行保持原读，表格和公式与 regional 相同。
+  paddle_regions: {<<: *selective, root: null, line: null, table: {reader: paddle}}
+  # 截断右文与遮挡右邻两次必须支持同一个原图候选，另做目标与左侧对照。
+  right_context: {<<: *selective, root: null, line: null, right: &right {min_prob: 0.01, max_sites: 4}, table: {reader: paddle}}
+  # 单调读者未采纳改动时才检查合词。仍然一行至多改一处。
+  regional_right: {<<: *selective, right: *right, table: {reader: paddle}}
+  # 周期条纹对照。未触发的图复用原读，保持在统一的分母里。
+  spectrum: {engine: spectrum, horizon: 6, max_sites: 12, margin: 0.5, max_edits: 3}
+  screen_notch: {engine: spectrum, direct: notch}
+  screen_blur: {engine: spectrum, direct: blur}
+  screen_shift: {engine: spectrum, direct: decoy}
+  screen_gray: {engine: spectrum, direct: gray}
+  guarded: {engine: guarded, cut_ratio: 0.6666666666666666, window: 4, horizon: 6, max_sites: 6, min_prob: 0.005, margin: 0.5, clip: 5.0}
+  partition: {engine: partition, slack: 1.5, clip: 5.0, horizon: 6, max_edits: 3, selector: combined}
+  # 一次原始转录，四种条件并行评估候选，第二次前向只计算各分支的短后缀。
+  factorial: {engine: factorial, cut_ratio: 0.6666666666666666, window: 4, horizon: 6, max_sites: 6, min_prob: 0.005, margin: 0.5, clip: 5.0}
+  anchored: {engine: factorial, units: true, selector: anchored, cut_ratio: 0.6666666666666666, window: 4, horizon: 6, max_sites: 6, min_prob: 0.005, margin: 0.5, clip: 5.0}
+  # Paddle 重放一处局部改动，复用单流基线 token_ids。旧缓存需换输出目录。
+  view_replay: {engine: view_replay, max_sites: 3, horizon: 6, margin: 1.0, min_gain: 0.0, scale: 1.55, check_scale: 1.25}
+  span_replay: {engine: view_replay, max_sites: 3, horizon: 6, margin: 0.5, scale: 1.55, check_scale: 1.25, span_rounds: 8}
+  detail_replay: {engine: detail_replay, horizon: 6, margin: 0.0, discount: 0.5, check_scale: 1.25}
 methods:
   baseline: &base {alpha: 0.0, reference_mode: none}
   identical_b2: {alpha: 0.0, reference_mode: identical}

@@ -1,0 +1,296 @@
+{
+  "fonts": {
+    "times.ttf": "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804",
+    "DejaVuSerif.ttf": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab"
+  },
+  "records": [
+    {
+      "normal": "engine",
+      "altered": "enginc",
+      "line": "The spare {} started after a short delay.",
+      "face": "times.ttf",
+      "context": [
+        "Two pumps supply fuel to the vessel.",
+        "A valve keeps the inlet pressure low.",
+        "The test crew checked the oil levels.",
+        "Fuel use stayed below the rated limit."
+      ]
+    },
+    {
+      "normal": "sensor",
+      "altered": "scnsor",
+      "line": "A second {} recorded the change in pressure.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The tank is connected to a short pipe.",
+        "A digital gauge sits above the pump.",
+        "The data were stored on a local disk.",
+        "We repeated the test at higher loads."
+      ]
+    },
+    {
+      "normal": "branch",
+      "altered": "braneh",
+      "line": "The longest {} ends just above the water.",
+      "face": "times.ttf",
+      "context": [
+        "The survey covers both sides of the river.",
+        "Trees grow along the southern bank.",
+        "A footpath leads to the nearest crossing.",
+        "The bank is shaded for most of the day."
+      ]
+    },
+    {
+      "normal": "circuit",
+      "altered": "cireuit",
+      "line": "The primary {} draws power from the battery.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "Several modules share a single board.",
+        "We tested each unit at a fixed voltage.",
+        "A fuse protects the external supply.",
+        "Heat leaves the box through small vents."
+      ]
+    },
+    {
+      "normal": "column",
+      "altered": "cclumn",
+      "line": "Values in the last {} refer to the first trial.",
+      "face": "times.ttf",
+      "context": [
+        "The table lists all groups by date.",
+        "Each entry was checked twice by hand.",
+        "Rows are ordered by the number of runs.",
+        "Missing values are shown as empty cells."
+      ]
+    },
+    {
+      "normal": "polygon",
+      "altered": "polygcn",
+      "line": "Each small {} represents one parcel of land.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The map shows the edge of the city.",
+        "The dark area marks the river basin.",
+        "Roads are drawn with solid lines.",
+        "Blue labels indicate public buildings."
+      ]
+    },
+    {
+      "normal": "sampled",
+      "altered": "sanpled",
+      "line": "We {} the sediment from three separate depths.",
+      "face": "times.ttf",
+      "context": [
+        "The tide reached its peak at noon.",
+        "The team returned to the same site.",
+        "Each core was stored in a sealed tube.",
+        "The dry material was weighed at noon."
+      ]
+    },
+    {
+      "normal": "summit",
+      "altered": "sumnit",
+      "line": "The route to the {} follows the eastern ridge.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "Heavy rain covered most of the trail.",
+        "The guide chose a path above the valley.",
+        "The final climb begins at a narrow pass.",
+        "Snow covered the rocks on the shaded side."
+      ]
+    },
+    {
+      "normal": "signal",
+      "altered": "sigmal",
+      "line": "A clear {} arrived just after the final pulse.",
+      "face": "times.ttf",
+      "context": [
+        "The receiver was connected to a local clock.",
+        "A narrow band of noise appeared at first.",
+        "The main peak was easy to identify.",
+        "Timing errors were small in both tests."
+      ]
+    },
+    {
+      "normal": "magnet",
+      "altered": "magmet",
+      "line": "A small {} held the plate in place.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The sample was set on a metal tray.",
+        "The entire assembly fits in a small box.",
+        "We then raised the tray above the coil.",
+        "A thin film formed on the top face."
+      ]
+    },
+    {
+      "normal": "silver",
+      "altered": "silwer",
+      "line": "A layer of {} covers the top of each mirror.",
+      "face": "times.ttf",
+      "context": [
+        "The camera points toward the entrance.",
+        "Three curved panels direct the beam.",
+        "A clear coating protects the thin film.",
+        "Dust was removed before each exposure."
+      ]
+    },
+    {
+      "normal": "valley",
+      "altered": "walley",
+      "line": "Rainfall in the {} peaked in late September.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The weather station serves five towns.",
+        "Records extend over twenty years.",
+        "Winter temperatures remain close to zero.",
+        "Spring storms often cross the mountains."
+      ]
+    },
+    {
+      "normal": "window",
+      "altered": "vindow",
+      "line": "The sliding {} contains thirty observations.",
+      "face": "times.ttf",
+      "context": [
+        "The input arrives once every second.",
+        "We estimate the local mean at each step.",
+        "Only the newest entry changes the sum.",
+        "The last result is saved for inspection."
+      ]
+    },
+    {
+      "normal": "power",
+      "altered": "pover",
+      "line": "Average {} fell as the motor began to cool.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "We ran each fan for twenty minutes.",
+        "The shaft turned at a constant speed.",
+        "The test ended when the timer expired.",
+        "We logged the result for every unit."
+      ]
+    },
+    {
+      "normal": "filter",
+      "altered": "fllter",
+      "line": "The optical {} removes light from nearby lamps.",
+      "face": "times.ttf",
+      "context": [
+        "The camera has a long focal length.",
+        "We observed the same field each night.",
+        "Two faint stars appear near the edge.",
+        "The final map uses all three exposures."
+      ]
+    },
+    {
+      "normal": "bridge",
+      "altered": "brldge",
+      "line": "The new {} carries two lanes of traffic.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "A main road connects the two towns.",
+        "The river runs along the county line.",
+        "A cycle path follows the eastern bank.",
+        "The old crossing remains open to walkers."
+      ]
+    },
+    {
+      "normal": "pellet",
+      "altered": "peilet",
+      "line": "The round {} remained at room temperature.",
+      "face": "times.ttf",
+      "context": [
+        "We placed the powder inside a steel die.",
+        "A press held the mixture under load.",
+        "A balance measured the final mass.",
+        "Each test used a fresh batch of powder."
+      ]
+    },
+    {
+      "normal": "volume",
+      "altered": "voiume",
+      "line": "The total {} was recorded after each step.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "A glass tube carries fluid into the jar.",
+        "An electric valve controls the flow.",
+        "The scale can be read from either side.",
+        "The final reading is the mean of two runs."
+      ]
+    },
+    {
+      "normal": "profile",
+      "altered": "protile",
+      "line": "A vertical {} shows the temperature at noon.",
+      "face": "times.ttf",
+      "context": [
+        "The tower stands beside an open field.",
+        "Six probes are placed at equal heights.",
+        "Warm air collects near the roof.",
+        "Wind speed rises toward the upper deck."
+      ]
+    },
+    {
+      "normal": "surface",
+      "altered": "surtace",
+      "line": "The outer {} reflects most of the incoming light.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The panel consists of three layers.",
+        "A thin sheet of glass covers the frame.",
+        "The inner layer absorbs the rest.",
+        "We used a lamp at a fixed distance."
+      ]
+    },
+    {
+      "normal": "matrix",
+      "altered": "mafrix",
+      "line": "Each row of the {} corresponds to a new query.",
+      "face": "times.ttf",
+      "context": [
+        "Each request contains a short phrase.",
+        "We store one value for every pair.",
+        "The first five entries have equal weight.",
+        "The search returns three results per row."
+      ]
+    },
+    {
+      "normal": "protocol",
+      "altered": "profocol",
+      "line": "The revised {} applies to all future trials.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The two sites use the same instruments.",
+        "We checked each step with both teams.",
+        "Operators record the date of every run.",
+        "Both sites will repeat the study in May."
+      ]
+    },
+    {
+      "normal": "record",
+      "altered": "reoord",
+      "line": "A separate {} identifies the test chamber.",
+      "face": "times.ttf",
+      "context": [
+        "The archive stores each run separately.",
+        "We use the same file names at both sites.",
+        "Each entry includes the date and time.",
+        "The final copy remains on a secure disk."
+      ]
+    },
+    {
+      "normal": "decay",
+      "altered": "deoay",
+      "line": "The slow {} continues throughout the night.",
+      "face": "DejaVuSerif.ttf",
+      "context": [
+        "The sample glows after a brief pulse.",
+        "The initial intensity varies with depth.",
+        "We measured the light every ten minutes.",
+        "The last reading was taken before dawn."
+      ]
+    }
+  ]
+}

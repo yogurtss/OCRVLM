@@ -1,0 +1,190 @@
+{
+  "fonts": {
+    "times.ttf": "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804",
+    "georgia.ttf": "38dffcaf1fac89492f7c56c600a14daf36ae42f7c21985cd4134ae113124a58f",
+    "calibri.ttf": "57e93ff143572bcc092c1f56202d43ddc07bb119aa104c6d7af163470fb551f6",
+    "consola.ttf": "cf00b507b3286870cc5064ebd0633c303f70b491a4af25eec2d32df413db0179"
+  },
+  "records": [
+    {
+      "normal": "delivery",
+      "altered": "dclivery",
+      "lines": [
+        "The next {} should arrive on Monday.",
+        "Only small parcels will fit in the locker.",
+        "Carry the key with you when you leave."
+      ]
+    },
+    {
+      "normal": "weather",
+      "altered": "wcather",
+      "lines": [
+        "Check the map before leaving the hotel.",
+        "The {} may change before noon.",
+        "Our guide will meet us near the bridge."
+      ]
+    },
+    {
+      "normal": "account",
+      "altered": "aceount",
+      "lines": [
+        "Enter the number shown on your letter.",
+        "Keep the old card until next month.",
+        "The new {} will open on Friday."
+      ]
+    },
+    {
+      "normal": "picture",
+      "altered": "pieture",
+      "lines": [
+        "A faded {} hung above the stairs.",
+        "Two red boats were tied to the same post.",
+        "We moved it away from the window."
+      ]
+    },
+    {
+      "normal": "motion",
+      "altered": "mction",
+      "lines": [
+        "Leave the gate open for the next test.",
+        "The sensor records {} near the path.",
+        "Save each result in a separate file."
+      ]
+    },
+    {
+      "normal": "notice",
+      "altered": "nctice",
+      "lines": [
+        "The hall will be closed for three days.",
+        "Evening classes will move to the library.",
+        "A paper {} is on the main door."
+      ]
+    },
+    {
+      "normal": "ticket",
+      "altered": "tioket",
+      "lines": [
+        "Keep this {} until the train stops.",
+        "The exit gate is past the last platform.",
+        "Ask for help if the light turns red."
+      ]
+    },
+    {
+      "normal": "recipe",
+      "altered": "reoipe",
+      "lines": [
+        "Wash the berries and drain the water.",
+        "The original {} calls for fresh mint.",
+        "Serve in small bowls with cold cream."
+      ]
+    },
+    {
+      "normal": "garden",
+      "altered": "gcrden",
+      "lines": [
+        "We marked a narrow strip by the wall.",
+        "The old apple tree still needs water.",
+        "Please leave the {} gate unlocked."
+      ]
+    },
+    {
+      "normal": "safety",
+      "altered": "scfety",
+      "lines": [
+        "For your {} wear a pair of gloves.",
+        "Lift the cover slowly with both hands.",
+        "Do not touch the metal while it cools."
+      ]
+    },
+    {
+      "normal": "local",
+      "altered": "loaal",
+      "lines": [
+        "The first talk starts at nine on Sunday.",
+        "Several {} artists will give short tours.",
+        "All printed maps are free at the desk."
+      ]
+    },
+    {
+      "normal": "pocket",
+      "altered": "poaket",
+      "lines": [
+        "I left the letter in my brown coat.",
+        "The bus came early so I ran to the stop.",
+        "An open {} caught on the rail."
+      ]
+    },
+    {
+      "normal": "family",
+      "altered": "fanily",
+      "lines": [
+        "Our {} meets at the lake each year.",
+        "One group brings lunch from the city.",
+        "The others set out tables by the trees."
+      ]
+    },
+    {
+      "normal": "lemon",
+      "altered": "lenon",
+      "lines": [
+        "Warm the pan and pour in a little oil.",
+        "Add the {} juice just before serving.",
+        "A few green leaves will add some color."
+      ]
+    },
+    {
+      "normal": "winter",
+      "altered": "wimter",
+      "lines": [
+        "The lake is shallow near the north bank.",
+        "Small boats can still use the lower dock.",
+        "Most birds leave before {} begins."
+      ]
+    },
+    {
+      "normal": "handle",
+      "altered": "hamdle",
+      "lines": [
+        "Turn the {} slowly to start the pump.",
+        "Wait until the water reaches the mark.",
+        "Close the valve before moving the tank."
+      ]
+    },
+    {
+      "normal": "flower",
+      "altered": "flover",
+      "lines": [
+        "The central path leads to a stone arch.",
+        "Each {} opens for only a few hours.",
+        "Visit early if you want to see them all."
+      ]
+    },
+    {
+      "normal": "towers",
+      "altered": "tovers",
+      "lines": [
+        "The last ferry leaves the island at dusk.",
+        "Look back as the boat rounds the point.",
+        "Two narrow {} rise above the town."
+      ]
+    },
+    {
+      "normal": "driver",
+      "altered": "driwer",
+      "lines": [
+        "The bus {} waited beside the school.",
+        "All the bags were stored under the seats.",
+        "A teacher counted the children twice."
+      ]
+    },
+    {
+      "normal": "novel",
+      "altered": "nowel",
+      "lines": [
+        "We meet once a week at the book store.",
+        "Her latest {} is set in a fishing town.",
+        "Read the first chapter before we meet."
+      ]
+    }
+  ]
+}

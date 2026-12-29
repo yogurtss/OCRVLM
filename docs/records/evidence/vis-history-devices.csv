@@ -1,0 +1,7 @@
+suite,model,n,chars,cpu_edits,cuda_edits,cpu_scored,cuda_scored,cpu_aux_drift,cuda_aux_drift,both_scored,max_abs_diff,threshold,crossed,flip_cpu,flip_cuda,changed,changed_body,same_nfkc
+vis_dev,paddle18,90,2037,20,20,0,0,0,0,0,,6.931471805599453,0,,,0,0,0
+vis_dev,paddle16,90,2037,22,22,0,0,0,0,0,,6.931471805599453,0,,,0,0,0
+vis_dev,ovis,90,2037,25,25,9,9,0,0,9,0.03847169876098633,6.931471805599453,0,,,0,0,0
+vis_reserve,paddle18,51,1249,10,10,1,1,0,0,1,0.0009107589721679688,6.931471805599453,0,,,0,0,0
+vis_reserve,paddle16,51,1249,22,22,1,1,0,0,1,0.0009098052978515625,6.931471805599453,0,,,0,0,0
+vis_reserve,ovis,51,1249,28,28,5,6,1,0,5,0.011058151721954346,6.931471805599453,0,,,0,0,0

@@ -1,0 +1,10 @@
+batch,suite,n,groups,train,valid,test,seen_group,same_reference,shared_phrase,short,earlier_neighbor,earlier_control,linked_to_prior,matched,novel_text,reduced
+center,hwdb_followup,512,78,0,512,0,0,0,0,0,0,0,0,160,512,512
+center,vis_followup,224,224,170,26,28,224,0,1,4,0,0,0,0,219,219
+transfer,hwdb_test8,920,115,0,0,920,920,26,505,0,0,0,16,250,415,406
+transfer,hwdb_passage,311,75,0,0,311,311,0,0,0,0,0,3,86,311,308
+transfer,vis_transfer,192,192,149,13,30,192,0,4,4,0,0,0,0,184,184
+recheck,hwdb_recheck,460,115,0,0,460,460,26,406,0,26,25,30,133,54,50
+recheck,vis_recheck,128,128,97,13,18,128,0,2,1,0,0,0,0,125,125
+grid,hwdb_grid,345,115,0,0,345,345,17,320,0,0,0,4,83,25,25
+grid,vis_grid,96,96,78,7,11,96,0,6,3,0,0,0,0,87,87

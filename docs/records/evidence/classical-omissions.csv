@@ -1,0 +1,7 @@
+model,delta,missed,not_one_edit,unmatched,absent,filtered,declined,fixed
+paddle18,-1,108,0,3,0,4,17,84
+paddle18,0,95,0,0,0,14,3,78
+paddle18,1,134,14,2,19,22,26,51
+paddle16,-1,149,0,2,0,4,24,119
+paddle16,0,137,0,0,3,12,11,111
+paddle16,1,168,0,2,19,31,38,78

@@ -1,0 +1,23 @@
+# 两列分别为开发集和测试集。候选稀少的类型先抽，每个来源组最多一个块。
+seed: 20261226
+quotas:
+  formula.simple: [4, 24]
+  table.span: [8, 48]
+  formula.complex: [8, 48]
+  table.simple: [4, 24]
+  text.mixed: [4, 24]
+  text.numbers: [4, 24]
+  text.simple: [4, 24]
+history:
+  - mini_suite/mini_dev.jsonl
+  - mini_suite/mini_lock.jsonl
+  - mini_suite/mini_paddle_dev.jsonl
+  - mini_suite/mini_paddle_lock.jsonl
+  - mini_suite/train_pool.jsonl
+  - full_suite/full_eval_pages.jsonl
+  - full_suite/full_paddle_eval.jsonl
+  - full_suite/full_train_pool.jsonl
+  - full_suite/virgin_tri_task_lock.jsonl
+  - full_suite/virgin_tri_task_lock_v2.jsonl
+  - table_struct/real_table_dev.jsonl
+  - table_struct/real_table_lock.jsonl

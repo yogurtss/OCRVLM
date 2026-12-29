@@ -1,0 +1,13 @@
+{
+  "parent": "480033a2bc195e8de45659468c448f4a4a0590821aef1034f52afc5ea8bc6aeb",
+  "selector": "6adaa34e600ce6071bbb17d2f10d17cea2e0cde9155a135a9498ff60a8974722",
+  "builder": "84a1d55a065df2f82b606be7a5d4951c553f45733349e288c6f44a757e25ceb0",
+  "file": "2cfd814155dfe0e699e7ac512373433ca3b745586466d0d280c1d37e6a7653e0",
+  "n": 103,
+  "groups": 89,
+  "targets": 108,
+  "rejected_targets": {
+    "historic": 15,
+    "kept": 1
+  }
+}

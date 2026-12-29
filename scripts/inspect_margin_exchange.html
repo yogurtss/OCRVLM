@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>边缘笔迹交换 · 逐图复核</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f1;--paper:white;--fg:#1b262b;--muted:#4d5f65;--line:#ccd4d4;--a:#16705b;--b:#995522;--c:#4943a3}
+@media(prefers-color-scheme:dark){:root{--bg:#11191e;--paper:#1b252c;--fg:#f5f5f1;--muted:#becacb;--line:#3d5056;--a:#79dabc;--b:#ffba86;--c:#bcbaff}}
+*{box-sizing:border-box}body{margin:0;color:var(--fg);background:var(--bg);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;padding:24px;margin:auto}h1,h2,p,figure,dl,dd{margin:0}h1{font-size:26px;letter-spacing:-.6px}h2{font-size:17px}
+header,.nav,.caption,.hits{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}header,.caption{justify-content:space-between}
+header{border-bottom:2px solid var(--fg);padding-bottom:12px}
+.muted,label,small,footer{color:var(--muted);font-size:13px}
+.nav{margin:18px 0;align-items:flex-end;gap:10px}label{display:grid;gap:4px;min-width:0;flex:1 0 153px}.item{flex:2 1 250px}
+button,select{font:inherit;font-size:14px;color:var(--fg);background:var(--paper);border:1px solid var(--line);min-height:38px;padding:6px 9px;border-radius:6px;min-width:0}
+select{width:100%}button:hover{border-color:var(--muted)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-top:9px}
+dd,.readout{overflow-wrap:anywhere;white-space:pre-wrap}
+dt{font-weight:600}.target{color:var(--a)}.own{color:var(--b)}.alien{color:var(--c)}
+figure{background:var(--paper);padding:15px 18px;margin:14px 0;border-radius:10px}
+img{display:block;width:100%;height:auto;margin:10px 0}
+.readout{font-size:17px;line-height:1.6}
+.hits{font-size:14px;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.hits>span{display:inline-flex;gap:6px;align-items:center}.hits>b{font-weight:500}
+#meta{overflow-wrap:anywhere}footer{padding-bottom:18px}details{margin:8px 0}summary{font-weight:600}
+@media(max-width:560px){main{padding:14px}h1{font-size:22px}.nav{gap:8px}label{flex-basis:135px}.item{flex-basis:100%}button,select{font-size:16px;min-height:44px}button{flex:1}figure{padding:12px}.readout{font-size:15px}dl{gap:5px 8px}dd{font-size:14px}}
+</style>
+<main>
+<header><h1>换掉边缘笔迹，模型抄了谁的字</h1><small>CASIA-HWDB2 · 冻结权重 · 本地复核</small></header>
+<div class="nav">
+<label>模型<select id="model"><option value="paddle18">Paddle 1.8</option><option value="paddle16">Paddle 1.6</option><option value="ovis">OvisOCR3</option></select></label>
+<label class="item">图像与交换方向<select id="item"></select></label>
+<label>比较条件<select id="view"></select></label>
+<button type="button" id="prev">上一个</button><button type="button" id="next">下一个</button>
+</div>
+<section id="observations" aria-live="polite" aria-atomic="true">
+<p class="muted" id="meta"></p>
+<dl>
+<dt class="target">目标行</dt><dd id="target"></dd>
+<dt class="own">原邻行</dt><dd id="own"></dd>
+<dt class="alien">新邻行</dt><dd id="alien"></dd>
+</dl>
+<div id="panels"></div>
+</section>
+<footer>
+<p id="info"></p>
+<details><summary>如何核对证据</summary>
+<p>原邻行和新邻行的文字来自配准对应的完整手写行。图里可能只露出这些行的一部分。交换图保持指定边缘之外的全部像素不变。遮挡预筛选另从输入估计范围，未必删除全部边缘。</p>
+<p>命中按 NFKC 规范化后只保留字母与数字，包含汉字。列出输出和该来源独有的首个共同四字片段。一个片段也可能碰巧命中。内容编辑数按同一规范化结果相对于目标行计算。原读有原邻行独有片段且无新邻行片段，交换后恰好反过来，记为“来源切换”。</p>
+<p>每对图互为供体。各方向和模型共享样本，不能分别视为独立重复。此处是给定边缘的诊断，每图最多 160 个 token。仅限本地查看。</p>
+</details>
+</footer>
+</main>
+<script id="source" type="application/json">%%EXCHANGE_CASES%%</script>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const data = JSON.parse(get("source").textContent);
+const sources={target:"目标行",own:"原邻行",alien:"新邻行"};
+const names={original:"原图",swapped:"交换边缘",blank:"移除边缘",reflected:"反转原边缘",swapped_reflected:"反转新边缘",original_filtered:"预筛原图",swapped_filtered:"预筛交换图",duplicate:"原图重复"};
+const model=get("model"), item=get("item"), view=get("view");
+const pct=v=>(100*v).toFixed(1)+"%";
+for(const [key,value] of Object.entries(names)){
+  if(key!=="original")view.add(new Option(value,key));
+}
+function options(){
+  const old=item.value;
+  item.replaceChildren();
+  data.forEach((d,i)=>{
+    const tag=(d.split==="test"?"迁移":"重检")+" "+d.pair+" · "+d.target;
+    item.add(new Option(tag+(d.entries[model.value].switched?" · 来源切换":""),String(i)));
+  });
+  if(old!=="")item.value=old;
+  else item.value=String(Math.max(0,data.findIndex(d=>d.entries[model.value].switched)));
+}
+function add(parent,tag,text,cls=""){
+  const el=document.createElement(tag);
+  el.className=cls;
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function panel(d,key){
+  const v=d.entries[model.value].conditions[key];
+  const figure=add(get("panels"),"figure","");
+  const title=add(figure,"div","","caption");
+  add(title,"h2",names[key]);
+  add(title,"span","内容编辑 "+v.edits+(v.truncated?" · 达到上限":""),"muted");
+  const a=add(figure,"a","");
+  a.href=d.images[key];a.target="_blank";a.rel="noopener";
+  const img=add(a,"img","");
+  img.alt=d.target+" 的"+names[key]+"，可点开原始像素";
+  img.src=a.href;
+  add(figure,"p",v.text||"（空输出）","readout");
+  const hits=add(figure,"div","","hits");
+  for(const [ref,title] of Object.entries(sources)){
+    const span=add(hits,"span",title,ref);
+    add(span,"b",v.hits[ref]||"未命中");
+  }
+}
+function show(){
+  const i=Number(item.value),d=data[i],entry=d.entries[model.value];
+  const counts=data.filter(t=>t.split===d.split);
+  const n=counts.filter(t=>t.entries[model.value].switched).length;
+  for(const id of Object.keys(sources))get(id).textContent=d.refs[id];
+  get("meta").textContent=(i+1)+" / "+data.length+"　"+(d.side==="above"?"上缘":"下缘")+" · 供体 "+d.donor+" · 区域占比 "+pct(d.area)+" · 供体覆盖 "+pct(d.support);
+  get("panels").replaceChildren();
+  panel(d,"original");
+  panel(d,view.value);
+  get("info").textContent=(d.split==="test"?"迁移":"重检")+"批的 "+counts.length+" 个交换方向中有 "+n+" 个发生来源切换。本例"+(entry.switched?"发生":"未发生")+"切换。"+(entry.duplicate?"原图重复生成有差异。":"");
+}
+model.onchange=()=>{options();show()};
+view.onchange=item.onchange=show;
+for(const [id,step] of [["prev",-1],["next",1]])get(id).onclick=()=>{
+  item.value=String((Number(item.value)+step+data.length)%data.length);show();
+};
+options();show();
+</script>
+</html>

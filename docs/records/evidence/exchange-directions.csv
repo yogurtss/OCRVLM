@@ -1,0 +1,13 @@
+split,model,condition,pairs,absent,double,one,follows_ink,follows_host,both,neither,excess,p_symmetry,repeated_source,shared_4gram,both_target,lost,gained,no_target
+test,paddle18,swapped,32,21,3,8,2,1,0,5,0.125,1,7,7,60,2,2,0
+test,paddle18,swapped_reflected,32,21,3,8,0,0,0,8,0.0,,0,0,61,1,2,0
+test,paddle16,swapped,32,26,2,4,2,0,0,2,0.5,0.5,5,5,63,1,0,0
+test,paddle16,swapped_reflected,32,26,2,4,0,0,0,4,0.0,,0,0,64,0,0,0
+test,ovis,swapped,32,16,4,12,3,1,0,8,0.16666666666666666,0.625,9,9,60,2,2,0
+test,ovis,swapped_reflected,32,16,4,12,0,0,0,12,0.0,,0,0,61,1,1,1
+recheck,paddle18,swapped,23,19,0,4,1,0,1,2,0.25,1,2,2,44,2,0,0
+recheck,paddle18,swapped_reflected,23,19,0,4,0,0,0,4,0.0,,0,0,46,0,0,0
+recheck,paddle16,swapped,23,22,1,0,0,0,0,0,,,2,2,46,0,0,0
+recheck,paddle16,swapped_reflected,23,22,1,0,0,0,0,0,,,0,0,46,0,0,0
+recheck,ovis,swapped,23,19,1,3,2,0,0,1,0.6666666666666666,0.5,4,4,42,2,2,0
+recheck,ovis,swapped_reflected,23,19,1,3,0,0,0,3,0.0,,0,0,44,0,2,0

@@ -1,0 +1,63 @@
+{
+  "font": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab",
+  "inputs": {
+    "mini_suite/mini_paddle_dev.jsonl": "73a3db5fc20bc00d13aa2cea77dedf3e7bc90c8423be71a09c59a1796199dcf9",
+    "mini_suite/mini_paddle_lock.jsonl": "175e7d0e0109c3ccf2190c882e448ac8844adf505f8488f3e9a00df3c2f0a252",
+    "full_suite/virgin_tri_task_lock.jsonl": "c4fe3f00d3f41356a9cc910e24f394da4709e05415be56bb3168fae706269037",
+    "full_suite/virgin_tri_task_lock_v2.jsonl": "474ed58280b5492de161691989e376e1f094fa8477c593cf67fe484cdf6032d1",
+    "funsd_pairs/test.jsonl": "a93eb1db847404d16d26b699b7a2304df2b6bc0a7aedbb3238abeaded4d33882"
+  },
+  "sets": {
+    "development": {
+      "n": 102,
+      "pages": 50,
+      "conditions": {
+        "corrupted": 102
+      },
+      "digest": "b3cff53478197501a84d7bb5fc160b165450551935a22fa832e28781d0ff2419"
+    },
+    "matched_development": {
+      "n": 170,
+      "pages": 46,
+      "conditions": {
+        "changed": 85,
+        "regular": 85
+      },
+      "digest": "40b6b8ffce0af83c324dc2f6ddbae937dac1bad309e9938ad0c1947a7827d15e"
+    },
+    "regression": {
+      "n": 104,
+      "pages": 50,
+      "conditions": {
+        "corrupted": 104
+      },
+      "digest": "3ec7786d2794a23584142c56950d2a33a6d4c055786778cb25c186c322cc4356"
+    },
+    "repeat": {
+      "n": 136,
+      "pages": 116,
+      "conditions": {
+        "corrupted": 136
+      },
+      "digest": "5e1b59e9cc7e9959ec7fd572dd3c990b88b4a9eab200877b8407c58bebec3278"
+    },
+    "matched_repeat": {
+      "n": 220,
+      "pages": 97,
+      "conditions": {
+        "changed": 110,
+        "regular": 110
+      },
+      "digest": "07e635430946ecfed2e2d69f7acaab8868dc282c2e69f8334d1b62d93d6aa87a"
+    },
+    "ordinary": {
+      "n": 100,
+      "pages": 50,
+      "conditions": {
+        "numbers": 50,
+        "simple": 50
+      },
+      "digest": "bc7cf59bd7761e6473f269450fb07584627dd5cbb46d33adf04f549804e97923"
+    }
+  }
+}

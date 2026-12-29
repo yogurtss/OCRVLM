@@ -1,0 +1,1768 @@
+{
+  "seed": 20261230,
+  "digital": "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec",
+  "photo": "1db6dc4fb3ce6eea762f6b23cedfec10918d7566",
+  "annotation": "a45cd84b04ad8b793e775089640e6b681209abea33ead54c1828ddca35fae496",
+  "history": {
+    "mini_suite/mini_dev.jsonl": "0625fd67c152a91a52a8923280b499dcf62aaa8fbe0aca5a258c742b865d4cb0",
+    "mini_suite/mini_lock.jsonl": "54bd02eebdfe908b1329bf4741e5d913cc1d44d374220f6e7f1102012f35bc1c",
+    "mini_suite/mini_paddle_dev.jsonl": "73a3db5fc20bc00d13aa2cea77dedf3e7bc90c8423be71a09c59a1796199dcf9",
+    "mini_suite/mini_paddle_lock.jsonl": "175e7d0e0109c3ccf2190c882e448ac8844adf505f8488f3e9a00df3c2f0a252",
+    "mini_suite/train_pool.jsonl": "738ed4023fbec717fe30cadea4fd68e34ae384ad8566519099f2b4927a03e67b",
+    "full_suite/full_eval_pages.jsonl": "7b98c157ca9004d9a5bccf34359eb80499788979f366dc1f21cc58e852130980",
+    "full_suite/full_paddle_eval.jsonl": "a0602d5d38cf92a7af31d7693e9b0d738d5fc2c843e7287f28ddcfc56be54029",
+    "full_suite/full_train_pool.jsonl": "4b117b2a48cbc7abfde942a93536256f50e086c1a1ac15564b5d634c56e7422b",
+    "full_suite/virgin_tri_task_lock.jsonl": "c4fe3f00d3f41356a9cc910e24f394da4709e05415be56bb3168fae706269037",
+    "full_suite/virgin_tri_task_lock_v2.jsonl": "474ed58280b5492de161691989e376e1f094fa8477c593cf67fe484cdf6032d1",
+    "table_struct/real_table_dev.jsonl": "b53b13b139e8cb93e6b333f409ff5a35b12cf942d5c87591726e9086caa005e6",
+    "table_struct/real_table_lock.jsonl": "0c4598432a1c3040931306589e5125fe61c12b463be95ba4fcedb2eb15f4d3a3",
+    "public_mini/dev.jsonl": "1c8452e54cf2d59c9aea0fbf0e1cc1630cd648b90cfe2483d11c9d187594ead0",
+    "public_mini/test.jsonl": "6a800d5b93a22b385b643c07feb266b280bca495134d898270e5bada10e1a6c8",
+    "public_mini/natural_dev.jsonl": "151b744e41797a2af9cac13372772cc41c0170959a56428799e7b91a9e39c8ee",
+    "public_mini/screen_check.jsonl": "4ab2fbdba36bde961a78f72f2853c7d4f9fed2c15bdcfbcb881d7a1d5986aadb",
+    "public_mini/screen_repeat.jsonl": "3deef1c14812d86bd52c94be1f6dce5af38554067ae79bc410aac173898bc65e"
+  },
+  "pool": 74,
+  "failures": [
+    [
+      467,
+      15
+    ],
+    [
+      470,
+      10
+    ]
+  ],
+  "selected": [
+    {
+      "page": 1387,
+      "block": 8,
+      "seen_crop_page": true,
+      "image_sha256": "1daef9a8484cc89363be4ecf45a396339ff993f50c46df7ee3186c9edef3cba6",
+      "photo_sha256": "b2f769b95e27607ba1853d0cf9b9fee659391524c00e2189e3af61f1d402203e",
+      "mapping": {
+        "bbox": [
+          166,
+          2791,
+          603,
+          2968
+        ],
+        "inliers": 330,
+        "matches": 713,
+        "coverage": 0.671,
+        "quad": [
+          [
+            166.93,
+            2791.44
+          ],
+          [
+            602.88,
+            2795.07
+          ],
+          [
+            602.51,
+            2967.08
+          ],
+          [
+            167.47,
+            2963.44
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1057,
+      "block": 23,
+      "seen_crop_page": true,
+      "image_sha256": "54f5badd60764a7737d685e26930b2b5ae94184b04e7fa1601be6f365c84fa53",
+      "photo_sha256": "20f2140c1a9b1d63f11d709ba49368e0cad6064556cfacadedc74f63de7b85a7",
+      "mapping": {
+        "bbox": [
+          864,
+          976,
+          1126,
+          1329
+        ],
+        "inliers": 1412,
+        "matches": 1704,
+        "coverage": 0.6148,
+        "quad": [
+          [
+            864.41,
+            977.78
+          ],
+          [
+            1123.3,
+            976.32
+          ],
+          [
+            1125.89,
+            1326.94
+          ],
+          [
+            868.06,
+            1328.61
+          ]
+        ]
+      }
+    },
+    {
+      "page": 485,
+      "block": 8,
+      "seen_crop_page": true,
+      "image_sha256": "5aa621dcb301183de78bcf749a0fdd66afbc4b90bf7968dca1077b4b9e994f01",
+      "photo_sha256": "c24263693e1ee924762f20436466e350eabffe58535381ac35ed3e1c063f2583",
+      "mapping": {
+        "bbox": [
+          1147,
+          1288,
+          1918,
+          1489
+        ],
+        "inliers": 214,
+        "matches": 995,
+        "coverage": 0.5588,
+        "quad": [
+          [
+            1148.78,
+            1288.26
+          ],
+          [
+            1917.86,
+            1291.18
+          ],
+          [
+            1915.44,
+            1488.92
+          ],
+          [
+            1147.22,
+            1484.67
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1491,
+      "block": 8,
+      "seen_crop_page": true,
+      "image_sha256": "e50bedfce6755d6987307c35bf2b6f08207af5ec9088bb5a36e6cc005a9972aa",
+      "photo_sha256": "ed3508a3d9070d558942f51150d417039dd43392438a1abc6d69d798be968f75",
+      "mapping": {
+        "bbox": [
+          1773,
+          685,
+          2257,
+          902
+        ],
+        "inliers": 1426,
+        "matches": 2570,
+        "coverage": 0.605,
+        "quad": [
+          [
+            1774.95,
+            685.4
+          ],
+          [
+            2255.93,
+            685.93
+          ],
+          [
+            2256.25,
+            901.44
+          ],
+          [
+            1773.37,
+            900.02
+          ]
+        ]
+      }
+    },
+    {
+      "page": 814,
+      "block": 20,
+      "seen_crop_page": true,
+      "image_sha256": "cc4bce8c462f42c1b4b47d90256f67467845212249af153fd396198955394af3",
+      "photo_sha256": "a4bd0a2a3e2aefc48934e98e0758658419538e7fbbbb4993b42660b19513c762",
+      "mapping": {
+        "bbox": [
+          2526,
+          322,
+          3178,
+          519
+        ],
+        "inliers": 1372,
+        "matches": 1831,
+        "coverage": 0.4285,
+        "quad": [
+          [
+            2528.32,
+            322.44
+          ],
+          [
+            3177.53,
+            325.41
+          ],
+          [
+            3177.76,
+            518.43
+          ],
+          [
+            2526.69,
+            513.61
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1074,
+      "block": 3,
+      "seen_crop_page": true,
+      "image_sha256": "fba8269fefbf216f1ddfaa31e62cdf0c0524ff2667fea85d51fb3fbcff374b6a",
+      "photo_sha256": "78a0cb74f476f63409c4519166237fbc53213539cb8adb5529b6d17565d1f5d3",
+      "mapping": {
+        "bbox": [
+          103,
+          813,
+          480,
+          1136
+        ],
+        "inliers": 1713,
+        "matches": 2050,
+        "coverage": 0.6991,
+        "quad": [
+          [
+            103.25,
+            813.92
+          ],
+          [
+            478.23,
+            813.72
+          ],
+          [
+            479.02,
+            1134.99
+          ],
+          [
+            104.74,
+            1135.02
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1650,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "e33983f9e8b82565509cf7eea3824129ef12fff8e4cb4f049dcf3738f49ac86f",
+      "photo_sha256": "218c8dada4936eef7b8d3833cc63f94375990b4bc1db48c4121b4ab3fee6d208",
+      "mapping": {
+        "bbox": [
+          733,
+          503,
+          2615,
+          1109
+        ],
+        "inliers": 751,
+        "matches": 1514,
+        "coverage": 0.6323,
+        "quad": [
+          [
+            738.64,
+            503.29
+          ],
+          [
+            2614.45,
+            520.75
+          ],
+          [
+            2614.88,
+            1108.18
+          ],
+          [
+            733.04,
+            1100.11
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1180,
+      "block": 10,
+      "seen_crop_page": true,
+      "image_sha256": "9e427331dc32d84894a3b86ab8a4156ca520984693e1afddadcb4aec766d3d4c",
+      "photo_sha256": "bf386e2690558d8142b30c1a9fe990564d1d2810bdc86eded669948b117d0a27",
+      "mapping": {
+        "bbox": [
+          705,
+          2127,
+          1809,
+          2430
+        ],
+        "inliers": 1670,
+        "matches": 2581,
+        "coverage": 0.5204,
+        "quad": [
+          [
+            705.69,
+            2127.53
+          ],
+          [
+            1808.05,
+            2129.96
+          ],
+          [
+            1807.06,
+            2429.65
+          ],
+          [
+            706.59,
+            2422.5
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1648,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "af0f8a14ee618fe3066deb61bf2301aea07b11e37dde59065e4a3097fdd6c008",
+      "photo_sha256": "68943d97e1edd1da8dea1e84821da776900d321f741d90ae34b8b1bdba53da16",
+      "mapping": {
+        "bbox": [
+          1403,
+          551,
+          3411,
+          1770
+        ],
+        "inliers": 815,
+        "matches": 1684,
+        "coverage": 0.413,
+        "quad": [
+          [
+            1430.88,
+            551.98
+          ],
+          [
+            3407.44,
+            569.24
+          ],
+          [
+            3410.28,
+            1769.06
+          ],
+          [
+            1403.21,
+            1716.73
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1348,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "8c00747d05cbf779f077da566f37547b53a263173e2064ea2b56d951e0b0fbc2",
+      "photo_sha256": "e49fc34fcfe059234e3a98f5b4b9bc6c422bdee6c973f946498236dff809bc27",
+      "mapping": {
+        "bbox": [
+          632,
+          529,
+          2621,
+          1807
+        ],
+        "inliers": 588,
+        "matches": 1174,
+        "coverage": 0.5829,
+        "quad": [
+          [
+            638.44,
+            529.97
+          ],
+          [
+            2620.73,
+            543.89
+          ],
+          [
+            2618.69,
+            1799.05
+          ],
+          [
+            632.78,
+            1806.12
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1498,
+      "block": 4,
+      "seen_crop_page": false,
+      "image_sha256": "d3e3c30b691f7ba43381e83fbbfe5fd6807910e62942d719d0919351f1326e25",
+      "photo_sha256": "fe018c94f149dd91481682e9c8a50244ff29661b43940717647391a4421c7f87",
+      "mapping": {
+        "bbox": [
+          263,
+          1487,
+          863,
+          1856
+        ],
+        "inliers": 742,
+        "matches": 1769,
+        "coverage": 0.4272,
+        "quad": [
+          [
+            263.01,
+            1487.47
+          ],
+          [
+            862.79,
+            1488.0
+          ],
+          [
+            861.03,
+            1855.24
+          ],
+          [
+            263.67,
+            1851.58
+          ]
+        ]
+      }
+    },
+    {
+      "page": 754,
+      "block": 18,
+      "seen_crop_page": true,
+      "image_sha256": "c7a6c4651cd941f7759dd4a91650a6146c1be6cc029c7041da13b1a3389663dd",
+      "photo_sha256": "ebb8adbb983d6f717245a8c7ebf15651d4ad077042790bb18b7d441ac896eed0",
+      "mapping": {
+        "bbox": [
+          1773,
+          433,
+          2327,
+          749
+        ],
+        "inliers": 931,
+        "matches": 1871,
+        "coverage": 0.6024,
+        "quad": [
+          [
+            1774.2,
+            433.82
+          ],
+          [
+            2326.03,
+            436.49
+          ],
+          [
+            2325.66,
+            748.86
+          ],
+          [
+            1773.48,
+            747.23
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1108,
+      "block": 132,
+      "seen_crop_page": true,
+      "image_sha256": "d50df982f8b086f1bc6ae479c4f25266c4ffe23aaaaceae5a206854afe4fe313",
+      "photo_sha256": "64773bd21272b7aaf7e88b7b9aaea72154ff885f6642f25682dd6a6ea9bc987e",
+      "mapping": {
+        "bbox": [
+          1694,
+          1652,
+          2042,
+          1749
+        ],
+        "inliers": 1069,
+        "matches": 1241,
+        "coverage": 0.5956,
+        "quad": [
+          [
+            1694.54,
+            1655.69
+          ],
+          [
+            2041.24,
+            1652.57
+          ],
+          [
+            2040.4,
+            1745.38
+          ],
+          [
+            1694.27,
+            1748.22
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1076,
+      "block": 38,
+      "seen_crop_page": true,
+      "image_sha256": "724065cce30367b343548449cabd62098142c630a173a03853d903293b190adc",
+      "photo_sha256": "0365deb07d21d2dddaf2144cd2cca7f8c549cb737810c66cb9bda63125f8f1c6",
+      "mapping": {
+        "bbox": [
+          559,
+          2122,
+          825,
+          2314
+        ],
+        "inliers": 1553,
+        "matches": 1921,
+        "coverage": 0.6821,
+        "quad": [
+          [
+            559.46,
+            2123.05
+          ],
+          [
+            824.07,
+            2122.75
+          ],
+          [
+            824.81,
+            2313.61
+          ],
+          [
+            560.9,
+            2313.94
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1369,
+      "block": 52,
+      "seen_crop_page": true,
+      "image_sha256": "93b69c7c91a46bf109af9d1842a14164d086ca818da3569b52aa45a55043c638",
+      "photo_sha256": "41d5fc9f7cc90c1111dd15fdcf39feb3433cefd0b45c66f71bec7aaf5e3424ee",
+      "mapping": {
+        "bbox": [
+          1082,
+          1670,
+          1219,
+          1910
+        ],
+        "inliers": 1871,
+        "matches": 2278,
+        "coverage": 0.5657,
+        "quad": [
+          [
+            1082.57,
+            1670.97
+          ],
+          [
+            1217.11,
+            1670.06
+          ],
+          [
+            1218.03,
+            1908.57
+          ],
+          [
+            1083.93,
+            1909.27
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1315,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "93c884ca1b1b3b31b1b7004fa0b918c204165a8a43ab73b302ef2a5c550dd400",
+      "photo_sha256": "d24f7fea8a7559f3531d1e9bf68c947dbca261408831e4e94fd2075708040377",
+      "mapping": {
+        "bbox": [
+          1528,
+          527,
+          3257,
+          1202
+        ],
+        "inliers": 646,
+        "matches": 1481,
+        "coverage": 0.4128,
+        "quad": [
+          [
+            1537.12,
+            527.99
+          ],
+          [
+            3254.82,
+            527.58
+          ],
+          [
+            3256.4,
+            1201.24
+          ],
+          [
+            1528.09,
+            1181.58
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1094,
+      "block": 68,
+      "seen_crop_page": true,
+      "image_sha256": "2dc7298759ddfba447a591ce0c122a6b0b4cb6d13aef86e8b08ae9466f7b757b",
+      "photo_sha256": "7851f7652ed14f8815a2b7c11b14cb77ba3332d2eb46044a7ecc92c7f73af3a8",
+      "mapping": {
+        "bbox": [
+          577,
+          2971,
+          993,
+          3121
+        ],
+        "inliers": 1277,
+        "matches": 1617,
+        "coverage": 0.705,
+        "quad": [
+          [
+            577.57,
+            2971.21
+          ],
+          [
+            992.11,
+            2972.99
+          ],
+          [
+            991.47,
+            3120.98
+          ],
+          [
+            577.26,
+            3119.21
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1262,
+      "block": 7,
+      "seen_crop_page": true,
+      "image_sha256": "a731377ea0f20da331861b6c4aa0a0d992737da77124b2ea97b637720c442624",
+      "photo_sha256": "450098a6b28c5e0f0253d9d7d292bf5396c91c9711b1826665e0d1af072861c5",
+      "mapping": {
+        "bbox": [
+          1031,
+          2593,
+          1604,
+          2809
+        ],
+        "inliers": 1534,
+        "matches": 2012,
+        "coverage": 0.3702,
+        "quad": [
+          [
+            1032.92,
+            2593.01
+          ],
+          [
+            1603.76,
+            2608.0
+          ],
+          [
+            1602.26,
+            2808.56
+          ],
+          [
+            1031.86,
+            2790.39
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1510,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "c3efb22e8fd5a146454f4c699197981e97f8fb7fb171021c29fae06db5807d5c",
+      "photo_sha256": "b84a0e44eaf010a1e98652d1bf6575938af6d1e2e44c74ae65bd4e79c45636ed",
+      "mapping": {
+        "bbox": [
+          291,
+          639,
+          1993,
+          1179
+        ],
+        "inliers": 2157,
+        "matches": 2853,
+        "coverage": 0.5992,
+        "quad": [
+          [
+            291.02,
+            639.16
+          ],
+          [
+            1992.75,
+            657.59
+          ],
+          [
+            1989.58,
+            1178.66
+          ],
+          [
+            294.39,
+            1168.42
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1489,
+      "block": 13,
+      "seen_crop_page": false,
+      "image_sha256": "8bb6a7f9551427e77c26248188d0388d6285fcc2ce9e59569bb016c985351004",
+      "photo_sha256": "c4ead0c1233553b41bc1e5c68b4a9c439d8006e60f9dd1bc1bf2f22aa2ea36ae",
+      "mapping": {
+        "bbox": [
+          447,
+          2493,
+          1025,
+          2889
+        ],
+        "inliers": 2051,
+        "matches": 2726,
+        "coverage": 0.5648,
+        "quad": [
+          [
+            448.04,
+            2493.04
+          ],
+          [
+            1024.51,
+            2496.46
+          ],
+          [
+            1023.4,
+            2888.62
+          ],
+          [
+            447.23,
+            2884.03
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1419,
+      "block": 15,
+      "seen_crop_page": true,
+      "image_sha256": "6d4fb258f44b8c4e579e1f3e644e0cadf2c55bf7365e896f5f1b6196958b7f9b",
+      "photo_sha256": "055a8cc58fdf02a5932e9650617390da2be7f901031585e509ecf3263871848d",
+      "mapping": {
+        "bbox": [
+          307,
+          2359,
+          1865,
+          2770
+        ],
+        "inliers": 813,
+        "matches": 924,
+        "coverage": 0.7492,
+        "quad": [
+          [
+            307.19,
+            2365.63
+          ],
+          [
+            1864.25,
+            2359.43
+          ],
+          [
+            1861.69,
+            2760.6
+          ],
+          [
+            311.34,
+            2769.24
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1514,
+      "block": 6,
+      "seen_crop_page": true,
+      "image_sha256": "6be7c4806c8c8d88665f9197bca44be59b3ebf3f52a11dbb24dfa9efb65f288a",
+      "photo_sha256": "5def4ccba12e88a0e632034fa2b2561375a06cd90d64eb0894468b6385bfc83e",
+      "mapping": {
+        "bbox": [
+          771,
+          1473,
+          1580,
+          1741
+        ],
+        "inliers": 863,
+        "matches": 1581,
+        "coverage": 0.5979,
+        "quad": [
+          [
+            771.7,
+            1474.64
+          ],
+          [
+            1579.48,
+            1473.16
+          ],
+          [
+            1578.88,
+            1736.96
+          ],
+          [
+            771.17,
+            1740.23
+          ]
+        ]
+      }
+    },
+    {
+      "page": 815,
+      "block": 8,
+      "seen_crop_page": true,
+      "image_sha256": "dd205b73be7d65af2102c7148eadb7513ec45ec3fe7e84f7828b5702ca9a02a5",
+      "photo_sha256": "611a8fa29db4410bf2929e92d3c47208759b8f6b3ac96fb3274fcca6ecd9ca49",
+      "mapping": {
+        "bbox": [
+          799,
+          1809,
+          1870,
+          2114
+        ],
+        "inliers": 1014,
+        "matches": 2225,
+        "coverage": 0.5405,
+        "quad": [
+          [
+            800.32,
+            1809.03
+          ],
+          [
+            1869.51,
+            1813.42
+          ],
+          [
+            1867.43,
+            2113.98
+          ],
+          [
+            799.36,
+            2108.73
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1013,
+      "block": 13,
+      "seen_crop_page": true,
+      "image_sha256": "d4a40d6ddcbab07e9fa4499bd22d49fface95864cd1a0afdb5675811efd49512",
+      "photo_sha256": "58613521f53f3530ae11a5410f709af18ba2e060405efc240e6b6b85cbd25f3d",
+      "mapping": {
+        "bbox": [
+          283,
+          1084,
+          521,
+          1193
+        ],
+        "inliers": 1518,
+        "matches": 1753,
+        "coverage": 0.7507,
+        "quad": [
+          [
+            283.08,
+            1084.61
+          ],
+          [
+            520.68,
+            1084.35
+          ],
+          [
+            520.66,
+            1192.29
+          ],
+          [
+            283.03,
+            1192.87
+          ]
+        ]
+      }
+    },
+    {
+      "page": 835,
+      "block": 26,
+      "seen_crop_page": true,
+      "image_sha256": "8d2e4aee29045e394abda327a3a9b3bbb5f139dd8492cd2aa5c7f8ddd42cfa32",
+      "photo_sha256": "a88f7f788c8c395ed419738393c9b932f0190e0de6fed8229a38d054729a8020",
+      "mapping": {
+        "bbox": [
+          2021,
+          945,
+          3103,
+          1277
+        ],
+        "inliers": 1075,
+        "matches": 1973,
+        "coverage": 0.7934,
+        "quad": [
+          [
+            2021.98,
+            947.04
+          ],
+          [
+            3100.07,
+            945.47
+          ],
+          [
+            3102.44,
+            1271.99
+          ],
+          [
+            2023.03,
+            1276.78
+          ]
+        ]
+      }
+    },
+    {
+      "page": 755,
+      "block": 13,
+      "seen_crop_page": true,
+      "image_sha256": "1c101c1e03cf1d775955e2b8996dc7b5268e060a8162038eb74fb6d601161414",
+      "photo_sha256": "8bfe4a5a7d45943c89848e451d16380ad5d8cfd0878615dc72c9311f7cb93a10",
+      "mapping": {
+        "bbox": [
+          474,
+          1158,
+          1502,
+          1442
+        ],
+        "inliers": 1061,
+        "matches": 2273,
+        "coverage": 0.6103,
+        "quad": [
+          [
+            474.86,
+            1161.3
+          ],
+          [
+            1501.73,
+            1158.46
+          ],
+          [
+            1501.96,
+            1435.8
+          ],
+          [
+            474.65,
+            1441.12
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1366,
+      "block": 10,
+      "seen_crop_page": true,
+      "image_sha256": "c2f3736dd34334028373ba72229d339b81ebd7e56bd762fa87d07ddf461210dc",
+      "photo_sha256": "982970b7f80b2d5d5d399c76b1460b39ccd31e86088dfe132844b102d6ec3435",
+      "mapping": {
+        "bbox": [
+          115,
+          1967,
+          375,
+          2197
+        ],
+        "inliers": 1275,
+        "matches": 1598,
+        "coverage": 0.6325,
+        "quad": [
+          [
+            115.28,
+            1967.35
+          ],
+          [
+            373.76,
+            1967.46
+          ],
+          [
+            374.2,
+            2196.39
+          ],
+          [
+            116.07,
+            2196.54
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1011,
+      "block": 30,
+      "seen_crop_page": true,
+      "image_sha256": "3ab3bc3e7a6700869a927696a70205296d5a32c58a539f7e68564e4bb6a5b94f",
+      "photo_sha256": "cdd57fe409f521f5b5f2c74667ce30b3c72b69f6b78f474083f39ff0aa62c8ee",
+      "mapping": {
+        "bbox": [
+          459,
+          2949,
+          735,
+          3141
+        ],
+        "inliers": 1434,
+        "matches": 1798,
+        "coverage": 0.6663,
+        "quad": [
+          [
+            459.66,
+            2949.37
+          ],
+          [
+            734.26,
+            2950.99
+          ],
+          [
+            734.07,
+            3140.63
+          ],
+          [
+            460.13,
+            3138.98
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1018,
+      "block": 63,
+      "seen_crop_page": true,
+      "image_sha256": "d8074d25973602e55736a1502977414487e5000e06b39ff8cf077167f55e6183",
+      "photo_sha256": "5b825a472d07c1a97446e729be5f1dcf30f9943bc9e8ca78a41f8845f396f686",
+      "mapping": {
+        "bbox": [
+          1167,
+          2616,
+          1460,
+          2784
+        ],
+        "inliers": 1684,
+        "matches": 2058,
+        "coverage": 0.6628,
+        "quad": [
+          [
+            1167.58,
+            2616.51
+          ],
+          [
+            1459.72,
+            2618.4
+          ],
+          [
+            1458.67,
+            2783.84
+          ],
+          [
+            1167.11,
+            2781.71
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1389,
+      "block": 19,
+      "seen_crop_page": true,
+      "image_sha256": "9a90df26d192b857cab1c8c685f77e38816b6e0bf212df287229bab52a3ed3ff",
+      "photo_sha256": "297fc5e42bd3f341f8a342dc5c8b4168ca7cd7180ddfb2c57018b80cc93c03b3",
+      "mapping": {
+        "bbox": [
+          912,
+          2743,
+          1250,
+          2920
+        ],
+        "inliers": 145,
+        "matches": 535,
+        "coverage": 0.6112,
+        "quad": [
+          [
+            912.73,
+            2743.44
+          ],
+          [
+            1249.45,
+            2744.78
+          ],
+          [
+            1249.29,
+            2919.2
+          ],
+          [
+            912.62,
+            2917.63
+          ]
+        ]
+      }
+    },
+    {
+      "page": 619,
+      "block": 18,
+      "seen_crop_page": true,
+      "image_sha256": "9d6a9bfaecc5a3e0ac853daf06c90fd4e3c9b520a329f7df45b762fbfe61863c",
+      "photo_sha256": "608efcf89145c309922181407e19fef12f5641bac183fa349a412f6210f03efc",
+      "mapping": {
+        "bbox": [
+          1118,
+          2706,
+          1839,
+          2930
+        ],
+        "inliers": 1429,
+        "matches": 2615,
+        "coverage": 0.5954,
+        "quad": [
+          [
+            1118.37,
+            2708.65
+          ],
+          [
+            1838.93,
+            2706.83
+          ],
+          [
+            1837.85,
+            2927.71
+          ],
+          [
+            1119.04,
+            2929.66
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1079,
+      "block": 32,
+      "seen_crop_page": true,
+      "image_sha256": "ed53bef165edae76918a4f19287be67ff8426df6d764c173502ca34c3b22f3e9",
+      "photo_sha256": "e35bf97b8da9ca636c1d73c1f4c14b87e819295679181bb5b425d829fa604074",
+      "mapping": {
+        "bbox": [
+          2742,
+          449,
+          2903,
+          551
+        ],
+        "inliers": 2304,
+        "matches": 3194,
+        "coverage": 0.7075,
+        "quad": [
+          [
+            2742.98,
+            449.45
+          ],
+          [
+            2902.77,
+            450.32
+          ],
+          [
+            2902.6,
+            550.18
+          ],
+          [
+            2742.84,
+            549.44
+          ]
+        ]
+      }
+    },
+    {
+      "page": 608,
+      "block": 9,
+      "seen_crop_page": true,
+      "image_sha256": "02a736e10403ab3d70d5f852ca2acb7a17f76f4b9a86aea3af0d9cc57f08c176",
+      "photo_sha256": "0877f3e4fb396b51ef9e57c6d9b9f4e627ba5fcd1682f9dd77dc0876271ef9e6",
+      "mapping": {
+        "bbox": [
+          959,
+          2211,
+          1763,
+          2670
+        ],
+        "inliers": 944,
+        "matches": 1856,
+        "coverage": 0.5634,
+        "quad": [
+          [
+            960.68,
+            2211.11
+          ],
+          [
+            1762.59,
+            2215.55
+          ],
+          [
+            1757.95,
+            2669.97
+          ],
+          [
+            959.67,
+            2664.22
+          ]
+        ]
+      }
+    },
+    {
+      "page": 618,
+      "block": 12,
+      "seen_crop_page": true,
+      "image_sha256": "c1f386255b955b82ca7b33a68d7e6be09c5f6c949776164c0dc8a3dbbe08bf39",
+      "photo_sha256": "670022a5c0ce8848475fbbfe2eb70c3a7785e9fe31bd2ce48181a1a3a6256759",
+      "mapping": {
+        "bbox": [
+          306,
+          2062,
+          1271,
+          2467
+        ],
+        "inliers": 464,
+        "matches": 894,
+        "coverage": 0.8414,
+        "quad": [
+          [
+            306.65,
+            2062.8
+          ],
+          [
+            1270.47,
+            2065.33
+          ],
+          [
+            1268.31,
+            2466.19
+          ],
+          [
+            309.25,
+            2464.88
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1102,
+      "block": 65,
+      "seen_crop_page": true,
+      "image_sha256": "f2852e6f178a80ce9d068f22ef9fec0c8195eab8c63fc4a3d58fb9d7f9351358",
+      "photo_sha256": "1daae299c0f90f17570965e21bdeab9843eecd084b4c6ccc8d4a6c2520ef347e",
+      "mapping": {
+        "bbox": [
+          1148,
+          2938,
+          1424,
+          3224
+        ],
+        "inliers": 1401,
+        "matches": 1785,
+        "coverage": 0.705,
+        "quad": [
+          [
+            1149.26,
+            2938.76
+          ],
+          [
+            1423.1,
+            2939.47
+          ],
+          [
+            1422.02,
+            3223.4
+          ],
+          [
+            1148.95,
+            3222.52
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1649,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "acf4898f87424c531f9b4bd35ba7edc1745e9faa8a65f95cce610dd892690d1f",
+      "photo_sha256": "170753775c75eec963dd83c72e7ed337fe6fdfc33aa9a4a83048bafb6053731a",
+      "mapping": {
+        "bbox": [
+          593,
+          652,
+          2813,
+          1380
+        ],
+        "inliers": 345,
+        "matches": 852,
+        "coverage": 0.6104,
+        "quad": [
+          [
+            594.41,
+            652.28
+          ],
+          [
+            2812.24,
+            664.96
+          ],
+          [
+            2809.9,
+            1379.57
+          ],
+          [
+            593.45,
+            1373.59
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1477,
+      "block": 11,
+      "seen_crop_page": true,
+      "image_sha256": "200dcd5d29a8e69b75601e63546fad54418414a0d621b8eb15b190c686b1b914",
+      "photo_sha256": "b5ce5b1e483851965cd99381c0a4d5743d3f147ca5135e0c0344601b2c0551da",
+      "mapping": {
+        "bbox": [
+          1204,
+          1223,
+          1929,
+          1451
+        ],
+        "inliers": 1015,
+        "matches": 2140,
+        "coverage": 0.4599,
+        "quad": [
+          [
+            1210.63,
+            1223.54
+          ],
+          [
+            1928.71,
+            1237.34
+          ],
+          [
+            1925.0,
+            1450.98
+          ],
+          [
+            1204.67,
+            1434.81
+          ]
+        ]
+      }
+    },
+    {
+      "page": 868,
+      "block": 4,
+      "seen_crop_page": true,
+      "image_sha256": "2b9350833c206a74ce4ab485c2ed79a2d5f81c22e8485821087b5d2e79411976",
+      "photo_sha256": "4e2ce6c0b9c331e6440cea05fcd48e76d675967c3404758bef2a122dffc396bf",
+      "mapping": {
+        "bbox": [
+          356,
+          2183,
+          988,
+          2496
+        ],
+        "inliers": 1420,
+        "matches": 1896,
+        "coverage": 0.4228,
+        "quad": [
+          [
+            357.78,
+            2183.19
+          ],
+          [
+            987.24,
+            2189.05
+          ],
+          [
+            985.41,
+            2495.3
+          ],
+          [
+            356.76,
+            2487.55
+          ]
+        ]
+      }
+    },
+    {
+      "page": 846,
+      "block": 8,
+      "seen_crop_page": true,
+      "image_sha256": "ab0b872b6bf05b4488e7214de333483d98bc760116adc3e7fbd4002a66342064",
+      "photo_sha256": "bef1ec35c634ce6d5f5c904d5663a97e60f15d7fe0d0ec3268fb3c78e2009608",
+      "mapping": {
+        "bbox": [
+          1406,
+          1434,
+          1782,
+          2030
+        ],
+        "inliers": 1581,
+        "matches": 2135,
+        "coverage": 0.587,
+        "quad": [
+          [
+            1406.06,
+            1436.65
+          ],
+          [
+            1780.38,
+            1434.37
+          ],
+          [
+            1781.78,
+            2025.13
+          ],
+          [
+            1409.88,
+            2029.36
+          ]
+        ]
+      }
+    },
+    {
+      "page": 472,
+      "block": 6,
+      "seen_crop_page": true,
+      "image_sha256": "66f6847540913d383a7c4ebd429d0aec097b73bebdaa592bbfad7d2217a28f31",
+      "photo_sha256": "22cf271fdd33c663bea9f82f5e01f56ce6d173fe78b0c141cb56189b9a37b652",
+      "mapping": {
+        "bbox": [
+          1093,
+          1564,
+          1914,
+          1803
+        ],
+        "inliers": 74,
+        "matches": 675,
+        "coverage": 0.5542,
+        "quad": [
+          [
+            1094.91,
+            1564.42
+          ],
+          [
+            1913.46,
+            1565.14
+          ],
+          [
+            1910.82,
+            1802.64
+          ],
+          [
+            1093.68,
+            1799.61
+          ]
+        ]
+      }
+    },
+    {
+      "page": 480,
+      "block": 7,
+      "seen_crop_page": true,
+      "image_sha256": "d4c38139912ed78edb9c2f290cd738c75d5ecb4c387ac02e52f6fc2d38b30049",
+      "photo_sha256": "41521a93fff38c86886ce98a2f42457b78f94022840c446daad43924694222e4",
+      "mapping": {
+        "bbox": [
+          1217,
+          1568,
+          1915,
+          1773
+        ],
+        "inliers": 133,
+        "matches": 727,
+        "coverage": 0.4833,
+        "quad": [
+          [
+            1217.47,
+            1571.06
+          ],
+          [
+            1914.48,
+            1568.56
+          ],
+          [
+            1914.11,
+            1771.21
+          ],
+          [
+            1217.61,
+            1772.99
+          ]
+        ]
+      }
+    },
+    {
+      "page": 627,
+      "block": 9,
+      "seen_crop_page": true,
+      "image_sha256": "2ae27f3a9284810bf7ce479ac8921359ccf00b7ebee1017b5e8da3e28ebe4af4",
+      "photo_sha256": "c6fac0aaace2ead2442b4f8d77f87961704b1735f859db6c955a7d8e42f9e9cb",
+      "mapping": {
+        "bbox": [
+          325,
+          1707,
+          1139,
+          1997
+        ],
+        "inliers": 126,
+        "matches": 749,
+        "coverage": 0.6018,
+        "quad": [
+          [
+            325.44,
+            1714.23
+          ],
+          [
+            1136.53,
+            1707.66
+          ],
+          [
+            1138.44,
+            1991.33
+          ],
+          [
+            331.34,
+            1996.49
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1638,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "7b9ab4e221ba331764d0684ac849ba31bcf2449924dd40c5c12f4f4e6cafc5f1",
+      "photo_sha256": "891d5c5643bce978f2144390879b5e08c6d22459450aa5a48525aae6a65cceff",
+      "mapping": {
+        "bbox": [
+          607,
+          883,
+          2847,
+          1532
+        ],
+        "inliers": 1181,
+        "matches": 1826,
+        "coverage": 0.6214,
+        "quad": [
+          [
+            619.54,
+            895.42
+          ],
+          [
+            2830.38,
+            883.57
+          ],
+          [
+            2846.09,
+            1511.33
+          ],
+          [
+            607.09,
+            1531.78
+          ]
+        ]
+      }
+    },
+    {
+      "page": 871,
+      "block": 20,
+      "seen_crop_page": true,
+      "image_sha256": "5aaa63188e6c242b4078f3388704af6257cb0a02793648a7cde05203549050f6",
+      "photo_sha256": "e509eb6659d63d36fb5aede00011ef6c9cd4e90793a654c72138d89daefe3358",
+      "mapping": {
+        "bbox": [
+          1113,
+          2592,
+          1963,
+          2924
+        ],
+        "inliers": 1039,
+        "matches": 1541,
+        "coverage": 0.7621,
+        "quad": [
+          [
+            1113.58,
+            2598.77
+          ],
+          [
+            1961.59,
+            2592.16
+          ],
+          [
+            1962.15,
+            2916.02
+          ],
+          [
+            1115.27,
+            2923.48
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1059,
+      "block": 12,
+      "seen_crop_page": true,
+      "image_sha256": "6971b3897d80ce6a17f2f7e786cf90dbd3f358ae102e967d2221560687ca629b",
+      "photo_sha256": "d7e179bb90c7abfbf803590bc1ceab6ee6e7738e1f537152f320c0c235492fff",
+      "mapping": {
+        "bbox": [
+          349,
+          1738,
+          631,
+          2156
+        ],
+        "inliers": 1300,
+        "matches": 1620,
+        "coverage": 0.7059,
+        "quad": [
+          [
+            349.89,
+            1738.52
+          ],
+          [
+            630.81,
+            1739.6
+          ],
+          [
+            630.13,
+            2155.37
+          ],
+          [
+            349.8,
+            2154.35
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1644,
+      "block": 1,
+      "seen_crop_page": false,
+      "image_sha256": "eca90b0daa6bc026aca47557b15be7f357ca89bdb3aefd84e9f671b6e70f5d99",
+      "photo_sha256": "f32818f21a5246c7db7d04e5c27400d02d92b8b41b08fb5a922e73f742ecfab3",
+      "mapping": {
+        "bbox": [
+          486,
+          439,
+          2963,
+          1825
+        ],
+        "inliers": 505,
+        "matches": 912,
+        "coverage": 0.6436,
+        "quad": [
+          [
+            548.45,
+            439.4
+          ],
+          [
+            2940.59,
+            458.37
+          ],
+          [
+            2962.4,
+            1824.51
+          ],
+          [
+            486.98,
+            1801.73
+          ]
+        ]
+      }
+    },
+    {
+      "page": 791,
+      "block": 18,
+      "seen_crop_page": true,
+      "image_sha256": "c146281ba85ddad0d0bace2fb68f96561e3d65caa9163c6eb53102d1356db7f6",
+      "photo_sha256": "81d8869010cb04ec7fd06711851249f16ada694dc6edcff397492c7f5d7e5f02",
+      "mapping": {
+        "bbox": [
+          1148,
+          1194,
+          1957,
+          1561
+        ],
+        "inliers": 758,
+        "matches": 1475,
+        "coverage": 0.7397,
+        "quad": [
+          [
+            1150.18,
+            1194.03
+          ],
+          [
+            1956.57,
+            1194.29
+          ],
+          [
+            1952.28,
+            1560.65
+          ],
+          [
+            1148.88,
+            1559.0
+          ]
+        ]
+      }
+    },
+    {
+      "page": 1429,
+      "block": 2,
+      "seen_crop_page": false,
+      "image_sha256": "80466ece4ca426e3ed7f8ec478633011d8518bc781d2454d4ac414d1b1a151dd",
+      "photo_sha256": "a104d9dab4d9f189fa2909cd2719de2129466c388f15d40cc0ca23787ca877e2",
+      "mapping": {
+        "bbox": [
+          874,
+          1442,
+          1632,
+          1680
+        ],
+        "inliers": 433,
+        "matches": 1133,
+        "coverage": 0.6952,
+        "quad": [
+          [
+            875.3,
+            1442.39
+          ],
+          [
+            1631.49,
+            1446.01
+          ],
+          [
+            1629.61,
+            1679.05
+          ],
+          [
+            874.73,
+            1675.92
+          ]
+        ]
+      }
+    }
+  ],
+  "source": "Real5-OmniDocBench-Screen-Photography",
+  "manifest": "53036dbeeea23b377b9ebb80eecc78840bcf9c45fa00776f2e539c4b6e7aeb8f"
+}

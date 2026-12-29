@@ -1,126 +1,104 @@
-# Track 1: Mechanistic-Guided Hard-Density Counterfactual Calibration
+# CRVC (Circuit- & Rule-Verified Conflict Calibration) Runbook
 
-This runbook documents the Track 1 pipeline (`scripts/track1_train_eval.py`) for large-scale GPU server runs across architectures (**PaddleOCR-VL-1.8**, **OvisOCR3**, **OXR-1.0**) and full held-out benchmarks (`full_paddle_eval.jsonl`, 2,517 blocks + `server_vis.jsonl`, 180 lines).
-
-## 1. Verified Local Pilot Summary (RTX 5070 Ti 16 GB, PaddleOCR-VL-1.8)
-
-All arms below run at **strictly 1.00× native greedy inference speed** (`merge_and_unload()`), with **zero target-word overlap** against CHAOS-Bench and **strict document-group isolation** against OmniDocBench / Real5-OmniDocBench / VisCGEC:
-
-| Held-Out Metric (Pilot Split) | Frozen Baseline | `hard_targeted` (L12–L16, 0.077% params) | `hard_full` (L0–L17, 0.276% params) |
-| :--- | :---: | :---: | :---: |
-| **CHAOS-Bench Target Recall (↑)** | 26.50% (31/117) | **37.61%** (+11.11%) | **51.28%** (**+24.78%**) |
-| **VisCGEC `server_vis` Faithful Recall (↑)** | 86.76% (CER 1.996%) | **91.18%** (CER **1.621%**) | **89.71%** (CER 1.740%) |
-| **OmniDoc Clear (Text↓ / Formula↓ / Table TEDS↑)** | 3.86 / 13.27 / 97.71 | 3.91 / 13.27 / **97.92** | 3.96 / **13.09** / **97.90** |
-| **Real5 Degraded (Text↓ / Formula↓ / Table TEDS↑)** | 6.81 / 15.45 / 94.71 | **6.10** / **15.18** / **94.92** | **6.51** / **12.96** / **95.80** |
-| **Repeated-Spelling 15-Page `OX_Ohist` (↑)** | 3/15 (`hist_gap` 6.45) | **5/15** (`hist_gap` **4.50**) | **7/15** (`hist_gap` 5.35) |
-
-Key mechanistic context from Step 1 & Step 1b (3 independent architectures: Ernie / Qwen3.5-Hybrid / Qwen3):
-- Visual-Copy Heads and History-Copy Overwrite Heads are disjoint (**0/8 overlap** on PaddleOCR-VL-1.8 and OXR-1.0) and depth-separated (Visual mid-depth `0.59–0.74` → History late-depth `0.77–0.89`).
-- `hard_targeted` (mid-late layers only) selectively suppresses History-Copy overwrite (`hist_gap -30.2%`), while `hard_full` additionally recalibrates early/mid visual-to-BPE spelling binding (`+24.78%` on CHAOS, plus gains across all 3 Real5 tasks).
+本手册记录当前 `dev` 主线的完整训练、消融与**官方端到端（Layout + VLM，无 CDM）**评测流程，适用于多架构服务器规模化实验（**PaddleOCR-VL-1.8 / 1.6**、**OvisOCR3**、**OXR-1.0**）。历史对比解码、传统字形外挂等旧方法已归档至 [ARCHIVE_LEGACY_METHODS.md](ARCHIVE_LEGACY_METHODS.md)。
 
 ---
 
-## 2. Server Environment Setup
+## 1. 核心方法概要（CRVC v3，1.00× 零推理延迟）
+
+1. **电路定向参数化（0.077% 参数）**：冻结 ViT、Projector 与早/中层 LLM（保护 Visual-Copy 与 2D 表格格线通路），仅在跨架构机制定位出的**晚层 History-Copy Overwrite 子空间**挂载低秩适配器（Paddle 1.8：`L12–16`；OvisOCR3：`[15, 19, 23]`；OXR-1.0：`L19–26`）。
+2. **三因子动态冲突信用分配（无需 `focus_words` 标注）**：在冲突集（密排反事实 `OO/OX/XO/XX` + 中文形近合词 + 真实手写错字 `VisCGEC Q1_faithful`）上，通过冻结基座参考分布计算 $\alpha_t = g_t \cdot s_t \cdot c_t$：
+   - $c_t$：头号竞争错词与真值的对数概率差 $\Delta_t = \max_{v \neq y_t^*}\ell_t^{\text{ref}}(v) - \ell_t^{\text{ref}}(y_t^*)$；
+   - $s_t$：预测熵清晰度门控（低熵高冲突重拳纠偏，高熵模糊歧义保留有益先验）；
+   - $g_t \in \{0, 1\}$：跨度级确定性排版等价规则门控（屏蔽 LaTeX 数学跨度、HTML 标签与空白定界符，设 $w_t^{\text{CE}}=0, w_t^{\text{KL}}=1$）。
+3. **劫持错词 DPO 边界抑制 + 零跳过三模态纯 KL 锚点**：在活跃冲突位点施加 token 级隐式奖励边界损失压制 $v_t^{\text{rival}}$；对严格隔离的正常/退化真实锚点（从 `full_train_pool.jsonl` 对应的 201 页按块裁切提取 **text / formula / table 三模态短块**，0 跳过 + VisCGEC `Q3_degraded_normal`）施加**纯前向 KL 分布锁（`kl_only=True`）**。
+4. **合并推理**：训练后执行 `merge_and_unload()`，推理期严格 **1.00× 原生贪心解码**。
+
+---
+
+## 2. 本地官方端到端 Pilot 实测汇总（PaddleOCR-VL-1.8 + PP-DocLayoutV4，无 CDM）
+
+30 对严格留出配对整页（含全部 3 页留出 `fuzzy_scan`、6 页高难退化页、16 页表格、13 页公式）+ 50 页整页 CHAOS-Bench + 180 行 VisCGEC（[runs/e2e_v3_30p/e2e_summary.json](../runs/e2e_v3_30p/e2e_summary.json)）：
+
+| 官方端到端指标（1.00× 原生贪心） | 冻结基座 `baseline` | `hard_targeted` (L12–16) | **`crvc_v3_targeted` (L12–16)** |
+|---|---:|---:|---:|
+| **OmniDoc Clear · Overall (无 CDM) ↑** | 96.49 | 96.66 | **96.68** |
+| **OmniDoc Clear · Text↓ / Formula↓ / Table TEDS↑** | 2.276 / 7.333 / 99.069 | 2.263 / 6.834 / 99.066 | **2.259** / **6.815** / **99.101** |
+| **OmniDoc Clear · `fuzzy_scan` Text Edit ↓** | 3.221 | 3.221 | **3.221**（零退化） |
+| **Real5 屏摄 · Overall (无 CDM) ↑** | 94.99 | **95.89** | **95.88** |
+| **Real5 屏摄 · Table TEDS↑ / Edit↓** | 96.491 / 2.651 | 99.155 / 1.169 | **99.172** / **1.152** |
+| **CHAOS-Bench 50 页整页 E2E 召回 ↑** | 20.75% (22/106) | **30.19%** (32/106) | **28.30%** (30/106) |
+| **VisCGEC 官方 Corpus CER↓ / Char Acc↑** | 1.430 / 94.168 | 1.408 / 93.882 | **1.276** / **95.401** |
+| **VisCGEC Faithful 召回↑ / Normal CER↓** | 86.76% / **0.934%** | 91.18% / 1.001% | **94.12%** / **0.934%**（零退化） |
+
+---
+
+## 3. 环境准备
 
 ```bash
-# 1. Install package + peft
 pip install -e '.[dev]'
 pip install peft
 
-# 2. Ensure at least one Latin TrueType font (+ optional CJK font) is installed
-# Debian/Ubuntu:
-#   sudo apt-get install -y fonts-dejavu-core fonts-noto-cjk
-# Or pass --font-dir /path/to/fonts
-
-# 3. Point to your benchmark root and model snapshots
 export OCR_BENCH_ROOT=/path/to/data/benchmarks
 export OCR_MODEL_PADDLE18=/path/to/paddleocr-vl-18
+export OCR_MODEL_PADDLE16=/path/to/paddleocr-vl-16
 export OCR_MODEL_OVISOCR3=/path/to/OvisOCR3
 export OCR_MODEL_OXR1=/path/to/OXR-1.0
 ```
 
-Expected files under `$OCR_BENCH_ROOT`:
-- `full_suite/full_paddle_eval.jsonl` (2,517 held-out blocks)
-- `full_suite/full_train_pool.jsonl` (711 disjoint real anchor items)
-- `public_mini/server_vis.jsonl` (180 VisCGEC lines, optional)
+官方端到端评测脚本 `scripts/eval_e2e_benchmarks.py` 使用独立隔离环境（避免与主 `.venv` 依赖冲突）：
+- `runs/eval_tools/OmniDocBench` + `runs/eval_tools/omni_venv`（官方 `opendatalab/OmniDocBench` `end2end_eval`，跳过 CDM）
+- `runs/eval_tools/layout_venv`（`paddlepaddle` + `paddlex`，支持本地 `PP-DocLayoutV3` / `PP-DocLayoutV4`）
 
 ---
 
-## 3. Running Large-Scale Experiments
+## 4. 服务器全量训练、消融与端到端评测命令
 
-### A. Quick Pilot Verification (~15 min on 1 GPU)
+### A. 多卡并行训练主方法与全套消融（仅训练、快速落盘 Adapter）
+
 ```bash
-python scripts/track1_train_eval.py \
-  --arch paddle \
-  --model-path "$OCR_MODEL_PADDLE18" \
-  --eval-mode pilot \
-  --arms baseline,hard_targeted,hard_full \
-  --output runs/track1_paddle18_pilot
-```
-
-### B. Full 2,517-Block Benchmark + Full Ablation Matrix (Multi-GPU Parallel)
-Every arm writes resumable per-sample JSONL predictions under `<output>/<arm>/eval_full/*.jsonl`, so interrupted runs resume automatically.
-
-Launch each arm on its own GPU in parallel:
-```bash
-OUT=runs/track1_paddle18_full
-
-CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms baseline      --output "$OUT" &
-CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms hard_targeted --output "$OUT" &
-CUDA_VISIBLE_DEVICES=2 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms hard_full     --output "$OUT" &
-CUDA_VISIBLE_DEVICES=3 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms hard_early    --output "$OUT" &
-CUDA_VISIBLE_DEVICES=4 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms hard_random   --output "$OUT" &
-CUDA_VISIBLE_DEVICES=5 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms hard_no_kl    --output "$OUT" &
-CUDA_VISIBLE_DEVICES=6 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --eval-mode full --arms easy_full     --output "$OUT" &
+OUT=runs/crvc_paddle18_full
+CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_targeted  --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_no_margin --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=2 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_full      --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=3 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_targeted  --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=4 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_early     --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=5 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_random    --skip-eval --output "$OUT" &
 wait
 ```
 
-### C. Cross-Architecture Replication (OvisOCR3 & OXR-1.0)
-Targeted layers are resolved dynamically per architecture (`[15,19,23]` for OvisOCR3 full-attention layers; `[19..26]` for 28-layer OXR-1.0):
+### B. 官方端到端全量评测（Layout + VLM，自动匹配 V3/V4，无 CDM）
+
+```bash
+# PaddleOCR-VL-1.8 自动匹配 PP-DocLayoutV4（--n-omni-pages 0 --n-chaos-pages 0 跑全部 291 对留出整页）
+python scripts/eval_e2e_benchmarks.py \
+  --model-path "$OCR_MODEL_PADDLE18" \
+  --layout-model auto \
+  --adapters baseline=,hard_targeted="$OUT/hard_targeted/adapter",crvc_targeted="$OUT/crvc_targeted/adapter",crvc_no_margin="$OUT/crvc_no_margin/adapter" \
+  --n-omni-pages 0 --n-chaos-pages 0 \
+  --output runs/e2e_full_paddle18
+
+# PaddleOCR-VL-1.6 自动匹配 PP-DocLayoutV3
+python scripts/eval_e2e_benchmarks.py \
+  --model-path "$OCR_MODEL_PADDLE16" \
+  --layout-model auto \
+  --adapters baseline=,crvc_targeted=runs/crvc_paddle16_full/crvc_targeted/adapter \
+  --n-omni-pages 0 --n-chaos-pages 0 \
+  --output runs/e2e_full_paddle16
+```
+
+### C. 跨架构复现（OvisOCR3 & OXR-1.0）
 
 ```bash
 # OvisOCR3 (Qwen3.5 Hybrid)
 CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py \
-  --arch ovis \
-  --model-path "$OCR_MODEL_OVISOCR3" \
-  --eval-mode full \
-  --arms baseline,hard_targeted,hard_full \
-  --output runs/track1_ovis_full
+  --arch ovis --model-path "$OCR_MODEL_OVISOCR3" \
+  --eval-mode full --arms baseline,hard_targeted,crvc_targeted,crvc_no_margin \
+  --output runs/crvc_ovis_full
 
 # OXR-1.0 (Qwen3)
 CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py \
-  --arch oxr \
-  --model-path "$OCR_MODEL_OXR1" \
-  --eval-mode full \
-  --arms baseline,hard_targeted,hard_full \
-  --output runs/track1_oxr_full
-```
-
-### D. Train Once, Evaluate Sharded Across Multiple GPUs
-```bash
-# Step 1: Train adapters only (~3-4 min per arm)
-python scripts/track1_train_eval.py \
-  --arch paddle --model-path "$OCR_MODEL_PADDLE18" \
-  --arms hard_targeted,hard_full --skip-eval \
-  --output runs/track1_paddle18_full
-
-# Step 2: Evaluate a saved adapter across 4 GPUs in parallel
-for i in 0 1 2 3; do
-  CUDA_VISIBLE_DEVICES=$i python scripts/track1_train_eval.py \
-    --arch paddle --model-path "$OCR_MODEL_PADDLE18" \
-    --adapter-path runs/track1_paddle18_full/hard_full/adapter \
-    --eval-mode full --eval-shard "${i}/4" \
-    --output runs/track1_paddle18_full &
-done
-wait
-```
-
-### E. Scaling Counterfactual Training Data
-To test data-scaling curves on the server, adjust `--n-en-pairs` (up to all non-forbidden entries in `EN_WORD_BANK`, ~145 pairs × 4 = 580 dense blocks), `--n-real-anchor`, `--lora-r`, `--epochs`, and `--seed`:
-```bash
-python scripts/track1_train_eval.py \
-  --arch paddle --model-path "$OCR_MODEL_PADDLE18" \
-  --arms hard_targeted,hard_full \
-  --n-en-pairs 140 --n-real-anchor 240 --epochs 3 --lr 2e-4 --lora-r 16 \
-  --eval-mode full --output runs/track1_paddle18_scaled
+  --arch oxr --model-path "$OCR_MODEL_OXR1" \
+  --eval-mode full --arms baseline,hard_targeted,crvc_targeted,crvc_no_margin \
+  --output runs/crvc_oxr_full
 ```

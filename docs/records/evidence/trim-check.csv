@@ -1,0 +1,10 @@
+model,cohort,n,changed,new_words,changed_length,more_than_one,trimmed_edits,carried_edits,skipped,labels,strict,trimmed,official,whole,gained,lost,position,iou_half,outside
+paddle18,mini,88,1,1,1,1,7,1,0,104,74,75,75,75,1,0,1,1,0
+paddle18,archive,208,3,3,1,2,11,3,0,240,169,172,172,172,3,0,3,3,0
+paddle18,sibling_blocks,103,2,2,0,0,2,2,0,108,75,77,77,76,2,0,2,2,0
+paddle16,mini,88,2,2,1,1,41,2,0,104,69,71,71,71,2,0,2,2,0
+paddle16,archive,208,3,3,1,1,42,3,0,240,158,161,161,160,3,0,3,3,0
+paddle16,sibling_blocks,103,1,1,0,0,1,1,0,108,71,72,72,72,1,0,1,1,0
+ovis,mini,88,2,2,0,0,2,2,0,104,65,67,67,67,2,0,2,2,0
+ovis,archive,208,4,4,1,1,13,4,0,240,141,145,145,145,4,0,4,4,0
+ovis,sibling_blocks,103,2,2,0,0,2,2,0,108,73,75,75,75,2,0,2,2,0

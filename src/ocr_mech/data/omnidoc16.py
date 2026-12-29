@@ -1,9 +1,9 @@
 """OmniDocBench v1.6 ground-truth regions for the frozen OCR matrix."""
 
-from collections import defaultdict
 import math
-from pathlib import Path
 import re
+from collections import defaultdict
+from pathlib import Path
 
 from PIL import Image
 
@@ -100,6 +100,36 @@ def obtain(path, relative):
     )
 
 
+def fresh_regions(pages, rows, lock):
+    """Drop historical and local sources by document *before* any server sampling."""
+    if lock["revision"] != REVISION or lock["annotation_sha256"] != ANNOTATION_SHA256:
+        raise ValueError("The exclusion lock belongs to a different revision")
+    pages_used = set(lock["excluded_pages"])
+    for sid in lock["sample_ids"]:
+        match = re.fullmatch(r"odb_(\d+)_(\d+)", sid)
+        if not match:
+            raise ValueError(f"Unexpected sample ID in the exclusion lock: {sid}")
+        pages_used.add(int(match[1]))
+    if any(i < 0 or i >= len(pages) for i in pages_used):
+        raise ValueError("Page index outside the pinned annotation")
+    known = {document_id(pages[i]["page_info"]["image_path"]) for i in pages_used}
+    from .public_mini import stratum
+
+    retained = []
+    for row in rows:
+        if row["group_id"] in known:
+            continue
+        meta = row["meta"]
+        block = pages[meta["page_index"]]["layout_dets"][meta["block_index"]]
+        kind = stratum(block, meta["data_source"])
+        label = kind[1] if kind else "other"
+        tier = "other" if not kind else ("simple" if label == "simple" else "target")
+        retained.append(dict(row, stratum=label, tier=tier))
+    if not retained:
+        raise ValueError("No documents remain after public exclusions")
+    return retained
+
+
 def load_regions(manifest, spec, dest, download=False):
     if download and not manifest.exists():
         obtain(manifest, "OmniDocBench.json")
@@ -111,7 +141,14 @@ def load_regions(manifest, spec, dest, download=False):
         raise ValueError(
             f"Expected OmniDocBench v1.6 annotation at {manifest}, revision {REVISION}"
         )
-    return regions(read(manifest), spec["padding"], dest / "crops")
+    pages = read(manifest)
+    rows = regions(pages, spec["padding"], dest / "crops")
+    if spec.get("omit_lock"):
+        lock = Path(spec["omit_lock"])
+        if spec.get("omit_sha256") and digest(lock) != spec["omit_sha256"]:
+            raise ValueError("Public exclusion lock changed")
+        return fresh_regions(pages, rows, read(lock))
+    return rows
 
 
 def materialize(rows, image_root, download=False):

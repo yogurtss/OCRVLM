@@ -1,0 +1,16 @@
+model,extra,n,both_original,both_wrong,truncated,both_no_trailing,reader_original,pp6_original
+paddle18,crop,6,0,4,0,0,0,1
+paddle18,blank,6,0,3,0,0,0,0
+paddle18,mirror,6,0,0,0,0,0,3
+paddle18,flip,6,3,0,0,5,3,6
+paddle18,real,6,3,0,0,6,3,3
+paddle16,crop,6,0,4,0,0,0,1
+paddle16,blank,6,0,3,0,0,0,0
+paddle16,mirror,6,0,0,0,0,0,3
+paddle16,flip,6,3,0,0,3,3,6
+paddle16,real,6,3,0,0,6,4,3
+ovis,crop,6,1,4,0,1,1,1
+ovis,blank,6,0,3,0,0,0,0
+ovis,mirror,6,1,0,0,1,1,3
+ovis,flip,6,6,0,0,6,6,6
+ovis,real,6,3,0,0,6,5,3

@@ -1,0 +1,7 @@
+model,method,n,both_correct,both_regular,both_changed,different
+paddle18,raw,110,96,6,0,104
+paddle18,frame,110,109,0,0,110
+paddle16,raw,110,75,31,0,79
+paddle16,frame,110,97,9,0,101
+ovis,raw,110,69,33,0,77
+ovis,frame,110,67,37,0,73

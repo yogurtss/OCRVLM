@@ -1,0 +1,4 @@
+model,suites,n,original_errors,recovered,decision,correct_content,content_available,no_correct_combination,agreement,other_abstention,extra_unprotected,extra_view
+paddle18,vis_check+vis_probe+vis_shift+vis_sibling+hwdb_check+hwdb_repeat,726,203,42,19,49,3,47,18,25,11,0
+paddle18,vis_extent+hwdb_extent,183,53,11,4,17,1,4,7,9,4,1
+paddle18,vis_cover,192,43,5,6,14,0,8,9,1,5,1

@@ -1,0 +1,3 @@
+# Additional text blocks on previously visited document groups, one matched pair per group.
+suites:
+  paired_text: {manifest: text_coverage/paired_text.jsonl}

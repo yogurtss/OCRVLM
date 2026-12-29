@@ -1,5 +1,7 @@
 # 2026-12-26 · 贝叶斯视觉证据与因果后果交叉验证（BVCE-C3E）：面向表格、公式与 OCR 的统一免训练解码框架
 
+> [后续逐项复核](2026-12-26-frozen-ocr.md)把混合样本按来源拆开。Paddle 1.8 的 14 个纯结构改进均来自受控构造。195 张真实表在纯结构指标上没有改进。下文保留当时的口径，跨历史清单的文档隔离、误改风险与主体识别需分别核对。
+
 [核心实现 `bvce.py`](../../src/ocr_mech/interventions/bvce.py) · [双通道底层 `dual_channel.py`](../../src/ocr_mech/interventions/dual_channel.py) · [统一数据集-任务评测脚本 `run_bvce_benchmark.py`](../../scripts/run_bvce_benchmark.py) · [单元测试 `test_bvce.py`](../../tests/unit/test_bvce.py) · [前期机制诊断记录](2026-12-25-ds-dcd-unified.md)
 
 本报告针对“为何既有免训练对比解码方法（`HNCD v2` / `OACD-Mean` / `DS-DCD+`）在反事实与 OCR/公式上有效，却仍在真实与实拍表格（OmniDocBench / Real5-OmniDocBench）上低于 Baseline”展开机制证伪与新方法设计，提出契合 ICLR 2027 核心评审范式（*Counterfactual Credit Assignment*、*Visual Evidence Under Cross-Examination / RIVET*、*WorldEcho* 因果后果检验、*CARE / ReSee* 选择性重检）的免训练框架 **BVCE-C3E（Bayesian Visual-Evidence Cross-Examination with Causal Consequence Decomposition）**。

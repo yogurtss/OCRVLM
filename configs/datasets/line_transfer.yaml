@@ -1,0 +1,8 @@
+# Build via scripts/build_line_transfer.py with the pinned CASIA-HWDB2 test parquet.
+# All rows are fresh images. Document and file-block IDs have been seen in earlier evaluations.
+suites:
+  hwdb_test8: {manifest: evidence_lines/hwdb_test8.jsonl}
+  hwdb_passage: {manifest: evidence_lines/hwdb_passage.jsonl}
+  vis_transfer:
+    manifest: evidence_lines/vis_transfer.jsonl
+    exclude: [public_mini/server_vis.jsonl, public_mini/vis_shift.jsonl]

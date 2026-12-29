@@ -1,0 +1,200 @@
+{
+  "fonts": {
+    "pala.ttf": "e47d594e2e2bc31b28f87b6f66483d32f925843ceb002f919c7a403aca48813d",
+    "tahoma.ttf": "9af03d4ad44a3b413d92f7de48b94aa7cc8a1471a75d498406eae837f62ee1d1"
+  },
+  "records": [
+    {
+      "normal": "jacket",
+      "altered": "jaeket",
+      "line": "My blue {} hung beside the door.",
+      "middle": "The house was cold after sunset.",
+      "last": "I chose a warmer {} for the trip.",
+      "control": "coat"
+    },
+    {
+      "normal": "bicycle",
+      "altered": "bieycle",
+      "line": "A green {} stood near the gate.",
+      "middle": "The children came home before dusk.",
+      "last": "They put the small {} in the shed.",
+      "control": "wagon"
+    },
+    {
+      "normal": "desert",
+      "altered": "dcsert",
+      "line": "A wide {} stretched to the east.",
+      "middle": "Our route followed a line of hills.",
+      "last": "We crossed the {} before nightfall.",
+      "control": "valley"
+    },
+    {
+      "normal": "pebble",
+      "altered": "pcbble",
+      "line": "A smooth {} lay in the stream.",
+      "middle": "The water sparkled in the light.",
+      "last": "She dropped another {} near the bank.",
+      "control": "stone"
+    },
+    {
+      "normal": "bucket",
+      "altered": "buoket",
+      "line": "One empty {} sat below the tap.",
+      "middle": "The soil had been dry for weeks.",
+      "last": "He filled a large {} with water.",
+      "control": "bowl"
+    },
+    {
+      "normal": "doctor",
+      "altered": "dootor",
+      "line": "A new {} opened the clinic.",
+      "middle": "The waiting room was nearly full.",
+      "last": "My usual {} returned that afternoon.",
+      "control": "nurse"
+    },
+    {
+      "normal": "forest",
+      "altered": "fcrest",
+      "line": "A dense {} surrounded the camp.",
+      "middle": "Heavy rain fell along the coast.",
+      "last": "They entered the {} at sunrise.",
+      "control": "canyon"
+    },
+    {
+      "normal": "rocket",
+      "altered": "rccket",
+      "line": "The first {} reached its orbit.",
+      "middle": "Engineers monitored the launch.",
+      "last": "A smaller {} carried the camera.",
+      "control": "plane"
+    },
+    {
+      "normal": "tomato",
+      "altered": "tonato",
+      "line": "A ripe {} fell onto the path.",
+      "middle": "The gardener picked it up quickly.",
+      "last": "He placed another {} in the basket.",
+      "control": "apple"
+    },
+    {
+      "normal": "diamond",
+      "altered": "dianond",
+      "line": "A rare {} shone in the display.",
+      "middle": "The museum closed early that day.",
+      "last": "They moved the {} to a safe room.",
+      "control": "gem"
+    },
+    {
+      "normal": "pencil",
+      "altered": "pemcil",
+      "line": "The broken {} rolled off the desk.",
+      "middle": "Several folders were on the floor.",
+      "last": "I found a sharp {} in my bag.",
+      "control": "crayon"
+    },
+    {
+      "normal": "lantern",
+      "altered": "lamtern",
+      "line": "A paper {} floated above the field.",
+      "middle": "A breeze came up from the west.",
+      "last": "We watched the {} drift away.",
+      "control": "balloon"
+    },
+    {
+      "normal": "river",
+      "altered": "riwer",
+      "line": "A broad {} ran past the farm.",
+      "middle": "Our little boat moved very slowly.",
+      "last": "They followed the {} to the sea.",
+      "control": "canal"
+    },
+    {
+      "normal": "canvas",
+      "altered": "canwas",
+      "line": "The blank {} faced the window.",
+      "middle": "Two lamps lit the studio.",
+      "last": "She put a smaller {} on the easel.",
+      "control": "portrait"
+    },
+    {
+      "normal": "towel",
+      "altered": "tovel",
+      "line": "A damp {} hung by the pool.",
+      "middle": "The sun had warmed the stone steps.",
+      "last": "I picked up the {} on the way out.",
+      "control": "bag"
+    },
+    {
+      "normal": "bowler",
+      "altered": "bovler",
+      "line": "The new {} joined our team.",
+      "middle": "We met the players after the match.",
+      "last": "Our best {} signed a blue cap.",
+      "control": "coach"
+    },
+    {
+      "normal": "guitar",
+      "altered": "gultar",
+      "line": "The old {} needed new strings.",
+      "middle": "Practice began after lunch.",
+      "last": "She played the {} at a concert.",
+      "control": "violin"
+    },
+    {
+      "normal": "rabbit",
+      "altered": "rabblt",
+      "line": "A small {} hid under a bush.",
+      "middle": "The grass was wet with dew.",
+      "last": "We saw the {} run into a field.",
+      "control": "mouse"
+    },
+    {
+      "normal": "salad",
+      "altered": "saiad",
+      "line": "The fresh {} tasted of lemon.",
+      "middle": "Our dinner was ready on time.",
+      "last": "We shared a large {} with friends.",
+      "control": "pizza"
+    },
+    {
+      "normal": "palace",
+      "altered": "paiace",
+      "line": "A grand {} overlooked the bay.",
+      "middle": "The road curved around a hill.",
+      "last": "They toured the {} after breakfast.",
+      "control": "castle"
+    },
+    {
+      "normal": "coffee",
+      "altered": "cotfee",
+      "line": "The hot {} smelled quite strong.",
+      "middle": "We stopped at a roadside cafe.",
+      "last": "He ordered more {} with lunch.",
+      "control": "tea"
+    },
+    {
+      "normal": "muffin",
+      "altered": "mutfin",
+      "line": "A warm {} rested on the tray.",
+      "middle": "Several plates were stacked nearby.",
+      "last": "She added one {} to each dish.",
+      "control": "cookie"
+    },
+    {
+      "normal": "butter",
+      "altered": "bufter",
+      "line": "The fresh {} melted in the pan.",
+      "middle": "He stirred the mixture slowly.",
+      "last": "I added some {} before serving.",
+      "control": "sugar"
+    },
+    {
+      "normal": "hotel",
+      "altered": "hofel",
+      "line": "A quiet {} stood near the lake.",
+      "middle": "The village was busy in summer.",
+      "last": "They chose a small {} for the week.",
+      "control": "cabin"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+extends: smoke.yaml
+model_config: models/paddleocr_vl18.yaml
+output_root: runs/evidence/evidence_smoke18

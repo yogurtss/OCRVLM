@@ -72,6 +72,9 @@ def test_resolve_arm_layers_across_architectures():
     # PaddleOCR-VL-1.8 (18 layers)
     p = make_stub("paddle", list(range(18)))
     assert p.resolve_arm_layers("hard_targeted") == [12, 13, 14, 15, 16]
+    assert p.resolve_arm_layers("crvc_targeted") == [12, 13, 14, 15, 16]
+    assert p.resolve_arm_layers("crvc_no_margin") == [12, 13, 14, 15, 16]
+    assert p.resolve_arm_layers("crvc_full") is None
     assert p.resolve_arm_layers("hard_early") == [0, 1, 2, 3, 4]
     assert p.resolve_arm_layers("hard_full") is None
     assert p.resolve_arm_layers("hard_no_kl") is None
@@ -93,3 +96,144 @@ def test_metrics_helpers():
     assert m.exact_cer("abc", "abc") == 0.0
     assert m.exact_cer("abc", "axc") == 1.0 / 3.0
     assert m.norm_formula_eval(r"$$ \left( a + b \right) $$") == "(a+b)"
+
+
+def test_rule_equivalence_mask_filters_formatting_tokens():
+    m = _load_track1_module()
+
+    class DummyTok:
+        vocab = [
+            "Hello ",      # 0: prose -> 1.0
+            "$x_",         # 1: inside inline math -> 0.0
+            "1$",          # 2: inside inline math -> 0.0
+            " ",           # 3: whitespace -> 0.0
+            "<td>",        # 4: HTML tag -> 0.0
+            "Cell",        # 5: table cell text -> 1.0
+            "</td>",       # 6: HTML tag -> 0.0
+            "\\begin{bmatrix}",  # 7: LaTeX env -> 0.0
+            "1",                 # 8: inside LaTeX env -> 0.0
+            "\\end{bmatrix}",    # 9: LaTeX env -> 0.0
+        ]
+
+        def decode(self, ids, skip_special_tokens=True):
+            return self.vocab[ids[0]]
+
+    tok = DummyTok()
+    # Formula task: entire sequence is KL-anchored (0.0)
+    assert m.rule_equivalence_mask(tok, [0, 1, 2], task="formula") == [0.0, 0.0, 0.0]
+    # Mixed document task: prose & table cell text get 1.0; math spans, LaTeX envs, HTML tags & whitespace get 0.0
+    assert m.rule_equivalence_mask(tok, list(range(10)), task="document") == [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0
+    ]
+
+
+def test_compute_crvc_loss_rewards_gt_and_suppresses_hijack_rival():
+    import torch
+    import torch.nn.functional as F
+
+    m = _load_track1_module()
+    # Two tokens, vocab size 4:
+    # Token 0: frozen ref is confidently WRONG (prefers rival=1 over gt=0) -> high conflict
+    # Token 1: frozen ref is confidently RIGHT (prefers gt=2) -> low conflict
+    ref_logits = torch.tensor([[[0.0, 5.0, -2.0, -2.0], [-2.0, -2.0, 6.0, -2.0]]])
+    ref_lp = F.log_softmax(ref_logits, dim=-1)
+    ref_p = ref_lp.exp()
+    tgt = torch.tensor([[0, 2]])
+    eq_mask = torch.tensor([1.0, 1.0])
+
+    stu_logits = ref_logits.clone().detach().requires_grad_(True)
+    stu_lp = F.log_softmax(stu_logits, dim=-1)
+    loss, info = m.compute_crvc_loss(stu_lp, ref_lp, ref_p, tgt, eq_mask, is_cf=True)
+    loss.backward()
+
+    assert torch.isfinite(loss)
+    assert info["conflict_frac"] == 0.5
+    # On conflict token 0, gradient must push GT logit (0) UP (negative grad) and rival logit (1) DOWN (positive grad)
+    assert stu_logits.grad[0, 0, 0].item() < 0.0
+    assert stu_logits.grad[0, 0, 1].item() > 0.0
+    # Equivalence gate = 0 on token 0 suppresses conflict_frac to 0 and zeros out CE gradient on token 0
+    stu_logits2 = ref_logits.clone().detach().requires_grad_(True)
+    loss_eq, info_eq = m.compute_crvc_loss(
+        F.log_softmax(stu_logits2, dim=-1), ref_lp, ref_p, tgt, torch.tensor([0.0, 1.0]), is_cf=False
+    )
+    loss_eq.backward()
+    assert info_eq["conflict_frac"] == 0.0
+    assert stu_logits2.grad[0, 0].abs().max().item() < 1e-6
+
+    # Pure KL-only anchor mode yields zero loss & zero gradient when stu == ref
+    stu_logits3 = ref_logits.clone().detach().requires_grad_(True)
+    loss_kl, info_kl = m.compute_crvc_loss(
+        F.log_softmax(stu_logits3, dim=-1), ref_lp, ref_p, tgt, eq_mask, is_cf=False, kl_only=True
+    )
+    loss_kl.backward()
+    assert info_kl["ce"] == 0.0 and info_kl["margin"] == 0.0
+    assert loss_kl.item() < 1e-6 and stu_logits3.grad.abs().max().item() < 1e-6
+
+
+def test_e2e_layout_matching_and_markdown_assembly():
+    e2e_path = Path(__file__).resolve().parents[2] / "scripts" / "eval_e2e_benchmarks.py"
+    spec = importlib.util.spec_from_file_location("eval_e2e_benchmarks", e2e_path)
+    e2e = importlib.util.module_from_spec(spec)
+    sys.modules["eval_e2e_benchmarks"] = e2e
+    spec.loader.exec_module(e2e)
+
+    root = Path("/mnt/g/models")
+    assert e2e.resolve_layout_spec("auto", "/mnt/g/models/paddleocr-vl-16", "paddle", root)[0] == "PP-DocLayoutV3"
+    assert e2e.resolve_layout_spec("auto", "/mnt/g/models/paddleocr-vl-18", "paddle", root)[0] == "PP-DocLayoutV4"
+    assert e2e.resolve_layout_spec("auto", "/mnt/g/models/OvisOCR3", "ovis", root) == (None, None)
+
+    boxes = [
+        {"label": "header", "coordinate": [0, 0, 100, 20], "order": None},
+        {"label": "text", "coordinate": [0, 100, 100, 150], "order": 2},
+        {"label": "doc_title", "coordinate": [0, 30, 100, 60], "order": 1},
+    ]
+    ordered = e2e.sort_layout_boxes(boxes, keep_ignored=False)
+    assert [b["label"] for b in ordered] == ["doc_title", "text"]
+
+    md = e2e.assemble_page_markdown([
+        ("doc_title", "Introduction"),
+        ("display_formula", r"\[E = mc^2\]"),
+        ("table", "<fcel>A<fcel>B<nl><fcel>1<fcel>2<nl>"),
+    ])
+    assert md.startswith("# Introduction\n\n$$\nE = mc^2\n$$")
+    assert "<table>" in md and "<td>A</td>" in md
+
+
+def test_omni_block_anchors_extracts_all_three_modalities_strictly_disjoint(tmp_path):
+    import json
+    import random
+
+    m = _load_track1_module()
+    raw_dir = tmp_path / "raw/OmniDocBench"
+    img_dir = raw_dir / "images"
+    img_dir.mkdir(parents=True)
+    train_img = img_dir / "train_page_1.png"
+    heldout_img = img_dir / "heldout_page_2.png"
+    train_img.write_bytes(b"png")
+    heldout_img.write_bytes(b"png")
+
+    omni_json = [
+        {
+            "page_info": {"image_path": "train_page_1.png"},
+            "layout_dets": [
+                {"category_type": "text_block", "ignore": False, "poly": [0, 0, 100, 0, 100, 30, 0, 30], "text": "Hello world"},
+                {"category_type": "equation_isolated", "ignore": False, "poly": [0, 40, 100, 40, 100, 70, 0, 70], "latex": "x^2 + y^2 = z^2"},
+                {"category_type": "table", "ignore": False, "poly": [0, 80, 200, 80, 200, 160, 0, 160], "html": "<table><tr><td>1</td></tr></table>"},
+                {"category_type": "text_block", "ignore": True, "poly": [0, 170, 100, 170, 100, 190, 0, 190], "text": "Ignored"},
+            ],
+        },
+        {
+            "page_info": {"image_path": "heldout_page_2.png"},
+            "layout_dets": [
+                {"category_type": "text_block", "ignore": False, "poly": [0, 0, 100, 0, 100, 30, 0, 30], "text": "LEAKED"},
+            ],
+        },
+    ]
+    (raw_dir / "OmniDocBench.json").write_text(json.dumps(omni_json), encoding="utf-8")
+
+    omni_pool = [{"image": "raw/OmniDocBench/images/train_page_1.png", "quadrant": "Q2_normal_clear"}]
+    blocks = m._build_omni_block_anchors(tmp_path, omni_pool, n_omni=10, rng=random.Random(0))
+    assert len(blocks) == 3
+    assert {b["task"] for b in blocks} == {"text", "formula", "table"}
+    assert all(b["gt"] != "LEAKED" and b["gt"] != "Ignored" for b in blocks)
+    assert all(len(b["bbox"]) == 4 for b in blocks)

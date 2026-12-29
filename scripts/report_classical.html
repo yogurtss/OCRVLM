@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>用字形证据复核 VLM 转录</title>
+<style>
+:root{color-scheme:light;--bg:#f5f5ef;--paper:#fff;--ink:#1c2e30;--sub:#526468;--line:#d7dfdb;--teal:#086857;--mist:#e4f3ea;--rust:#a44722}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:34px auto 64px}header, .toolbar,.flex{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,39px);letter-spacing:-.025em;line-height:1.25;margin:7px 0 15px}
+h2{font-size:21px;margin-bottom:5px}small,.meta,.muted,footer{font-size:14px;color:var(--sub)}
+.meta{letter-spacing:.06em;color:var(--teal);font-weight:700}
+section{background:var(--paper);border:1px solid var(--line);padding:23px 26px;margin:19px 0;border-radius:16px}
+label,button,select{color:inherit;font:inherit}select,button{border:1px solid #b9c8c2;border-radius:8px;background:white;cursor:pointer;min-height:42px;padding:6px 12px}
+select{max-width:100%}button[aria-pressed=true],button:hover{background:var(--teal);color:white;border-color:var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #de813d}
+.models{display:flex;gap:5px}.toolbar{justify-content:start;margin-bottom:15px}.toolbar label{margin-left:auto;cursor:pointer;font-size:14px}
+input{accent-color:var(--teal)}#summary{font-size:19px;font-weight:650}.note{padding:15px 17px;border-radius:10px;background:#f2f6f3}
+.t{width:100%;border-collapse:collapse;margin-top:12px;text-align:right;font-size:15px}
+td,th{padding:8px 11px;border-bottom:1px solid var(--line)}th{color:var(--sub);font-weight:550;font-size:14px}
+.t th:first-child,.t td:first-child{text-align:left;width:28%}.t th:nth-child(2){width:38%}
+td:nth-child(n+3),th:nth-child(n+3){width:11%}
+.bar{display:grid;grid-template-columns:minmax(4px,1fr) 5ch;gap:8px;align-items:center}.track{display:block;background:#edf0ed;border-radius:3px}
+.fill{display:block;height:12px;background:#7d959d;border-radius:3px}
+tr[data-kind=guided]{background:var(--mist);font-weight:650}
+tr[data-kind=guided] .fill{background:var(--teal)}tr[data-kind=native] .fill{background:#294653}
+tr[data-kind=pp6] .fill{background:#b66a36}.bad{color:var(--rust)}#hint{margin-top:14px}
+.example{display:grid;grid-template-columns:1fr 1.4fr;align-items:center;gap:22px;margin-top:15px}
+.preview{border:1px solid var(--line);background:white;border-radius:10px;padding:18px 14px;text-align:center;min-width:0}
+img{width:100%;max-width:500px;vertical-align:middle}.preview p{margin-top:19px;font:12px/1.3 ui-monospace,monospace;overflow-wrap:anywhere}
+.copy{display:grid;grid-template-columns:6em 1fr;gap:8px;font:15px/1.5 system-ui,sans-serif;padding:7px 0;border-bottom:1px solid var(--line)}
+.copy span:last-child{overflow-wrap:anywhere}.copy b{font-weight:500;color:var(--sub)}
+mark{background:#fae0c9;color:#7c2e17;border-radius:3px;padding:1px 2px}
+#blurb{margin:4px 0 0}footer{line-height:1.9}details{margin-top:18px}summary{cursor:pointer;color:var(--teal)}
+@media(max-width:760px){main{margin:18px auto 30px;width:96%}header,footer{padding:0 6px}section{padding:14px 10px;margin:11px 0}h1{font-size:26px}
+.toolbar{gap:6px}.toolbar label{margin-left:0}select{width:100%}.t{font-size:13px;line-height:1.4;table-layout:fixed}.t th{font-size:12px}.t td,.t th{padding:8px 3px}
+.t th:nth-child(2){width:29%}.t td:nth-child(n+3),.t th:nth-child(n+3){width:14%}.t th:first-child,.t td:first-child{width:29%}
+.bar{gap:4px;grid-template-columns:minmax(0,1fr) 4ch}.fill{height:9px}.example{grid-template-columns:1fr;gap:9px}.copy{grid-template-columns:5.4em 1fr;font-size:14px}
+#summary{font-size:17px}.note{padding:10px}#item{font-size:14px}}
+</style>
+<main>
+<header><div><p class="meta">OCR 机制实验　/　2026.12.28</p><h1>用字形证据复核 VLM 转录</h1></div>
+<div class="models" role="group" aria-label="冻结模型"><button id="paddle18" aria-pressed="true">Paddle 1.8</button><button id="paddle16" aria-pressed="false">Paddle 1.6</button></div></header>
+<p><a style="color:var(--teal)" href="accuracy.html">查看准确率变化，逐张核对改对和改错的字 →</a></p>
+<section>
+<div class="toolbar"><select id="suite" aria-label="材料"></select><select id="part" aria-label="子集"></select><label><input id="extra" type="checkbox"> 显示全部对照</label></div>
+<div class="note" aria-live="polite"><p id="summary"></p><p class="muted" id="blurb"></p></div>
+<table class="t" aria-label="识别结果"><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table>
+<p id="hint" class="muted"></p>
+<details><summary>怎样理解这些方法</summary>
+<p>原读直接使用冻结模型。分行后读把投影得到的每一行分别交给同一个 VLM。字符路径将每个词切成连续字母区间，允许一次增字、删字或替换。字形与模型复核先筛选字形，再比较两条完整的分词路径，检查抹去目标位置前后的分数变化。</p>
+<p>PP6 为 PP-OCRv6 单独识别。英文双读者保护在两份文本能逐词对齐时采用第二稿，用字形否决可疑修改。中文三方表决在同字数条件下，仅当字库与 PP6 一致时修改 VLM 的原字。严格补重字会在首轮未修改的词上再检查一次是否漏了重复字母。旧字形核对使用两种模板字体。历史联合核对还调用了原有的 PP6 流程。</p>
+</details>
+</section>
+<section><div class="flex"><h2>放大看原图</h2><select id="item" aria-label="合成例子"></select></div>
+<p class="muted">前六个合成例子按 1.8 的表现选取，最后两幅展示 1.6 在同一句话上的字体差异。示例独立于上方分组。橙色标出与印刷答案不同的字词。</p>
+<div class="example"><div class="preview"><img id="crop" alt="合成原图"><p id="key"></p></div><div id="texts"></div></div></section>
+<footer>实验保持权重和词表冻结。合成英文主比较按 48 个词对分组，中文按 32 个句子配对。历史段落反复用于开发。单项低误差不能代替跨字体与自然文档验证。<br>离线报告只读取本文件中的汇总和合成例子。统计检验、实现和适用范围见配套实验记录。</footer>
+</main>
+<script>
+"use strict";
+const [all,cases]=__OCR_DATA__;
+const $=s=>document.getElementById(s);
+const suites={
+ transfer:["英文 · 重复位置",{printed:"全部 768 页",mode_OO:"两次普通",mode_XX:"两次变体",mode_XO:"先变体后普通",mode_OX:"先普通后变体",delta_0:"替换字母",delta_1:"多印一个字母","delta_-1":"少印一个字母"}],
+ flow:["英文 · 自然字距",{printed:"全部 192 页",clear:"清晰",blur:"模糊与噪声"}],
+ insert:["英文 · 补字复验",{printed:"全部 144 页",normal:"普通拼写",repeat:"重复一个字母",other:"插入其他字母","face_times.ttf":"Times New Roman","face_bahnschrift.ttf":"Bahnschrift"}],
+ hanzi:["中文 · 形近字",{all:"全部 384 行","msyh.ttc":"微软雅黑","Deng.ttf":"等线","simfang.ttf":"仿宋","14":"小字 14 像素","22":"大字 22 像素"}],
+ lock:["历史段落 · 第一批",{chaos_bench_block:"CHAOS-Bench",controls:"其他正文"}],
+ dev:["历史段落 · 第二批",{chaos_bench_block:"CHAOS-Bench",controls:"其他正文"}]
+};
+const names={native:"VLM 原读",reference:"旧字形核对",otsu:"Otsu 二值化",gray3:"灰度放大",rgb3:"RGB 展开",bgr3:"反向展开",lines:"分行后读",isolated:"原位遮住其他行",path:"仅字符路径",ink:"仅整词灰度核对",strokes:"加笔画与残差检查",blind:"独立字库匹配",template:"直接用字库替换",pool:"全收字形候选",lm:"按原图分差选",bonus:"固定加分",local:"仅遮挡差",no_mask:"移除遮挡项",distant:"异地遮挡对照",guided:"字形与模型复核",no_gaps:"去掉漏配恢复",combine:"旧核对后补改",first:"只改第一处",resume_old:"原词后续写",resume_new:"改词后续写",sequential:"更新前文再打分",pp6:"PP6 独立读",vote:"VLM 与 PP6、字库表决",pp6_protect:"PP6 与字形保护",lines_protect:"分行与字形保护",checked:"原联合核对",checked_reference:"原联合与旧字形",checked_guided:"原联合与新复核",checked_combine:"原联合加两套检查",checked_pool:"原联合全收候选",pp6_swap:"直接换为 PP6 词",pp6_confirm:"字形支持才用 PP6",lines_swap:"直接换为分行词",lines_confirm:"字形支持才用分行词",relax:"放宽到两字母",local_confirm:"逐词补审",double:"补重复字母",double_strict:"严格补重字"};
+const main=["native","reference","otsu","gray3","lines","isolated","blind","template","path","pool","no_mask","guided","double_strict","pp6","vote","pp6_protect","lines_protect","checked_reference","checked_combine"];
+let model="paddle18";
+function options(el,items){el.replaceChildren(...items.map(([id,name])=>new Option(name,id)))}
+function selectPart(){
+ const [key,values]=suites[$("suite").value];const items=Object.entries(values);
+ if($("suite").value==="hanzi")items.sort(([a],[b])=>Number(b==="all")-Number(a==="all"));
+ options($("part"),items);render();
+}
+function render(){
+ const split=$("suite").value,sub=$("part").value,chaos=sub==="chaos_bench_block",zh=split==="hanzi",unit=zh?"行":"页";
+ const data=all.filter(r=>r.model===model&&r.split===split&&r.subset===sub);
+ const get=name=>data.find(r=>r.method===name);
+ const base=get("native"),guide=get("guided"),number=r=>Number(chaos?r.hits:r.errors);
+ const count=base.lines||base.pages;
+ $("summary").textContent=chaos?"目标命中数从 "+base.hits+" 增至 "+guide.hits+"，共 "+base.total+" 个标记":count+unit+"中，字形与模型复核将字符错误从 "+base.errors+" 变为 "+guide.errors;
+ $("blurb").textContent=chaos?"目标可能出现在错误的位置。另按左右邻词核验 "+base.locations+" 处。":"共 "+Number(base.chars).toLocaleString()+" 个字符。原读正确的"+unit+"中有 "+guide.spoiled+unit+"被复核改错。";
+ const cols=chaos?["方法","命中 ↑","定位对","找回","丢失"]:["方法","错误 ↓","全对","变好","改坏"];
+ $("columns").replaceChildren(...cols.map(t=>{let el=document.createElement("th");el.textContent=t;return el}));
+ const rows=Object.keys(names).map(get).filter(r=>r&&($("extra").checked||main.includes(r.method)));
+ const top=Math.max(1,...rows.map(number));
+ $("rows").replaceChildren(...rows.map(r=>{
+  const tr=document.createElement("tr");tr.dataset.kind=r.method;tr.insertCell().textContent=names[r.method];
+  const bar=tr.insertCell();bar.className="num";bar.innerHTML='<div class="bar"><span class="track"><i class="fill"></i></span><span></span></div>';
+  bar.querySelector("i").style.width=(number(r)*100/top)+"%";bar.querySelector(".bar").lastElementChild.textContent=number(r);
+  const fields=chaos?[r.located,r.gained,r.lost]:[r.exact,r.improved,r.spoiled];
+  fields.forEach((val,i)=>{const td=tr.insertCell();td.textContent=val;if(i===2&&Number(val))td.className="bad"});
+  tr.title=chaos?"该行改动了 "+r.changed+" 页":("全部错误上升的"+unit+"数为 "+r.worse+"，其中 "+r.spoiled+unit+"原先正确");
+  return tr;
+ }));
+ $("hint").textContent=chaos?"↑ 越高越好。找回与丢失均相对原读计算，只有目标词有答案。":"↓ 越低越好。按合并空白后的全文编辑距离计算。变好指错误减少，改坏只计原先全对、修改后出错的"+unit+"。条形长度按当前显示的最大值缩放。";
+}
+function example(){
+ const item=cases[+$("item").value],zh=item.key.startsWith("hanzi"),texts=item[model];
+ $("crop").src="data:image/png;base64,"+item.image;$("crop").alt=item.gt;$("key").textContent=item.key;
+ function tokens(s){return zh?[...s]:s.trim().split(/\s+/)}
+ const gt=tokens(item.gt);
+ const variants=[["印刷答案",item.gt],["VLM 原读",texts.native],["字形复核",texts.guided],["去遮挡项",texts.no_mask],["PP6",texts.pp6]];
+ if(texts.expanded!==undefined)variants.push(["扩充字库",texts.expanded]);
+ $("texts").replaceChildren(...variants.map(([label,value])=>{
+  const row=document.createElement("div");row.className="copy";
+  let a=document.createElement("b"),b=document.createElement("span");a.textContent=label;
+  tokens(value).forEach((word,j)=>{if(j&&!zh)b.append(" ");if(word===gt[j])b.append(word);else{let tag=document.createElement("mark");tag.textContent=word;b.append(tag)}});
+  row.append(a,b);return row;
+ }));
+ if(texts.expanded!==undefined){
+  const note=document.createElement("p");note.className="muted";
+  note.textContent="扩充字库是事后排查。两张图都把 Bahnschrift 作为第五款模板加入原字库，其他条件不变。";
+  $("texts").append(note);
+ }
+}
+for(const id of ["paddle18","paddle16"])$(id).onclick=()=>{model=id;for(const b of document.querySelectorAll(".models button"))b.setAttribute("aria-pressed",String(b.id===id));render();example()};
+options($("suite"),Object.entries(suites).map(([k,v])=>[k,v[0]]));options($("item"),cases.map((v,i)=>[String(i),v.title]));
+$("suite").onchange=selectPart;$("part").onchange=render;$("extra").onchange=render;$("item").onchange=example;
+selectPart();example();
+</script>
+</html>

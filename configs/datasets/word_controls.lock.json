@@ -1,0 +1,29 @@
+{
+  "parent": "a68922905c0beef80a12efe4605b84c919b256930d0f99f6ef453072e274becb",
+  "funsd": "c31735649e4f441bcbb4fd0f379574f7520b42286e80b01d80b445649d54761f",
+  "skipped_intersections": [
+    "sibling_chaos_119_2",
+    "sibling_chaos_119_3"
+  ],
+  "sets": {
+    "siblings": {
+      "n": 124,
+      "images": 124,
+      "groups": 98,
+      "strata": {
+        "corrupted": 124
+      },
+      "digest": "27fa2d600efa56e42824c328859da8c7dce719551e4a8bafa73f076e2688b299"
+    },
+    "controls": {
+      "n": 736,
+      "images": 736,
+      "groups": 149,
+      "strata": {
+        "letters": 596,
+        "numbers": 140
+      },
+      "digest": "249fec960df15a8677a187f1752ef68ea8fe0c93d0b09197d854c69ee0c35d7d"
+    }
+  }
+}

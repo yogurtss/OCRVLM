@@ -1,0 +1,14 @@
+{
+  "manifest": "de8b2ed41366f7dd0e7886d87d27d35c957873afc49dbac226dfa675ecc3ea23",
+  "source": "f06ab1ea5c7ab12eb435008742df7599278d8ad30bb69498f2033c7ce5495a41",
+  "fonts": {
+    "trebuc.ttf": "fe3e8bdd64c1c9f3b9cf5189d06510c80d72cec28e03d04bffc560f77eec58d1",
+    "verdana.ttf": "6a8481fe107ee547893c018b13dba291c2020bec3de5da6525d9ac09f6bc2105"
+  },
+  "code": {
+    "src/ocr_mech/data/classical_flow.py": "916073c16ba1094e773a5824a1793b842209f62198f9d94477e6077d22d3dc14",
+    "src/ocr_mech/interventions/classical_vote.py": "b6861f576ce88692ed98e01d3f56cf1de5c9d4cf9f9885a177b139b90c49127a",
+    "scripts/classical_vote.py": "f4847117c51d73cc7f7c2ffff91d7cab85645bbad8db2d15c48db7d7817c531a",
+    "scripts/classical_lines.py": "0313ca992816e2b87055c57d04987f7c293f7035b636f200bec8e7dbbf1d9605"
+  }
+}

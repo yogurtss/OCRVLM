@@ -1,0 +1,3 @@
+extends: paddleocr_vl16.yaml
+model_id: PaddlePaddle/PaddleOCR-VL-1.8
+local_files_only: true

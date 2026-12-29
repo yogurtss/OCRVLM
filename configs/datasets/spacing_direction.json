@@ -1,0 +1,296 @@
+{
+  "fonts": {
+    "times.ttf": "0bf1b21b27b370039b60eca23d532c3fe3fb308750d8f13816db70a6cb666804",
+    "DejaVuSerif.ttf": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab"
+  },
+  "records": [
+    {
+      "normal": "climate",
+      "altered": "clinate",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The local {} favors an early harvest.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "formal",
+      "altered": "fornal",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The reply used a {} tone throughout.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "female",
+      "altered": "fenale",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The {} bird built a nest in the tree.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "damage",
+      "altered": "danage",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The storm caused {} near the coast.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "animal",
+      "altered": "aninal",
+      "lines": [
+        "The clerk recorded a short note.",
+        "A curious {} approached the fence.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "timber",
+      "altered": "tinber",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The truck carried {} to the mill.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "helmet",
+      "altered": "helnet",
+      "lines": [
+        "The clerk recorded a short note.",
+        "A bright {} lay beside the bike.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "almond",
+      "altered": "alnond",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The baker added {} flour to the bowl.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "binding",
+      "altered": "bimding",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The book had a leather {} and gold edges.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "planet",
+      "altered": "plamet",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The distant {} has two small moons.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "canopy",
+      "altered": "camopy",
+      "lines": [
+        "The clerk recorded a short note.",
+        "A broad {} covered the stone path.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "corner",
+      "altered": "cormer",
+      "lines": [
+        "The clerk recorded a short note.",
+        "A table stood in the {} of the room.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "concept",
+      "altered": "comcept",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The central {} was easy to explain.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "lunchbox",
+      "altered": "lumchbox",
+      "lines": [
+        "The clerk recorded a short note.",
+        "A metal {} rested on the shelf.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "center",
+      "altered": "cemter",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The ball rolled toward the {} mark.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "gentle",
+      "altered": "gemtle",
+      "lines": [
+        "The clerk recorded a short note.",
+        "A {} breeze moved the leaves overhead.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "reward",
+      "altered": "revard",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The winner earned a cash {} that day.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "answer",
+      "altered": "ansver",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The correct {} appeared on the board.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "drawer",
+      "altered": "draver",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The bottom {} held a stack of maps.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "toward",
+      "altered": "tovard",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The boat moved {} the wooden pier.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "growth",
+      "altered": "grovth",
+      "lines": [
+        "The clerk recorded a short note.",
+        "New {} appeared after the first rain.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "forward",
+      "altered": "forvard",
+      "lines": [
+        "The clerk recorded a short note.",
+        "We took one step {} at the signal.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "snowfall",
+      "altered": "snovfall",
+      "lines": [
+        "The clerk recorded a short note.",
+        "Heavy {} blocked the road overnight.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "jewels",
+      "altered": "jevels",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The missing {} were found in a box.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "travel",
+      "altered": "trawel",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The office handles {} expenses each month.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "lovely",
+      "altered": "lowely",
+      "lines": [
+        "The clerk recorded a short note.",
+        "She wrote a {} tune for the children.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "divide",
+      "altered": "diwide",
+      "lines": [
+        "The clerk recorded a short note.",
+        "They will {} the land into four plots.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "device",
+      "altered": "dewice",
+      "lines": [
+        "The clerk recorded a short note.",
+        "This small {} tracks the weather.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "tavern",
+      "altered": "tawern",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The old {} faced the village square.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "gravel",
+      "altered": "grawel",
+      "lines": [
+        "The clerk recorded a short note.",
+        "Loose {} covered the winding road.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "harvest",
+      "altered": "harwest",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The autumn {} lasted nearly a month.",
+        "A copy was kept in the file."
+      ]
+    },
+    {
+      "normal": "cavity",
+      "altered": "cawity",
+      "lines": [
+        "The clerk recorded a short note.",
+        "The scan showed a small {} in the rock.",
+        "A copy was kept in the file."
+      ]
+    }
+  ]
+}

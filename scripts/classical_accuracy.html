@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCR 复核后，多读对了多少？</title>
+<style>
+:root{
+ --fg:#183241;--sub:#496171;--line:#dbe3e8;--shade:#f3f6f8;--green:#006950;
+ --kept:#486b86;--fixed:#099773;--spoiled:#df421d;--missed:#dbe1e7;
+ font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:var(--fg);background:#f3f5f6;
+ font-variant-numeric:tabular-nums
+}
+*{box-sizing:border-box}main{width:min(1140px,95%);margin:26px auto 42px}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3vw,35px);letter-spacing:-.04em;line-height:1.3}
+h2{font-size:19px}h3{font-size:16px}button,select{cursor:pointer;font:inherit;color:inherit;background:white;
+ border:1px solid #bfcdd6;border-radius:8px;padding:7px 11px;max-width:100%}
+button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:white}
+button:hover,select:hover{border-color:var(--green)}button:focus-visible,select:focus-visible{outline:3px solid #e88425;outline-offset:2px}
+button:disabled{cursor:default;color:#65707d;background:white}a{color:var(--green)}
+.flex,header,.chooser,.nav,.key{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header{gap:12px;margin-bottom:18px}.chooser{justify-content:flex-start;gap:7px}.chooser select{margin-left:5px}
+.sub,small,footer,.label{color:var(--sub);font-size:14px}.kicker{color:var(--green);font-size:14px;font-weight:700;margin:0 0 4px}
+.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px 23px;min-width:0}
+.hero,.duo{display:grid;grid-template-columns:1.1fr 1fr;gap:15px;margin-bottom:15px}
+.hero{background:#133646;color:white;border-radius:16px;gap:0;padding:20px 25px}
+.hero>div+div{padding-left:26px;border-left:1px solid #4c6977}.hero .label{color:#d2dfe6}
+.big{display:flex;align-items:baseline;gap:12px;font-size:clamp(27px,3vw,37px);font-weight:700;line-height:1.4;flex-wrap:wrap}
+.arrow{color:#a7c5d1;font-size:24px;font-weight:400}.after{color:#86e7bb}.hero p{color:#eff5f8;margin-top:4px;font-size:15px}
+#rates{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:15px;margin:0 0 15px}
+#rates:empty{display:none}#rates .card{padding:14px 18px}
+.score{font-size:clamp(18px,2vw,23px);font-weight:700;margin:3px 0;white-space:nowrap}
+.score .arrow{font-size:18px;margin:0 .32em;color:var(--sub)}.scoreline{display:flex;align-items:center;gap:8px;margin-top:5px}
+.scoreline span{flex:0 0 2.2em;color:var(--sub);font-size:12px}.rail{background:#eef2f4;height:8px;flex:1;border-radius:2px;overflow:hidden}
+.rail i{display:block;height:100%;background:var(--kept)}.rail .second{background:var(--green)}
+#rateHelp{font-size:14px;line-height:1.45;color:var(--sub);margin:10px 0}
+@media(max-width:910px){#rates{grid-auto-flow:row;gap:8px}#rates .scoreline{display:none}#rates .card{padding:9px 13px}
+ #rates .score{font-size:19px}.scoreline .rail{height:6px}}
+.hero b{color:#86e7bb}#headline{font-size:clamp(23px,2.6vw,32px)}
+#squares{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:2px;margin:13px 0}
+.sq{display:block;aspect-ratio:1;border-radius:1px;cursor:pointer;position:relative}
+.sq.active,.sq:hover{outline:2px solid #0e2234;outline-offset:1px;z-index:1}
+.sq.active:before{content:"";position:absolute;inset:24%;border-radius:50%;background:white}
+.kept{background:var(--kept)}.fixed{background:var(--fixed)}.spoiled{background:var(--spoiled)}.missed{background:var(--missed)}
+.key{display:grid;grid-template-columns:1fr 1fr;gap:7px}.key button{text-align:left;border-color:var(--line);
+ display:flex;align-items:center;gap:7px;font-size:14px;padding:6px 9px;line-height:1.4}
+.key .on{border-color:currentColor;background:#f4f8fa}.key b{margin-left:auto;font-size:16px}
+.chip{display:inline-block;border-radius:3px;width:12px;height:12px;flex-shrink:0}
+#balance{font-weight:600;margin:8px 0 2px;font-size:16px}#note{margin-top:3px}
+#example{display:flex;flex-direction:column;gap:10px}
+.nav{justify-content:flex-start;font-size:14px}.nav button{font-size:16px;padding:3px 9px}
+#picture{margin:auto;display:block;width:100%;max-height:155px;object-fit:contain}
+#preview{background:white;border-radius:10px;border:1px solid var(--line);padding:8px 13px}
+#caseStatus{display:flex;align-items:center;gap:6px}
+.transcript{display:grid;grid-template-columns:5.8em minmax(0,1fr);gap:4px;font-size:15px;line-height:1.36;
+ padding:7px 0;border-top:1px solid #e4ebef}.transcript span{overflow-wrap:anywhere}
+.transcript b{font-weight:550;color:var(--sub);font-size:14px}mark{color:#992d0b;background:#ffe2ce;font-weight:700;border-radius:3px}
+mark.right{background:#c7f5de;color:#005338}
+#legend{margin-top:auto;font-size:13px}#caseId{display:block;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+#cases[hidden]{display:none}#compare h2{margin-right:8px}#metric{font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45}
+td,th{border-bottom:1px solid var(--line);padding:9px 10px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
+td:first-child{font-weight:550}th{font-size:14px;font-weight:500;color:var(--sub)}
+table button{border:0;padding:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#a2b8c6}
+.selected{background:#eef8f4}.gain{color:var(--green);font-weight:650}.loss{color:#a23510;font-weight:650}
+#context{margin:12px 0 0}.pair{display:inline-flex;align-items:center;gap:6px}
+.scroll{overflow-x:auto;margin:10px 0 0}footer{margin:15px 5px}footer p{margin-top:4px}
+@media(max-width:910px){
+ .hero,.duo{grid-template-columns:1fr}.hero>div+div{padding:12px 0 0;border:0;border-top:1px solid #4c6977;margin-top:12px}
+ .card,.hero{padding:16px}.hero .big{font-size:28px}main{margin-top:18px;width:min(96%,690px)}
+ .nav{gap:5px}.card h2{font-size:18px}.chooser select{margin-left:0}.scroll{margin-inline:-6px}
+ #compare th,#compare td{font-size:13px;padding:8px 7px}
+}
+@media(max-width:520px){
+ .chooser{display:grid;grid-template-columns:1fr 1fr;width:100%}.chooser select{grid-column:1/-1;width:100%}
+ .chooser button{font-size:15px}.hero .big{font-size:24px;gap:7px}.hero p, .sub{font-size:14px}
+ .card,.hero{padding:12px}.key button{font-size:13px;padding:6px;gap:5px}
+ .hero,.duo{margin-bottom:10px;gap:10px}.hero>div+div{margin-top:0}
+ #squares{gap:1.5px}.transcript{grid-template-columns:5.3em minmax(0,1fr);font-size:14px}
+ .transcript b{font-size:12px}.key b{font-size:14px}.nav button{min-width:38px;min-height:35px}
+ #balance{font-size:14px;text-wrap:balance}
+ #compare .scroll{overflow:visible;margin-inline:0}#compare table,#compare tbody{display:block}
+ #compare tr{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;padding:9px 4px;border-bottom:1px solid var(--line)}
+ #compare thead{display:none}#compare td{display:flex;align-items:center;justify-content:space-between;white-space:normal;padding:2px 0;border:none;font-size:13px;flex-wrap:wrap}
+ #compare td:first-child{grid-column:1/-1;font-size:14px;font-weight:600}
+ #compare td:not(:first-child):before{content:attr(data-title);font-size:12px;font-weight:400;color:var(--sub)}
+ #compare td:nth-child(n+4){grid-column:1/-1}
+}
+</style>
+<main>
+<header>
+ <div><p class="kicker" id="kicker">PaddleOCR-VL　/　传统字形复核</p><h1 id="headline"></h1></div>
+ <div class="chooser" aria-label="模型和测试集">
+  <button id="paddle18" aria-pressed="true">Paddle 1.8</button>
+  <button id="paddle16" aria-pressed="false">Paddle 1.6</button>
+  <select id="suite" aria-label="测试集"></select>
+ </div>
+</header>
+<div class="hero" aria-live="polite">
+ <div><div class="label" id="wholeLabel"></div>
+  <div id="whole" class="big"></div><p id="wholeCount"></p></div>
+ <div><div class="label">字符准确率　·　1 − 字符错误率</div>
+  <div id="charRate" class="big"></div><p id="charCount"></p></div>
+</div>
+<div id="rates"></div>
+<div class="duo" id="cases">
+ <section class="card"><h2 id="boardTitle"></h2><p id="balance"></p>
+  <div id="squares" aria-hidden="true"></div><div class="key" id="key"></div>
+  <p id="note" class="sub">点方格看原图，点图例可逐张查看同类结果。</p>
+ </section>
+ <section class="card" id="example">
+  <div class="flex"><h2 id="caseStatus"></h2>
+   <div class="nav"><button id="prev" aria-label="上一张">←</button><span id="index"></span><button id="next" aria-label="下一张">→</button></div></div>
+  <div id="preview"><img id="picture" alt="合成测试原图"></div>
+  <div id="texts" aria-live="polite"></div>
+  <p class="sub" id="legend"><mark class="right">原图文字</mark> 和 <mark>识别差异</mark> 对照，□ 表示漏读。<span id="caseId"></span></p>
+ </section>
+</div>
+<section class="card" id="compare">
+ <div class="flex"><h2>换一批材料，提升还有多大？</h2>
+  <select id="metric" aria-label="表格指标">
+   <option value="exact_pct">整页或整行全对率</option>
+   <option value="character_pct">字符准确率</option>
+  </select></div>
+ <div class="scroll"><table aria-label="逐组准确率对比">
+ <thead><tr><th>测试材料</th><th>VLM 原读</th><th>字形复核</th><th>变化（百分点）</th><th>PP-OCRv6 单独读</th></tr></thead>
+ <tbody id="rows"></tbody></table></div>
+ <p id="context" class="sub"></p>
+ <p id="rateHelp"></p>
+</section>
+<footer>整段一字不差才算全对。合并连续空白，保留大小写和标点。照抄印刷中的错字也算对。百分点变化用未四舍五入的数值计算。
+<p>前四组是合成测试图，排除了调试集。同一词句有多种渲染，页数不代表独立样本数。历史正文合并两份已用于开发的记录，只统计有全文标注的 264 个区块。仅有关键词标注的 176 个区块不计入全对率。</p></footer>
+</main>
+<script>
+"use strict";
+const suites = __ACCURACY_DATA__;
+const $=id=>document.getElementById(id);
+const groups={
+ transfer:["英文重复词","页","768 张，每张约 97 个字符。图中同一词出现两次，两处拼写可能不同。"],
+ hanzi:["中文形近字","行","384 行中，192 行是普通写法，192 行只改了一个字格。原文印成“间题”时，识别成“问题”就算错。"],
+ flow:["英文自然排版","页","192 张，关键字只出现一次。清晰版和模糊含噪版各 96 张。"],
+ insert:["英文补字复验","页","144 张。普通拼写、重复一个字母和插入其他字母各 48 张。这里显示首轮复核结果。"],
+ controls:["历史其他正文","块","两批有全文标注的历史正文合并计数。原文仅在本地实验中使用，报告只嵌入合成图。"]
+};
+let model="paddle18", split="transfer", active=null, category="", categories={}, position=0;
+const colorNames={kept:"始终全对",fixed:"由错变对",spoiled:"由对变错",missed:"前后都有错"};
+const fmt=(v,d=2)=>v.toFixed(d)+"%";
+const delta=(v,d=2)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(d);
+const count=v=>v.toLocaleString("zh-CN");
+function node(tag,value,cls){
+ const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n;
+}
+function diff(gt,pred){
+ const lines=Array.from({length:gt.length+1},()=>new Uint16Array(pred.length+1));
+ for(let i=0;i<=gt.length;i++)for(let j=0;j<=pred.length;j++){
+  lines[i][j]=!i?j:!j?i:gt[i-1]===pred[j-1]?lines[i-1][j-1]:
+   1+Math.min(lines[i-1][j],lines[i][j-1],lines[i-1][j-1]);
+ }
+ let i=gt.length,j=pred.length, chars=[], affected=new Set();
+ while(i||j){
+  if(i&&j&&gt[i-1]===pred[j-1]){i--;chars.push([pred[--j],false]);}
+  else if(i&&j&&lines[i][j]===1+lines[i-1][j-1]){affected.add(--i);chars.push([pred[--j],true]);}
+  else if(i&&lines[i][j]===1+lines[i-1][j]){affected.add(--i);chars.push(["□",true]);}
+  else chars.push([pred[--j],true]);
+ }
+ return {chars:chars.reverse(),affected};
+}
+function copy(label,sequence,correct){
+ const row=node("div","","transcript"),text=node("span","");
+ row.append(node("b",label),text);
+ for(const [letter,changed] of sequence)text.append(changed?node("mark",letter,correct?"right":""):letter);
+ return row;
+}
+function show(kind,k){
+ const items=categories[kind];
+ if(!items.length)return;
+ category=kind; position=(k+items.length)%items.length;
+ const {cell,item}=items[position];
+ if(active)active.classList.remove("active");
+ active=cell;active.classList.add("active");
+ for(const b of $("key").children)b.classList.toggle("on",b.dataset.kind===kind);
+ $("caseStatus").replaceChildren(node("i","","chip "+kind),colorNames[kind]);
+ $("index").textContent=(position+1)+" / "+items.length;
+ $("prev").disabled=$("next").disabled=items.length<2;
+ $("caseId").textContent=item.id;
+ $("picture").src="data:image/png;base64,"+item.image;
+ $("picture").alt="印刷原文 "+item.gt;
+ const [a,b]=item[model];
+ const gt=[...item.gt];
+ const outputs=[a,b,item.pp6].map(s=>diff(gt,[...s]));
+ const truth=gt.map((x,i)=>[x,outputs.some(r=>r.affected.has(i))]);
+ $("texts").replaceChildren(copy("印刷答案",truth,true),...outputs.map((r,j)=>copy(["VLM 原读","字形复核","PP-OCRv6"][j],r.chars,false)));
+}
+function board(raw){
+ const {items,stats}=suites[split],{native:a,guided:b}=stats[model];
+ $("cases").hidden=!items.length;
+ if(!items.length)return;
+ const unit=groups[split][1];
+ $("boardTitle").textContent="每格一"+unit+"，共 "+a.n+" "+unit;
+ $("balance").textContent="改对 "+b.fixed+" "+unit+"，改坏 "+b.spoiled+" "+unit+"，净增 "+(b.exact-a.exact)+" "+unit+"。";
+ categories=Object.fromEntries(Object.keys(colorNames).map(c=>[c,[]]));
+ $("squares").replaceChildren();$("key").replaceChildren();
+ $("squares").style.setProperty("--cols",items.length===768?48:items.length===384?32:items.length===192?24:18);
+ for(const item of items){
+  const [old,newText]=item[model];
+  const kind=old===item.gt?(newText===item.gt?"kept":"spoiled"):(newText===item.gt?"fixed":"missed");
+  const cell=node("i","","sq "+kind),k=categories[kind].length;
+  cell.title=colorNames[kind]+" · "+item.id;
+  cell.onclick=()=>show(kind,k); categories[kind].push({item,cell});
+ }
+ for(const [kind,arr] of Object.entries(categories)){
+  $("squares").append(...arr.map(a=>a.cell));
+  const b=node("button","");b.dataset.kind=kind;
+  b.append(node("i","","chip "+kind),colorNames[kind],node("b",String(arr.length)));
+  b.disabled=!arr.length;b.onclick=()=>show(kind,0);$("key").append(b);
+ }
+ const pick=raw||({transfer:"transfer_034_constan.ttf_0_OX",hanzi:"hanzi_10_Deng.ttf_14_altered"})[split];
+ if(pick)for(const [kind,arr] of Object.entries(categories)){
+   const k=arr.findIndex(r=>r.item.id===pick);
+   if(k!==-1&&(raw||kind==="fixed")){show(kind,k);return;}
+ }
+ show("fixed",0);
+}
+function table(){
+ const metric=$("metric").value,digits=metric==="exact_pct"?2:3;
+ const lower=["cer","wer","ned"].includes(metric);
+ $("rows").replaceChildren();
+ for(const [s,[label,u]] of Object.entries(groups)){
+  const {native:a,guided:b,pp6:p}=suites[s].stats[model];
+  const tr=node("tr","",split===s?"selected":"");
+  const select=node("button",label+" · "+a.n+" "+u);
+  select.onclick=()=>{selectSuite(s);window.scrollTo(0,0)};
+  tr.insertCell().append(select);
+  const gain=b[metric]-a[metric];
+  const fields=a[metric]===null?["—","—","—","—"]:[fmt(a[metric],digits),fmt(b[metric],digits),delta(gain,digits),fmt(p[metric],digits)];
+  fields.forEach((v,i)=>{
+   const t=tr.insertCell();t.textContent=v;
+   t.dataset.title=["原读","复核","变化（百分点）","PP-OCRv6 单独读"][i];
+   if(i===2&&gain)t.className=(gain>0)!==lower?"gain":"loss";
+  });
+  $("rows").append(tr);
+ }
+ $("context").textContent=groups[split][2]+" 表中 PP-OCRv6 独立识别，字形复核只使用当前 VLM 和本地字形模板。";
+}
+function metricCards(a,b){
+ $("rates").replaceChildren();
+ if(!("cer" in a))return;
+ const vals=[
+  ["cer","字符错误率 CER ↓",a.errors+" → "+b.errors+" 次字符编辑"],
+  ["wer","英文词错误率 WER ↓",a.word_errors+" → "+b.word_errors+" 次词编辑，共 "+count(a.words)+" 词"],
+  ["ned","归一化编辑距离 NED ↓","逐张归一化，再对 "+a.n+" 张图取平均"]
+ ];
+ for(const [key,title,note] of vals){
+  if(a[key]===null)continue;
+  const part=node("div","","card"), line=node("div","","score");
+  line.append(fmt(a[key],3),node("span","→","arrow"),node("span",fmt(b[key],3),a[key]===b[key]?"":b[key]<a[key]?"gain":"loss"));
+  part.append(node("h3",title),line,node("p",note,"sub"));
+  for(const [v,label] of [[a[key],"原读"],[b[key],"复核"]]){
+   const bar=node("div","","scoreline"),track=node("div","","rail"),fill=node("i","",label==="复核"?"second":"");
+   fill.style.width=100*v/Math.max(a[key],b[key],1e-12)+"%";
+   track.append(fill);bar.append(node("span",label),track);part.append(bar);
+  }
+  $("rates").append(part);
+ }
+ $("rateHelp").textContent="三项错误指标均越低越好。每项横条只比较该项的前后值。归一化编辑距离按每张图的字符编辑数除以原文与识别结果中较长的字符数。英文按空白分词，历史正文的 WER 只计其中 "+suites.controls.stats[model].native.english+" 个英文块。中文未分词，省略 WER。";
+}
+function compare(id,before,after){
+ $(id).replaceChildren(before,node("span","→","arrow"),node("span",after,"after"));
+}
+function render(keep){
+ const {native:a,guided:b}=suites[split].stats[model],unit=groups[split][1];
+ const noun=split==="controls"?"整块":"整"+unit;
+ $("kicker").textContent="PaddleOCR-VL　/　"+(split==="controls"?"历史正文":"合成测试")+"　/　字形复核";
+ const change=b.exact_pct-a.exact_pct;
+ $("headline").textContent=change>0?"每 100 "+unit+"，约多读对 "+Math.round(change)+" "+unit:
+  a.n+" "+unit+"正文，"+noun+"全对"+(change===0?"数不变":"少了 "+(a.exact-b.exact)+" "+unit);
+ $("wholeLabel").textContent=noun+"全对率　·　VLM 原读 → 字形复核";
+ compare("whole",fmt(a.exact_pct),fmt(b.exact_pct));
+ compare("charRate",fmt(a.character_pct,3),fmt(b.character_pct,3));
+ $("wholeCount").replaceChildren(a.exact+" / "+a.n+" → "+b.exact+" / "+b.n+"　",node("b",delta(change)+" 个百分点"));
+ $("charCount").textContent=count(a.chars)+" 个字符，错误从 "+count(a.errors)+" 处变为 "+count(b.errors)+" 处";
+ const prev=keep&&!$("cases").hidden?$("caseId").textContent:null;
+ metricCards(a,b);board(prev);table();
+}
+function selectSuite(s){split=s;$("suite").value=s;render(false)}
+if("cer" in suites.transfer.stats[model].native)
+ for(const [k,v] of [["cer","字符错误率 CER ↓"],["wer","英文词错误率 WER ↓"],["ned","归一化编辑距离 NED ↓"]])$("metric").add(new Option(v,k));
+for(const [s,[label,u]] of Object.entries(groups))$("suite").add(new Option(label+" · "+suites[s].stats[model].native.n+" "+u,s));
+for(const m of ["paddle18","paddle16"])$(m).onclick=()=>{
+ model=m;for(const id of ["paddle18","paddle16"])$(id).setAttribute("aria-pressed",String(m===id));render(true)
+};
+$("suite").onchange=()=>selectSuite($("suite").value);$("metric").onchange=table;
+$("prev").onclick=()=>show(category,position-1);$("next").onclick=()=>show(category,position+1);
+selectSuite(split);
+</script>
+</html>

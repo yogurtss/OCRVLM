@@ -1,0 +1,12 @@
+# Same 44 page regions in a digital crop and a photograph, at two resolutions.
+# Use paired comparisons within each source, never count them as independent.
+suites:
+  natural_text:
+    manifest: evidence_docs/natural_text.jsonl
+    exclude: &separate [public_mini/dev.jsonl, public_mini/test.jsonl, public_mini/screen_check.jsonl, public_mini/screen_repeat.jsonl]
+  small_text:
+    manifest: evidence_docs/small_text.jsonl
+    exclude: *separate
+  natural_blocks:
+    manifest: evidence_docs/natural_blocks.jsonl
+    exclude: *separate
