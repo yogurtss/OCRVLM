@@ -1,8 +1,8 @@
 # OCR 研究文档
 
-[dev 分支方法清单、数据迁移与多卡批量测试](DEV_MATRIX.md) · [YAML 配置、抽样与实验追溯](EXPERIMENT_TRACKING.md)
+[**当前 `dev` 主线：CRVC 运行手册与官方端到端评测**](TRACK1_RUNBOOK.md) · [**历史方法归档索引**](ARCHIVE_LEGACY_METHODS.md) · [NeurIPS 26 / ICLR 27 趋势与选型](NEURIPS26_ICLR27_DIRECTIONS.md)
 
-[项目首页与安装](../README.md) · [**BVCE-C3E 贝叶斯因果后果验证**](records/2026-12-26-bvce-c3e-unified.md) · [DS-DCD+ 双通道去偏](records/2026-12-25-ds-dcd-unified.md) · [对比解码消融与算法改进](records/2026-12-25-hncd-v2-ablation.md) · [结果复核](records/2026-12-24-review.md) · [表格结构研究方案](TABLE_STRUCTURE_RESEARCH.md)
+[项目首页与安装](../README.md) · [旧版矩阵说明](DEV_MATRIX.md) · [YAML 配置与实验追溯](EXPERIMENT_TRACKING.md) · [结果复核](records/2026-12-24-review.md) · [表格结构研究方案](TABLE_STRUCTURE_RESEARCH.md)
 
 ## 从哪里开始
 

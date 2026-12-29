@@ -4,34 +4,63 @@
 
 **生成式 OCR 何时会改写图中的文字，或把例外的单元格读成邻行的结构？**
 
-[文档索引](docs/README.md) · [对比解码基线消融与 BPE 约束改进](docs/records/2026-12-25-hncd-v2-ablation.md) · [HNCD/HNSD 初版总结](docs/records/2026-12-25-hncd.md) · [实验结果复核](docs/records/2026-12-24-review.md) · [表格结构研究方案](docs/TABLE_STRUCTURE_RESEARCH.md) · [快速开始](#快速开始) · [服务器指南](docs/SERVER_RUNS.md)
+[CRVC 运行手册](docs/TRACK1_RUNBOOK.md) · [历史方法归档](docs/ARCHIVE_LEGACY_METHODS.md) · [文档索引](docs/README.md) · [NeurIPS26/ICLR27 趋势](docs/NEURIPS26_ICLR27_DIRECTIONS.md) · [实验结果复核](docs/records/2026-12-24-review.md) · [快速开始](#快速开始)
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB)
-![PyTorch](https://img.shields.io/badge/PyTorch-frozen%20weights-EE4C2C)
+![PyTorch](https://img.shields.io/badge/PyTorch-1.00x%20greedy-EE4C2C)
 ![Transformers](https://img.shields.io/badge/Transformers-5.14.1-F2C744)
-![OCR](https://img.shields.io/badge/PaddleOCR--VL-1.6-147D80)
+![OCR](https://img.shields.io/badge/PaddleOCR--VL-1.8%20%7C%201.6-147D80)
 
 </div>
 
-## dev 分支服务器批量评测
+## 当前 `dev` 主线：CRVC（电路与规则验证的冲突校准）+ 官方端到端评测
+
+[CRVC 完整运行手册](docs/TRACK1_RUNBOOK.md) · [训练与消融入口](scripts/track1_train_eval.py) · [官方端到端评测](scripts/eval_e2e_benchmarks.py) · [历史方法归档索引](docs/ARCHIVE_LEGACY_METHODS.md)
+
+基于跨三架构（PaddleOCR-VL / OvisOCR3 / OXR-1.0）的机制定位（中层 **Visual-Copy** 与晚层 **History-Copy Overwrite** 通路 0/8 重叠）及分词边界劫持分析，**CRVC v3** 将确定性排版等价规则从推理期外挂转入训练期细粒度信用分配：
+- **仅更新 0.077% 晚层参数**（如 Paddle 1.8 的 `L12–16`），训练后 `merge_and_unload()` 合并，推理期严格 **1.00× 原生贪心速度、零额外开销**；
+- **无需错词位置标注（`focus_words`）**：通过冻结基座竞争差 $c_t$、预测熵清晰度门控 $s_t$ 与跨度级排版等价规则 $g_t$ 计算冲突信用 $\alpha_t = g_t s_t c_t$，在活跃冲突位点施加 token 级 DPO 错词抑制；
+- **零跳过三模态纯 KL 分布锁**：从隔离训练池按块裁切 OmniDocBench 正文/公式/表格短块与 VisCGEC 正常行，仅施加前向 KL 锁定原生排版、公式宏与模糊消歧先验。
+
+### 本地官方端到端 Pilot 实测（PaddleOCR-VL-1.8 + PP-DocLayoutV4，30 对高难分层整页，无 CDM）
+
+| 官方端到端指标（1.00× 原生贪心） | 冻结基座 `baseline` | `hard_targeted` (L12–16) | **`crvc_v3_targeted` (L12–16)** |
+|---|---:|---:|---:|
+| **OmniDoc Clear · Overall (无 CDM) ↑** | 96.49 | 96.66 | **96.68** |
+| **OmniDoc Clear · Text↓ / Formula↓ / Table TEDS↑** | 2.276 / 7.333 / 99.069 | 2.263 / 6.834 / 99.066 | **2.259** / **6.815** / **99.101** |
+| **OmniDoc Clear · `fuzzy_scan` 模糊扫描 Text Edit ↓** | 3.221 | 3.221 | **3.221**（零退化） |
+| **Real5 屏摄 · Overall (无 CDM) ↑** | 94.99 | **95.89** | **95.88** |
+| **Real5 屏摄 · Table TEDS↑ / Edit↓** | 96.491 / 2.651 | 99.155 / 1.169 | **99.172** / **1.152** |
+| **CHAOS-Bench 50 页整页 E2E 召回 ↑** | 20.75% (22/106) | **30.19%** (32/106) | **28.30%** (30/106) |
+| **VisCGEC 官方 Corpus CER↓ / Char Acc↑** | 1.430 / 94.168 | 1.408 / 93.882 | **1.276** / **95.401** |
+| **VisCGEC Faithful 召回↑ / Normal CER↓** | 86.76% / **0.934%** | 91.18% / 1.001% | **94.12%** / **0.934%**（零退化） |
+
+```bash
+# 1. 训练 CRVC v3 主方法（内置零跳过三模态 OmniDocBench 块级 KL 锚点）
+python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" \
+  --arms crvc_targeted --skip-eval --output runs/crvc_p18
+
+# 2. 官方端到端评测（自动匹配 1.6->PP-DocLayoutV3 / 1.8->PP-DocLayoutV4，关闭 CDM）
+python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --adapters baseline=,crvc_targeted=runs/crvc_p18/crvc_targeted/adapter \
+  --n-omni-pages 30 --n-chaos-pages 50 --output runs/e2e_p18
+```
+
+## 历史方法归档
+
+此前探索的 **HNCD / HNSD 对比解码与自蒸馏、BVCE-C3E、OACD、DS-DCD、静态选头门控、冻结 PP-OCRv6 融合及传统字形路径复核** 已无损归档至独立 Git 分支 `archive/legacy-dev-20261229` 与 `archive/frozen-classical-20261229`，详细结论与复现方式见 [历史方法归档索引](docs/ARCHIVE_LEGACY_METHODS.md)。
+
+<details>
+<summary>早期矩阵与归档方法入口（历史参考）</summary>
 
 [方法清单与服务器操作](docs/DEV_MATRIX.md) · [模型、数据集和方法配置](configs/server.yaml) · [统一入口](scripts/run_matrix.py) · [YAML 配置与实验追溯](docs/EXPERIMENT_TRACKING.md)
-
-支持 PaddleOCR-VL 1.6 / 1.8、OvisOCR3 和显式启用的本地 OXR-1.0。按模型过滤不兼容的方法，每张 GPU 处理不同样本。安装依赖并设置本地 CJK 字体后，先用合成图检查流程。真实数据与权重需单独准备。
 
 ```bash
 python scripts/run_matrix.py --models paddle16 --suites smoke --limit-per-task 1
 python scripts/run_matrix.py --suites full --preset all --dry-run
-CUDA_VISIBLE_DEVICES=0,1,2,3 python scripts/run_matrix.py --suites full --preset core
 ```
 
-用 `OCR_BENCH_ROOT` 指向挂载目录，或复制[带注释的数据 YAML](configs/datasets/server_example.yaml) 设置各套件的路径与保留比例。传 `--ratio 0.1` 按文档组抽取 10%。每次评分在 `runs/server/experiments/<id>/` 归档配置、报告和指标，可用 `summary.csv` 中的实验编号和 SHA-256 核对。
-
-两款 Paddle 模型的 `core` 已包含 [BVCE-C3E](docs/records/2026-12-26-bvce-c3e-unified.md)。传 `--models paddle16,paddle18 --preset bvce` 可批量比较基线、纯似然、全局 BVCE 和 C3E，见[批跑示例与验证指标](docs/DEV_MATRIX.md#bvce-c3e-批量评测)。
-
-[OmniDocBench 1.6 区域评测](docs/DEV_MATRIX.md#omnidocbench-16) 支持 `--suites omnidoc16` 全量运行，也可用 `--suites omnidoc16_10,omnidoc16_50,omnidoc16` 一次报告三个比例。矩阵默认显示分片进度条，支持断点续跑，传 `--no-progress` 可关闭。
-
-[分数据集报告](docs/DEV_MATRIX.md#分数据集查看结果) 在 `summary.md` 中分别展示 OCR、公式、表格和忠实召回指标。Omni 系列按页展示 [Text Edit 和 Formula Edit](docs/DEV_MATRIX.md#指标定义)，保留 CER 对照，跳过 CDM。已有预测可运行 `python scripts/report_matrix.py --output-root runs/server --all` 补表，打开 `runs/server/reports/index.md` 查看。
+</details>
 
 ## 当前进展
 

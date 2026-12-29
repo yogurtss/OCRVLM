@@ -24,10 +24,10 @@ def edit_grid(a, b):
     return grid
 
 
-def aligned_spans(gt, text, spans):
-    """Accept only a unique contiguous output interval for each edited span."""
+def aligned_intervals(gt, text, spans):
+    """Project same-length intervals only if both optimal alignment boundaries are unique."""
     if gt == text:
-        return [text[i:j] for i, j in spans]
+        return list(spans)
     fwd = edit_grid(gt, text)
     rev = edit_grid(gt[::-1], text[::-1])
     n, m = len(gt), len(text)
@@ -40,10 +40,15 @@ def aligned_spans(gt, text, spans):
     for i, j in spans:
         left, right = boundaries[i], boundaries[j]
         if len(left) == len(right) == 1 and right[0] - left[0] == j - i:
-            results.append(text[left[0] : right[0]])
+            results.append((left[0], right[0]))
         else:
             results.append(None)
     return results
+
+
+def aligned_spans(gt, text, spans):
+    """Accept only a unique contiguous output interval for each edited span."""
+    return [text[i[0] : i[1]] if i else None for i in aligned_intervals(gt, text, spans)]
 
 
 def score(row, output):

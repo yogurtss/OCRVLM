@@ -15,6 +15,9 @@ Supports:
       hard_random    : Random-layer control matching targeted layer count
       hard_no_kl     : KL-anchor ablation (`kl_weight=0`)
       easy_full      : Difficulty ablation (18-24px easy 2-sentence paragraphs)
+      crvc_targeted  : Circuit- & Rule-Verified Conflict Calibration (mid-late layers)
+      crvc_full      : Circuit- & Rule-Verified Conflict Calibration (all LLM layers)
+      crvc_no_margin : Ablation without hijack-rival DPO margin suppression (mid-late layers)
   - Evaluation modes:
       --eval-mode pilot : 100 CHAOS + 180 server_vis + 80 OmniDoc + 80 Real5 (fast sanity)
       --eval-mode full  : ALL 2,517 blocks of full_paddle_eval.jsonl + server_vis.jsonl,
@@ -46,6 +49,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
+from ocr_mech.metrics.behavior import distance as levenshtein_distance
+from ocr_mech.metrics.dataset_scores import VIS as VIS_DS, line_counts as vis_line_counts, line_summary as vis_line_summary
+from ocr_mech.metrics.omni_edit import edit_counts as omni_edit_counts, page_id as omni_page_id
 from ocr_mech.metrics.table_teds import compute_teds
 
 
@@ -345,6 +351,91 @@ def select_eval_suites(bench_root: Path, eval_mode: str = "pilot", seed: int = 2
     return suites, forbidden
 
 
+def _build_omni_block_anchors(
+    bench_root: Path,
+    omni_pool: list[dict],
+    n_omni: int,
+    rng: random.Random,
+) -> list[dict]:
+    """Extract zero-skip block-level crops (text / formula / table) from disjoint OmniDocBench train pages.
+
+    Strictly restricted to pages already present in `omni_pool` (`full_train_pool.jsonl`) so
+    document-group isolation against held-out eval suites is preserved 100%. Falls back to
+    full-page records when raw `OmniDocBench.json` is unavailable.
+    """
+    omni_json = bench_root / "raw/OmniDocBench/OmniDocBench.json"
+    if not omni_json.exists() or n_omni <= 0:
+        return []
+
+    page_map: dict[str, tuple[Path, dict]] = {}
+    for r in omni_pool:
+        img_p = (bench_root / r["image"]).resolve()
+        if img_p.exists():
+            page_map[img_p.name] = (img_p, r)
+    if not page_map:
+        return []
+
+    omni_pages = json.loads(omni_json.read_text(encoding="utf-8"))
+    by_task: dict[str, list[dict]] = {"text": [], "formula": [], "table": []}
+    for page in omni_pages:
+        fname = Path((page.get("page_info") or {}).get("image_path", "")).name
+        if fname not in page_map:
+            continue
+        img_p, src_rec = page_map[fname]
+        for det in page.get("layout_dets", []):
+            if det.get("ignore"):
+                continue
+            cat = det.get("category_type", "")
+            poly = det.get("poly") or []
+            if len(poly) < 8:
+                continue
+            xs = poly[0::2]
+            ys = poly[1::2]
+            x1, y1, x2, y2 = float(min(xs)), float(min(ys)), float(max(xs)), float(max(ys))
+            if (x2 - x1) < 16 or (y2 - y1) < 12:
+                continue
+            if cat in ("text_block", "title"):
+                gt = (det.get("text") or "").strip()
+                task, prompt = "text", "OCR:"
+            elif cat == "equation_isolated":
+                gt = (det.get("latex") or "").strip()
+                task, prompt = "formula", "Formula Recognition:"
+            elif cat == "table":
+                gt = (det.get("html") or "").strip()
+                task, prompt = "table", "Table Recognition:"
+            else:
+                continue
+            if not gt or len(gt) > 900:
+                continue
+            by_task[task].append(
+                dict(
+                    kind="real_anchor",
+                    source="omnidocbench",
+                    quadrant=src_rec.get("quadrant") or "Q2_normal_clear",
+                    task=task,
+                    gt=gt,
+                    prompt=prompt,
+                    image_path=str(img_p),
+                    bbox=[x1, y1, x2, y2],
+                    degrade=(rng.random() < 0.40),
+                )
+            )
+
+    for lst in by_task.values():
+        rng.shuffle(lst)
+
+    # Balanced 3-modality anchor allocation: ~50% text, ~25% formula, ~25% table
+    q_form = min(len(by_task["formula"]), round(n_omni * 0.25))
+    q_tbl = min(len(by_task["table"]), round(n_omni * 0.25))
+    q_txt = min(len(by_task["text"]), n_omni - q_form - q_tbl)
+    chosen = by_task["text"][:q_txt] + by_task["formula"][:q_form] + by_task["table"][:q_tbl]
+    if len(chosen) < n_omni:
+        rest = by_task["text"][q_txt:] + by_task["formula"][q_form:] + by_task["table"][q_tbl:]
+        rng.shuffle(rest)
+        chosen.extend(rest[: n_omni - len(chosen)])
+    return chosen
+
+
 def build_training_dataset(
     bench_root: Path,
     forbidden: set[str],
@@ -418,7 +509,29 @@ def build_training_dataset(
         n_omni = n_real_anchor // 2
         n_vnorm = n_real_anchor // 3
         n_vfaith = n_real_anchor - n_omni - n_vnorm
-        for r in omni_pool[:n_omni] + vis_norm[:n_vnorm] + vis_faith[:n_vfaith]:
+
+        # Prefer zero-skip block-level crops (text + formula + table) from the same disjoint train pages
+        omni_blocks = _build_omni_block_anchors(bench_root, omni_pool, n_omni, rng)
+        if omni_blocks:
+            records.extend(omni_blocks)
+        else:
+            for r in omni_pool[:n_omni]:
+                img_p = (bench_root / r["image"]).resolve()
+                if img_p.exists():
+                    records.append(
+                        dict(
+                            kind="real_anchor",
+                            source=r.get("source"),
+                            quadrant=r.get("quadrant"),
+                            task=r.get("task") or "text",
+                            gt=r["gt"],
+                            prompt=r.get("prompt"),
+                            image_path=str(img_p),
+                            degrade=(rng.random() < 0.40),
+                        )
+                    )
+
+        for r in vis_norm[:n_vnorm] + vis_faith[:n_vfaith]:
             img_p = (bench_root / r["image"]).resolve()
             if img_p.exists():
                 records.append(
@@ -430,7 +543,7 @@ def build_training_dataset(
                         gt=r["gt"],
                         prompt=r.get("prompt"),
                         image_path=str(img_p),
-                        degrade=(r.get("source") == "omnidocbench" and rng.random() < 0.40),
+                        degrade=False,
                     )
                 )
     return records
@@ -559,7 +672,7 @@ class VLMRunner:
         seed: int = 20261228,
     ) -> list[int] | None:
         all_layers, _ = self.discover_attn_layers()
-        if arm_name in ("hard_full", "hard_no_kl", "easy_full"):
+        if arm_name in ("hard_full", "hard_no_kl", "easy_full", "crvc_full"):
             return None  # all LLM self_attn layers
 
         if explicit_target_layers:
@@ -578,7 +691,7 @@ class VLMRunner:
             hi = max(lo + 1, int(round(0.92 * n)))
             targeted = all_layers[lo:hi]
 
-        if arm_name == "hard_targeted":
+        if arm_name in ("hard_targeted", "crvc_targeted", "crvc_no_margin"):
             return targeted
         if arm_name == "hard_early":
             return all_layers[: len(targeted)]
@@ -731,6 +844,157 @@ def token_weight_mask(
     return weights
 
 
+_MATH_SPAN_RE = re.compile(
+    r"\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|\\begin\{[^}]+\}.*?\\end\{[^}]+\}|\$(?!\s)[^$\n]+?(?<!\s)\$",
+    re.DOTALL,
+)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_LATEX_CMD_RE = re.compile(r"\\[A-Za-z]+|\\[^A-Za-z\s]")
+_FORMAT_ONLY_RE = re.compile(r"^[\s\\{}\[\]$&^_|]+$")
+
+
+def rule_equivalence_mask(
+    tok,
+    resp_ids: list[int],
+    task: str = "text",
+) -> list[float]:
+    """Deterministic span-level rule gate for CRVC.
+
+    Returns 0.0 (KL-anchor only, no conflict boost / margin suppression) for tokens whose
+    disagreement with reference logits is confounded by many-to-one markup equivalence:
+      - Any formula-task sequence (LaTeX macros like \\bmatrix vs \\array are visually equivalent).
+      - Embedded LaTeX math spans ($$...$$, \\[...\\], \\(...\\), $...$, \\begin{...}...\\end{...})
+        and HTML layout tags (<table...>, <td>, ...) inside mixed `document` / `table` anchors.
+      - Pure whitespace or formatting-only delimiter tokens.
+    Substantive visible prose/glyph tokens receive 1.0.
+    """
+    if task == "formula":
+        return [0.0] * len(resp_ids)
+
+    pieces = [tok.decode([tid], skip_special_tokens=True) for tid in resp_ids]
+    joined = "".join(pieces)
+
+    # Mark character spans covered by LaTeX math, LaTeX commands, or HTML tags.
+    protected = bytearray(len(joined))
+    for pattern in (_MATH_SPAN_RE, _HTML_TAG_RE, _LATEX_CMD_RE):
+        for m in pattern.finditer(joined):
+            s, e = m.span()
+            protected[s:e] = b"\x01" * (e - s)
+
+    mask: list[float] = []
+    cur = 0
+    for pc in pieces:
+        nxt = cur + len(pc)
+        if not pc or _FORMAT_ONLY_RE.match(pc):
+            mask.append(0.0)
+        elif any(protected[cur:nxt]):
+            mask.append(0.0)
+        else:
+            mask.append(1.0)
+        cur = nxt
+    return mask
+
+
+def compute_crvc_loss(
+    stu_lp: torch.Tensor,
+    ref_lp: torch.Tensor,
+    ref_p: torch.Tensor,
+    tgt: torch.Tensor,
+    equiv_mask: torch.Tensor,
+    *,
+    is_cf: bool,
+    is_degraded: bool = False,
+    kl_only: bool = False,
+    focus_weight: float = 8.0,
+    kl_weight: float = 0.3,
+    anchor_kl_weight: float = 0.8,
+    margin_weight: float = 0.5,
+    margin_beta: float = 0.5,
+    conflict_bias: float = 1.0,
+    conflict_temp: float = 1.0,
+    use_margin: bool = True,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Circuit- & Rule-Verified Conflict Credit Assignment (CRVC).
+
+    Combines:
+      1. Pure forward-KL lock (`kl_only=True`) on normal/degraded document anchors so native
+         LaTeX macros, punctuation/spacing, HTML table tags, and blurry-scan priors never drift.
+      2. Reference-policy conflict margin (rival_lp - gt_lp) to detect prior/boundary hijack
+         on counterfactuals and real faithful-conflict lines.
+      3. Deterministic span-level rule equivalence gate (`equiv_mask`): masked tokens get
+         w_ce = 0.0 and w_kl = 1.0 (zero CE drift on formatting/markup).
+      4. Reference entropy sharpness gate + asymmetric token-level DPO margin suppression.
+    """
+    stu_2d = stu_lp.reshape(-1, stu_lp.size(-1))
+    ref_2d = ref_lp.reshape(-1, ref_lp.size(-1))
+    ref_p_2d = ref_p.reshape(-1, ref_p.size(-1))
+    tgt_1d = tgt.reshape(-1)
+    idx = torch.arange(tgt_1d.size(0), device=tgt_1d.device)
+
+    ce_tok = -stu_2d[idx, tgt_1d]
+    kl_tok = (ref_p_2d * (ref_2d - stu_2d)).sum(dim=-1)
+
+    if kl_only:
+        eff_anc_kl = anchor_kl_weight * (1.25 if is_degraded else 1.0)
+        kl_loss = kl_tok.mean()
+        loss = eff_anc_kl * kl_loss
+        return loss, {
+            "ce": 0.0,
+            "kl": float(kl_loss.detach()),
+            "margin": 0.0,
+            "conflict_frac": 0.0,
+            "alpha_mean": 0.0,
+        }
+
+    with torch.no_grad():
+        ref_gt_lp = ref_2d[idx, tgt_1d]
+        ref_masked = ref_2d.clone()
+        ref_masked[idx, tgt_1d] = -1e9
+        ref_rival_lp, rival_id = ref_masked.max(dim=-1)
+
+        # Positive delta means the frozen model actively prefers a wrong rival token over GT.
+        delta = ref_rival_lp - ref_gt_lp
+        conflict = torch.sigmoid((delta + conflict_bias) / max(conflict_temp, 1e-4))
+
+        # Sharpness gate: low entropy + high conflict = confident prior hijack; high entropy = blurry ambiguity.
+        entropy = -(ref_p_2d * ref_2d.clamp_min(-50.0)).sum(dim=-1)
+        sharpness = (1.0 - entropy / 4.0).clamp(0.25, 1.0)
+
+        alpha = (equiv_mask * sharpness * conflict).clamp(0.0, 1.0)
+
+    max_w = focus_weight if is_cf else max(2.0, 0.5 * focus_weight)
+    # Rule-masked tokens (equiv_mask == 0) get w_ce = 0.0 and full KL weight 1.0 (zero formatting drift).
+    w_ce = equiv_mask * (1.0 + (max_w - 1.0) * alpha)
+    w_kl = (1.0 - alpha).clamp_min(0.05 if is_degraded else 0.0)
+
+    ce_loss = (ce_tok * w_ce).sum() / w_ce.sum().clamp_min(1.0)
+    kl_loss = (kl_tok * w_kl).sum() / w_kl.sum().clamp_min(1.0)
+
+    if use_margin and margin_weight > 0.0 and float(alpha.sum().detach()) > 1e-4:
+        stu_gt_lp = stu_2d[idx, tgt_1d]
+        stu_rival_lp = stu_2d[idx, rival_id]
+        implicit_margin = (stu_gt_lp - ref_gt_lp) - (stu_rival_lp - ref_rival_lp)
+        margin_tok = -F.logsigmoid(margin_beta * implicit_margin)
+        margin_loss = (margin_tok * alpha).sum() / alpha.sum().clamp_min(1.0)
+    else:
+        margin_loss = torch.zeros((), device=stu_lp.device, dtype=torch.float32)
+
+    if is_cf:
+        loss = ce_loss + kl_weight * kl_loss + margin_weight * margin_loss
+    else:
+        eff_anc_kl = anchor_kl_weight * (1.25 if is_degraded else 1.0)
+        loss = 0.50 * ce_loss + eff_anc_kl * kl_loss + (0.5 * margin_weight) * margin_loss
+
+    info = {
+        "ce": float(ce_loss.detach()),
+        "kl": float(kl_loss.detach()),
+        "margin": float(margin_loss.detach()),
+        "conflict_frac": float((alpha > 0.3).float().mean().detach()),
+        "alpha_mean": float(alpha.mean().detach()),
+    }
+    return loss, info
+
+
 def train_arm(
     runner: VLMRunner,
     arm_name: str,
@@ -743,6 +1007,8 @@ def train_arm(
     focus_weight: float = 8.0,
     kl_weight: float = 0.3,
     anchor_kl_weight: float = 0.8,
+    margin_weight: float = 0.5,
+    margin_beta: float = 0.5,
     grad_accum: int = 8,
     seed: int = 20261228,
 ) -> dict:
@@ -754,6 +1020,8 @@ def train_arm(
     chosen_layers, targets = runner.attach_lora(layer_subset, lora_r=lora_r)
 
     use_kl = arm_name != "hard_no_kl"
+    is_crvc = arm_name.startswith("crvc_")
+    use_crvc_margin = arm_name != "crvc_no_margin"
     eff_cf_kl = kl_weight if use_kl else 0.0
     eff_anc_kl = anchor_kl_weight if use_kl else 0.0
 
@@ -777,7 +1045,7 @@ def train_arm(
     runner.model.train()
     optimizer.zero_grad()
     step, opt_step, skipped = 0, 0, 0
-    stats = {"focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": []}
+    stats = {"focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": [], "margin": [], "cfrac": []}
 
     for ep in range(1, epochs + 1):
         order = list(train_records)
@@ -790,6 +1058,18 @@ def train_arm(
             else:
                 with Image.open(rec["image_path"]) as im:
                     img = im.convert("RGB")
+                if rec.get("bbox"):
+                    x1, y1, x2, y2 = rec["bbox"]
+                    w, h = img.size
+                    pad = 4
+                    box = (
+                        max(0, int(round(x1)) - pad),
+                        max(0, int(round(y1)) - pad),
+                        min(w, int(round(x2)) + pad),
+                        min(h, int(round(y2)) + pad),
+                    )
+                    if box[2] > box[0] + 2 and box[3] > box[1] + 2:
+                        img = img.crop(box)
                 if rec["degrade"]:
                     img = degrade_real(img, rng)
 
@@ -810,30 +1090,66 @@ def train_arm(
 
             stu_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
             stu_lp = F.log_softmax(stu_logits, dim=-1)
-            ce_tok = F.nll_loss(stu_lp.reshape(-1, stu_lp.size(-1)), tgt.reshape(-1), reduction="none")
-            kl_tok = (
-                (ref_p * (ref_lp - stu_lp)).sum(dim=-1).reshape(-1)
-                if use_kl
-                else torch.zeros_like(ce_tok)
-            )
 
-            if rec["kind"] in ("cf_en", "cf_zh"):
-                w_list = token_weight_mask(
-                    runner.tok, full_ids[prompt_len:], rec.get("focus_words", []), focus_weight=focus_weight
+            if is_crvc:
+                eq_list = rule_equivalence_mask(
+                    runner.tok, full_ids[prompt_len:], task=rec.get("task", "text")
                 )
-                w = torch.tensor(w_list, device=runner.device, dtype=torch.float32)
-                is_focus = w > 1.01
-                non_focus = (~is_focus).float()
-                ce_loss = (ce_tok * w).sum() / w.sum().clamp_min(1.0)
-                kl_loss = (kl_tok * non_focus).sum() / non_focus.sum().clamp_min(1.0)
-                loss = ce_loss + eff_cf_kl * kl_loss
-                if is_focus.any():
-                    stats["focus_ce"].append(float(ce_tok[is_focus].mean().detach()))
-                stats["cf_ce"].append(float(ce_loss.detach()))
-                stats["cf_kl"].append(float(kl_loss.detach()))
+                eq_mask = torch.tensor(eq_list, device=runner.device, dtype=torch.float32)
+                is_cf_rec = rec["kind"] in ("cf_en", "cf_zh")
+                # Normal/degraded real anchors (OmniDocBench docs & VisCGEC Q3_degraded_normal)
+                # act as pure forward-KL distribution locks; real Q1_faithful lines & counterfactuals
+                # receive full CRVC conflict credit + hijack-rival margin suppression.
+                is_kl_only_anchor = (not is_cf_rec) and (rec.get("quadrant") != "Q1_faithful")
+                loss, info = compute_crvc_loss(
+                    stu_lp,
+                    ref_lp,
+                    ref_p,
+                    tgt,
+                    eq_mask,
+                    is_cf=is_cf_rec,
+                    is_degraded=bool(rec.get("degrade", False)),
+                    kl_only=is_kl_only_anchor,
+                    focus_weight=focus_weight,
+                    kl_weight=eff_cf_kl,
+                    anchor_kl_weight=eff_anc_kl,
+                    margin_weight=margin_weight,
+                    margin_beta=margin_beta,
+                    use_margin=use_crvc_margin,
+                )
+                if is_cf_rec:
+                    stats["cf_ce"].append(info["ce"])
+                    stats["cf_kl"].append(info["kl"])
+                else:
+                    stats["anc_kl"].append(info["kl"])
+                if not is_kl_only_anchor:
+                    stats["margin"].append(info["margin"])
+                    stats["cfrac"].append(info["conflict_frac"])
             else:
-                loss = 0.25 * ce_tok.mean() + eff_anc_kl * kl_tok.mean()
-                stats["anc_kl"].append(float(kl_tok.mean().detach()))
+                ce_tok = F.nll_loss(stu_lp.reshape(-1, stu_lp.size(-1)), tgt.reshape(-1), reduction="none")
+                kl_tok = (
+                    (ref_p * (ref_lp - stu_lp)).sum(dim=-1).reshape(-1)
+                    if use_kl
+                    else torch.zeros_like(ce_tok)
+                )
+
+                if rec["kind"] in ("cf_en", "cf_zh"):
+                    w_list = token_weight_mask(
+                        runner.tok, full_ids[prompt_len:], rec.get("focus_words", []), focus_weight=focus_weight
+                    )
+                    w = torch.tensor(w_list, device=runner.device, dtype=torch.float32)
+                    is_focus = w > 1.01
+                    non_focus = (~is_focus).float()
+                    ce_loss = (ce_tok * w).sum() / w.sum().clamp_min(1.0)
+                    kl_loss = (kl_tok * non_focus).sum() / non_focus.sum().clamp_min(1.0)
+                    loss = ce_loss + eff_cf_kl * kl_loss
+                    if is_focus.any():
+                        stats["focus_ce"].append(float(ce_tok[is_focus].mean().detach()))
+                    stats["cf_ce"].append(float(ce_loss.detach()))
+                    stats["cf_kl"].append(float(kl_loss.detach()))
+                else:
+                    loss = 0.25 * ce_tok.mean() + eff_anc_kl * kl_tok.mean()
+                    stats["anc_kl"].append(float(kl_tok.mean().detach()))
 
             (loss / grad_accum).backward()
             step += 1
@@ -845,9 +1161,14 @@ def train_arm(
                 opt_step += 1
                 if opt_step % 30 == 0 or opt_step == 1:
                     avg = lambda xs: sum(xs[-60:]) / max(len(xs[-60:]), 1)
+                    extra = (
+                        f" margin={avg(stats['margin']):.3f} cfrac={avg(stats['cfrac']):.3f}"
+                        if is_crvc
+                        else f" focus_ce={avg(stats['focus_ce']):.3f}"
+                    )
                     print(
-                        f"  [{arm_name}] ep={ep} opt={opt_step}/{total_opt_steps} ({time.time()-t0:.1f}s) | "
-                        f"focus_ce={avg(stats['focus_ce']):.3f} cf_ce={avg(stats['cf_ce']):.3f} "
+                        f"  [{arm_name}] ep={ep} opt={opt_step}/{total_opt_steps} ({time.time()-t0:.1f}s) |"
+                        f"{extra} cf_ce={avg(stats['cf_ce']):.3f} "
                         f"cf_kl={avg(stats['cf_kl']):.3f} anc_kl={avg(stats['anc_kl']):.3f} skip={skipped}",
                         flush=True,
                     )
@@ -898,9 +1219,10 @@ def norm_formula_eval(s: str) -> str:
 
 
 def edit_ratio(gt: str, pred: str) -> float:
+    """Exact normalized Levenshtein edit distance: dist(gt, pred) / max(len(gt), len(pred))."""
     if not gt and not pred:
         return 0.0
-    return 1.0 - difflib.SequenceMatcher(None, gt, pred).ratio()
+    return levenshtein_distance(gt, pred) / max(len(gt), len(pred))
 
 
 def exact_cer(gt: str, pred: str) -> float:
@@ -1019,10 +1341,13 @@ def evaluate_arm(
             {"text": 256}, shard_idx, num_shards, f"{arm_name}/{vkey}"
         )
         f_hits, f_tot, f_cer, n_cer = 0, 0, [], []
+        f_counts, n_counts = [], []
         for r, p in zip(recs, preds):
             c = exact_cer(r["gt"], p["pred"])
+            lc = vis_line_counts(r["gt"], p["pred"])
             if r.get("quadrant") == "Q1_faithful":
                 f_cer.append(c)
+                f_counts.append(lc)
                 for sp in r.get("spans", []):
                     vis = sp.get("visible")
                     if vis:
@@ -1031,17 +1356,25 @@ def evaluate_arm(
                             f_hits += 1
             else:
                 n_cer.append(c)
+                n_counts.append(lc)
+        f_sum = vis_line_summary(VIS_DS, f_counts) if f_counts else {"cer": 0.0}
+        n_sum = vis_line_summary(VIS_DS, n_counts) if n_counts else {"cer": 0.0}
+        all_sum = vis_line_summary(VIS_DS, f_counts + n_counts) if (f_counts or n_counts) else {"cer": 0.0, "f1": 0.0}
         res[f"{vkey}_heldout"] = dict(
             n_faithful=len(f_cer),
             faithful_target_hits=f_hits,
             faithful_target_total=f_tot,
             faithful_recall_pct=round(100.0 * f_hits / max(f_tot, 1), 2),
             faithful_cer_pct=round(100.0 * sum(f_cer) / max(len(f_cer), 1), 3),
+            faithful_corpus_cer_pct=round(100.0 * f_sum["cer"], 3),
             n_normal=len(n_cer),
             normal_cer_pct=round(100.0 * sum(n_cer) / max(len(n_cer), 1), 3),
+            normal_corpus_cer_pct=round(100.0 * n_sum["cer"], 3),
+            overall_corpus_cer_pct=round(100.0 * all_sum["cer"], 3),
+            overall_char_f1_pct=round(100.0 * all_sum["f1"], 3),
         )
 
-    # 3 & 4. OmniDocBench Clear & Real5 Degraded (Text / Formula / Table)
+    # 3 & 4. OmniDocBench Clear & Real5 Degraded (Text / Formula / Table — aligned Levenshtein + page avg)
     for tag in ("omnidoc_clear", "real5_degraded"):
         if not eval_suites.get(tag):
             continue
@@ -1050,23 +1383,38 @@ def evaluate_arm(
             runner, bench_root, eval_suites[tag], pred_dir / f"{tag}.jsonl", limits, shard_idx, num_shards, f"{arm_name}/{tag}"
         )
         t_ed, f_ed, tbl_teds, tbl_teds_s = [], [], [], []
+        t_pages: dict = {}
+        f_pages: dict = {}
         for r, p in zip(recs, preds):
             task = r["task"]
             pred = p["pred"]
+            pg = omni_page_id(r)
             if task == "text":
-                t_ed.append(edit_ratio(norm_text_eval(r["gt"]), norm_text_eval(pred)))
+                err, denom = omni_edit_counts("text", r["gt"], pred)
+                t_ed.append(err / max(denom, 1))
+                acc = t_pages.setdefault(pg, [0, 0])
+                acc[0] += err
+                acc[1] += denom
             elif task == "formula":
-                f_ed.append(edit_ratio(norm_formula_eval(r["gt"]), norm_formula_eval(pred)))
+                err, denom = omni_edit_counts("formula", r["gt"], pred)
+                f_ed.append(err / max(denom, 1))
+                acc = f_pages.setdefault(pg, [0, 0])
+                acc[0] += err
+                acc[1] += denom
             elif task == "table":
-                td, tds = compute_teds(pred, r["gt"])
+                td, tds = compute_teds(r["gt"], pred)
                 tbl_teds.append(td)
                 tbl_teds_s.append(tds)
+        t_pg_vals = [e / d for e, d in t_pages.values() if d]
+        f_pg_vals = [e / d for e, d in f_pages.values() if d]
         res[tag] = dict(
             n_text=len(t_ed),
             n_formula=len(f_ed),
             n_table=len(tbl_teds),
-            text_edit_pct=round(100.0 * sum(t_ed) / max(len(t_ed), 1), 3),
-            formula_edit_pct=round(100.0 * sum(f_ed) / max(len(f_ed), 1), 3),
+            text_edit_pct=round(100.0 * sum(t_pg_vals) / max(len(t_pg_vals), 1), 3),
+            text_edit_block_pct=round(100.0 * sum(t_ed) / max(len(t_ed), 1), 3),
+            formula_edit_pct=round(100.0 * sum(f_pg_vals) / max(len(f_pg_vals), 1), 3),
+            formula_edit_block_pct=round(100.0 * sum(f_ed) / max(len(f_ed), 1), 3),
             table_teds_pct=round(100.0 * sum(tbl_teds) / max(len(tbl_teds), 1), 2),
             table_teds_s_pct=round(100.0 * sum(tbl_teds_s) / max(len(tbl_teds_s), 1), 2),
         )
@@ -1090,7 +1438,7 @@ def main() -> None:
     ap.add_argument(
         "--arms",
         default="baseline,hard_targeted,hard_full",
-        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full",
+        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_full,crvc_no_margin",
     )
     ap.add_argument("--target-layers", default="", help="Optional explicit comma-separated layer indices for hard_targeted")
     ap.add_argument("--eval-mode", default="pilot", choices=["pilot", "full"])
@@ -1106,6 +1454,8 @@ def main() -> None:
     ap.add_argument("--focus-weight", type=float, default=8.0)
     ap.add_argument("--kl-weight", type=float, default=0.3)
     ap.add_argument("--anchor-kl-weight", type=float, default=0.8)
+    ap.add_argument("--margin-weight", type=float, default=0.5)
+    ap.add_argument("--margin-beta", type=float, default=0.5)
     ap.add_argument("--grad-accum", type=int, default=8)
     ap.add_argument("--font-dir", default="", help="Optional extra directory to scan for TTF/OTF/TTC fonts")
     ap.add_argument("--seed", type=int, default=20261228)
@@ -1189,6 +1539,8 @@ def main() -> None:
                 focus_weight=args.focus_weight,
                 kl_weight=args.kl_weight,
                 anchor_kl_weight=args.anchor_kl_weight,
+                margin_weight=args.margin_weight,
+                margin_beta=args.margin_beta,
                 grad_accum=args.grad_accum,
                 seed=args.seed,
             )
