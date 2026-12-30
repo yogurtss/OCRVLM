@@ -356,12 +356,16 @@ def _build_omni_block_anchors(
     omni_pool: list[dict],
     n_omni: int,
     rng: random.Random,
+    *,
+    structural_only: bool = True,
 ) -> list[dict]:
-    """Extract zero-skip block-level crops (text / formula / table) from disjoint OmniDocBench train pages.
+    """Extract zero-skip block-level crops from disjoint OmniDocBench train pages.
 
-    Strictly restricted to pages already present in `omni_pool` (`full_train_pool.jsonl`) so
-    document-group isolation against held-out eval suites is preserved 100%. Falls back to
-    full-page records when raw `OmniDocBench.json` is unavailable.
+    When `structural_only=True` (default), focuses OmniDocBench pure-KL anchors on structural
+    modalities (`formula` + `table`, ~50/50 split) that are not covered by `cf_en`/`cf_zh`,
+    avoiding redundant printed-prose pure-KL anchors that conflict with counterfactual English
+    BPE calibration (printed prose is already KL-anchored on 98%+ non-conflict tokens of `cf_en`/`cf_zh`).
+    Strictly restricted to pages already present in `omni_pool` (`full_train_pool.jsonl`).
     """
     omni_json = bench_root / "raw/OmniDocBench/OmniDocBench.json"
     if not omni_json.exists() or n_omni <= 0:
@@ -424,7 +428,18 @@ def _build_omni_block_anchors(
     for lst in by_task.values():
         rng.shuffle(lst)
 
-    # Balanced 3-modality anchor allocation: ~50% text, ~25% formula, ~25% table
+    if structural_only and (by_task["formula"] or by_task["table"]):
+        # Allocate structural KL anchors (~50% formula, ~50% table; cap at 50 to keep KL budget balanced)
+        target_n = min(n_omni, 50)
+        q_tbl = min(len(by_task["table"]), target_n // 2)
+        q_form = min(len(by_task["formula"]), target_n - q_tbl)
+        chosen = by_task["formula"][:q_form] + by_task["table"][:q_tbl]
+        if len(chosen) < target_n:
+            rest = by_task["formula"][q_form:] + by_task["table"][q_tbl:]
+            chosen.extend(rest[: target_n - len(chosen)])
+        return chosen
+
+    # Fallback: balanced 3-modality allocation
     q_form = min(len(by_task["formula"]), round(n_omni * 0.25))
     q_tbl = min(len(by_task["table"]), round(n_omni * 0.25))
     q_txt = min(len(by_task["text"]), n_omni - q_form - q_tbl)
@@ -907,7 +922,7 @@ def compute_crvc_loss(
     kl_only: bool = False,
     focus_weight: float = 8.0,
     kl_weight: float = 0.3,
-    anchor_kl_weight: float = 0.8,
+    anchor_kl_weight: float = 0.35,
     margin_weight: float = 0.5,
     margin_beta: float = 0.5,
     conflict_bias: float = 1.0,
@@ -1006,7 +1021,7 @@ def train_arm(
     lora_r: int = 16,
     focus_weight: float = 8.0,
     kl_weight: float = 0.3,
-    anchor_kl_weight: float = 0.8,
+    anchor_kl_weight: float = 0.35,
     margin_weight: float = 0.5,
     margin_beta: float = 0.5,
     grad_accum: int = 8,
@@ -1453,7 +1468,7 @@ def main() -> None:
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--focus-weight", type=float, default=8.0)
     ap.add_argument("--kl-weight", type=float, default=0.3)
-    ap.add_argument("--anchor-kl-weight", type=float, default=0.8)
+    ap.add_argument("--anchor-kl-weight", type=float, default=0.35)
     ap.add_argument("--margin-weight", type=float, default=0.5)
     ap.add_argument("--margin-beta", type=float, default=0.5)
     ap.add_argument("--grad-accum", type=int, default=8)

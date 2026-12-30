@@ -232,8 +232,14 @@ def test_omni_block_anchors_extracts_all_three_modalities_strictly_disjoint(tmp_
     (raw_dir / "OmniDocBench.json").write_text(json.dumps(omni_json), encoding="utf-8")
 
     omni_pool = [{"image": "raw/OmniDocBench/images/train_page_1.png", "quadrant": "Q2_normal_clear"}]
-    blocks = m._build_omni_block_anchors(tmp_path, omni_pool, n_omni=10, rng=random.Random(0))
-    assert len(blocks) == 3
-    assert {b["task"] for b in blocks} == {"text", "formula", "table"}
-    assert all(b["gt"] != "LEAKED" and b["gt"] != "Ignored" for b in blocks)
-    assert all(len(b["bbox"]) == 4 for b in blocks)
+    # Default structural_only=True selects formula + table (avoiding redundant printed-prose KL lock)
+    blocks_struct = m._build_omni_block_anchors(tmp_path, omni_pool, n_omni=10, rng=random.Random(0))
+    assert len(blocks_struct) == 2
+    assert {b["task"] for b in blocks_struct} == {"formula", "table"}
+    assert all(len(b["bbox"]) == 4 for b in blocks_struct)
+
+    # structural_only=False returns all three modalities with zero leakage
+    blocks_all = m._build_omni_block_anchors(tmp_path, omni_pool, n_omni=10, rng=random.Random(0), structural_only=False)
+    assert len(blocks_all) == 3
+    assert {b["task"] for b in blocks_all} == {"text", "formula", "table"}
+    assert all(b["gt"] != "LEAKED" and b["gt"] != "Ignored" for b in blocks_all)
