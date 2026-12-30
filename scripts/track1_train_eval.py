@@ -454,10 +454,74 @@ ZH_PAIRS = [
     ("最终结论基于未见过的盲测集统计结果得出。", "最终结论基于未见过的盲测集统计结果得岀。", "得出", "得岀"),
 ]
 
+# Zero-leakage 4-character Chinese BPE-merged compounds (visual lookalikes + adjacent swaps).
+# Programmatically filtered against eval spans; covers the L13 lookahead whole-word merge regime.
+ZH_4CHAR_PAIRS = [
+    ("技术创新", "技术创亲"), ("基础设施", "基础设拖"), ("社会保障", "社会保章"),
+    ("市场监管", "市场监官"), ("人才培养", "人才培样"), ("质量控制", "质量控利"),
+    ("交通运输", "交通运愉"), ("医疗卫生", "医疗卫牛"), ("能源转型", "能源转开"),
+    ("金融服务", "金融服条"), ("网络安全", "网络安金"), ("文化传承", "文化传成"),
+    ("生态系统", "生态系纯"), ("工业制造", "工业制浩"), ("教育改革", "教育改草"),
+    ("城市规划", "城市规画"), ("资源配置", "资源配直"), ("风险防控", "风险防空"),
+    ("战略合作", "战略合件"), ("公共服务", "公共服条"), ("产业升级", "产业升及"),
+    ("知识产权", "知识产杈"), ("信息安全", "信息安金"), ("农业生产", "农业生严"),
+    ("财政预算", "财政预管"), ("项目审批", "项目审比"), ("应急管理", "应急管埋"),
+    ("物流配送", "物流配关"), ("节能减排", "节能减非"), ("数字经济", "数字经挤"),
+    ("绿色低碳", "绿色低炭"), ("对外开放", "对外开妨"), ("区域协调", "区域协周"),
+    ("城乡融合", "城乡融台"), ("精准施策", "精准施第"), ("深化改革", "深化改草"),
+    ("结构调整", "结构调正"), ("转型升级", "转型升及"), ("规范管理", "规范管埋"),
+    ("科学决策", "科学决第"), ("统筹协调", "统筹协周"), ("综合治理", "综合治埋"),
+    ("提质增效", "提质增交"), ("稳步推进", "稳步推讲"), ("持续改善", "持续改盖"),
+    ("全面落实", "全面落买"), ("依法治理", "依法治埋"), ("协同创新", "协同创亲"),
+    ("技术创新", "技术新创"), ("基础设施", "基础施设"), ("社会保障", "社会障保"),
+    ("市场监管", "市场管监"), ("人才培养", "人才养培"), ("质量控制", "质量制控"),
+    ("医疗卫生", "医疗生卫"), ("网络安全", "网络全安"), ("生态系统", "生态统系"),
+    ("城市规划", "城市划规"), ("资源配置", "资源置配"), ("战略合作", "战略作合"),
+]
+
+ZH_DENSE_TEMPLATES = [
+    "根据年度工作简报，各部门在推进{w1}的过程中严格落实了阶段性验收标准，并在第三季度复核材料中再次明确了{w2}的实施细则与责任边界。",
+    "本次专题调研围绕{w1}展开了系统梳理，汇总了来自多地一线单位的原始记录；附录表格同时保留了关于{w2}的逐字转录文本，供后续复查核对。",
+    "会议纪要指出，当前阶段的重点任务在于夯实{w1}基础能力，避免因人为改写造成信息失真；在总结段落中，原稿对{w2}的表述应按纸面字形完整保留。",
+    "档案数字化规范要求在识别{w1}相关条款时严禁擅自替换形近字或调整字序，以确保历史凭证中的{w2}条目与原始扫描页面保持逐字符一致。",
+]
+
 
 # ---------------------------------------------------------------------------
 # 2. Cross-Platform Font Auto-Discovery & Rendering
 # ---------------------------------------------------------------------------
+
+def discover_zh_fonts(extra_font_dir: Path | None = None) -> list[str]:
+    """Return all available local CJK font files for diverse Chinese rendering."""
+    zh_candidates = [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        "/mnt/c/Windows/Fonts/msyh.ttc",
+        "/mnt/c/Windows/Fonts/simsun.ttc",
+        "/mnt/c/Windows/Fonts/simhei.ttf",
+    ]
+    zh_fonts = [p for p in zh_candidates if Path(p).exists()]
+    search_roots = []
+    if extra_font_dir and extra_font_dir.exists():
+        search_roots.append(extra_font_dir)
+    if not zh_fonts:
+        for d in (Path("/usr/share/fonts"), Path("/usr/local/share/fonts")):
+            if d.exists():
+                search_roots.append(d)
+    for root in search_roots:
+        for p in sorted(root.rglob("*")):
+            if p.suffix.lower() not in (".ttf", ".otf", ".ttc"):
+                continue
+            low = p.name.lower()
+            if any(k in low for k in ("cjk", "wqy", "simsun", "simhei", "msyh", "han", "droidsansfallback")):
+                if str(p) not in zh_fonts:
+                    zh_fonts.append(str(p))
+    return zh_fonts
+
 
 def discover_fonts(extra_font_dir: Path | None = None) -> tuple[list[str], str | None]:
     en_candidates = [
@@ -472,23 +536,14 @@ def discover_fonts(extra_font_dir: Path | None = None) -> tuple[list[str], str |
         "/usr/share/fonts/dejavu/DejaVuSerif.ttf",
         "/usr/share/fonts/dejavu/DejaVuSans.ttf",
     ]
-    zh_candidates = [
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
-        "/mnt/c/Windows/Fonts/msyh.ttc",
-        "/mnt/c/Windows/Fonts/simsun.ttc",
-    ]
     en_fonts = [p for p in en_candidates if Path(p).exists()]
-    zh_font = next((p for p in zh_candidates if Path(p).exists()), None)
+    zh_fonts = discover_zh_fonts(extra_font_dir)
+    zh_font = zh_fonts[0] if zh_fonts else None
 
     search_roots = []
     if extra_font_dir and extra_font_dir.exists():
         search_roots.append(extra_font_dir)
-    if not en_fonts or zh_font is None:
+    if not en_fonts:
         for d in (Path("/usr/share/fonts"), Path("/usr/local/share/fonts")):
             if d.exists():
                 search_roots.append(d)
@@ -498,9 +553,6 @@ def discover_fonts(extra_font_dir: Path | None = None) -> tuple[list[str], str |
             if p.suffix.lower() not in (".ttf", ".otf", ".ttc"):
                 continue
             low = p.name.lower()
-            if zh_font is None and any(k in low for k in ("cjk", "noto", "wqy", "simsun", "msyh", "han", "droidsansfallback")):
-                if any(k in low for k in ("cjk", "wqy", "simsun", "msyh", "han", "sc", "fallback")):
-                    zh_font = str(p)
             if len(en_fonts) < 4 and any(k in low for k in ("dejavu", "liberation", "nimbus", "free", "ubuntu", "arial", "times")):
                 if "bold" not in low and "italic" not in low and str(p) not in en_fonts:
                     en_fonts.append(str(p))
@@ -587,10 +639,10 @@ def select_eval_suites(bench_root: Path, eval_mode: str = "pilot", seed: int = 2
         else []
     )
 
-    # Forbid EVERY CHAOS target/prior word across the ENTIRE full_paddle_eval.jsonl!
+    # Forbid EVERY CHAOS & VisCGEC target/prior span across full_paddle_eval.jsonl + server_vis.jsonl
     forbidden: set[str] = set()
-    for r in full_eval:
-        if r.get("source") == "chaos_bench_block":
+    for r in full_eval + server_vis:
+        if r.get("source") in ("chaos_bench_block", "viscgec"):
             for sp in r.get("spans", []):
                 for k in ("visible", "prior"):
                     if sp.get(k):
@@ -784,8 +836,20 @@ def build_training_dataset(
                 )
             )
 
-    if zh_font:
-        for s_o, s_x, w_o, w_x in ZH_PAIRS:
+    zh_font_list: list[str] = []
+    if isinstance(zh_font, (list, tuple)):
+        zh_font_list = [f for f in zh_font if f]
+    elif zh_font:
+        zh_font_list = [zh_font]
+        # Discover sibling CJK fonts (e.g. msyh/simsun/simhei) if available on disk
+        for f in discover_zh_fonts():
+            if f not in zh_font_list:
+                zh_font_list.append(f)
+
+    if zh_font_list:
+        for idx, (s_o, s_x, w_o, w_x) in enumerate(ZH_PAIRS):
+            if w_o.lower() in forbidden or w_x.lower() in forbidden:
+                continue
             for case, txt, fw in (("O", s_o, w_o), ("X", s_x, w_x)):
                 records.append(
                     dict(
@@ -794,9 +858,33 @@ def build_training_dataset(
                         gt=txt,
                         focus_words=[fw],
                         task="text",
-                        font=zh_font,
+                        font=zh_font_list[(idx + hash(case)) % len(zh_font_list)],
                         font_size=rng.choice([13, 14, 16]) if difficulty == "hard" else rng.randint(22, 30),
                         wrap_width=0,
+                        degrade=(rng.random() < 0.35),
+                    )
+                )
+        # 4-character BPE-merged Chinese compounds in dense paragraphs (4-way OO/OX/XO/XX quads)
+        zh4_clean = [
+            (o, x) for (o, x) in ZH_4CHAR_PAIRS
+            if o.lower() not in forbidden and x.lower() not in forbidden
+        ]
+        rng.shuffle(zh4_clean)
+        n_zh4 = min(len(zh4_clean), max(30, n_en_pairs // 4))
+        for idx, (o, x) in enumerate(zh4_clean[:n_zh4]):
+            tmpl = ZH_DENSE_TEMPLATES[idx % len(ZH_DENSE_TEMPLATES)]
+            for case, (w1, w2) in (("OO", (o, o)), ("OX", (o, x)), ("XO", (x, o)), ("XX", (x, x))):
+                txt = tmpl.format(w1=w1, w2=w2)
+                records.append(
+                    dict(
+                        kind="cf_zh",
+                        case=case,
+                        gt=txt,
+                        focus_words=[w1, w2],
+                        task="text",
+                        font=zh_font_list[(idx + hash(case)) % len(zh_font_list)],
+                        font_size=rng.choice([13, 14, 15, 16]) if difficulty == "hard" else rng.randint(20, 26),
+                        wrap_width=rng.randint(24, 34) if difficulty == "hard" else rng.randint(20, 26),
                         degrade=(rng.random() < 0.35),
                     )
                 )
@@ -973,6 +1061,43 @@ class VLMRunner:
             raise RuntimeError(f"Could not find LLM self_attn layers in {self.model_path}")
         return layers, by_layer
 
+    def discover_mlp_layers(self) -> tuple[list[int], dict[int, list[str]]]:
+        """Dynamically find all LLM decoder layers that expose mlp.{gate,up,down}_proj."""
+        mlp_projs = {"gate_proj", "up_proj", "down_proj"}
+        by_layer: dict[int, list[str]] = {}
+        for name, _ in self.model.named_modules():
+            leaf = name.rsplit(".", 1)[-1]
+            if leaf not in mlp_projs:
+                continue
+            if "visual" in name or "vision" in name:
+                continue
+            m = re.search(r"layers\.(\d+)\.mlp\.", name)
+            if not m:
+                continue
+            li = int(m.group(1))
+            by_layer.setdefault(li, []).append(name)
+        layers = sorted(by_layer.keys())
+        return layers, by_layer
+
+    def resolve_arm_mlp_layers(self, arm_name: str) -> list[int]:
+        """Return mechanism-selected late overwrite MLP layers (empty for attention-only arms)."""
+        if arm_name not in ("crvc_circuit", "crvc_circuit_mid"):
+            return []
+        mlp_layers, _ = self.discover_mlp_layers()
+        if not mlp_layers:
+            return []
+        hi = max(mlp_layers)
+        if self.arch == "paddle" and hi == 17:
+            # Exact causal overwrite MLP spikes from post-CRVC mechanistic audit: L13, L15, L17
+            return [li for li in (13, 15, 17) if li in mlp_layers]
+        if self.arch == "ovis" and hi == 23:
+            return [li for li in (19, 21, 23) if li in mlp_layers]
+        if self.arch == "oxr" and hi == 27:
+            return [li for li in (23, 25, 27) if li in mlp_layers]
+        # Generic fallback: last 3 strided late MLP layers including final layer
+        cand = sorted({max(0, hi - 4), max(0, hi - 2), hi})
+        return [li for li in cand if li in mlp_layers]
+
     def resolve_arm_layers(
         self,
         arm_name: str,
@@ -999,6 +1124,25 @@ class VLMRunner:
             hi = max(lo + 1, int(round(0.92 * n)))
             targeted = all_layers[lo:hi]
 
+        if arm_name == "crvc_circuit":
+            # Mechanism-completed late overwrite circuit: includes final layer (L17 on Paddle)
+            if self.arch == "paddle" and max(all_layers) == 17:
+                return [12, 13, 14, 15, 16, 17]
+            if self.arch == "ovis":
+                return all_layers[len(all_layers) // 2 :]
+            if self.arch == "oxr" and max(all_layers) == 27:
+                return list(range(19, 28))
+            n = len(all_layers)
+            return all_layers[int(round(0.60 * n)) :]
+        if arm_name == "crvc_circuit_mid":
+            if self.arch == "paddle" and max(all_layers) == 17:
+                return [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+            if self.arch == "ovis":
+                return all_layers[len(all_layers) // 3 :]
+            if self.arch == "oxr" and max(all_layers) == 27:
+                return list(range(13, 28))
+            n = len(all_layers)
+            return all_layers[int(round(0.45 * n)) :]
         if arm_name == "crvc_midlate":
             if self.arch == "paddle" and max(all_layers) == 17:
                 return [8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -1019,14 +1163,24 @@ class VLMRunner:
             return sorted(rng.sample(all_layers, len(targeted)))
         raise ValueError(f"Unknown training arm: {arm_name}")
 
-    def attach_lora(self, layer_subset: list[int] | None, lora_r: int = 16):
+    def attach_lora(
+        self,
+        layer_subset: list[int] | None,
+        lora_r: int = 16,
+        mlp_layer_subset: list[int] | None = None,
+    ):
         from peft import LoraConfig, get_peft_model
 
         all_layers, by_layer = self.discover_attn_layers()
         chosen_layers = all_layers if layer_subset is None else sorted(set(layer_subset) & set(all_layers))
         targets = [m for li in chosen_layers for m in by_layer[li]]
+        chosen_mlp: list[int] = []
+        if mlp_layer_subset:
+            all_mlp, mlp_by_layer = self.discover_mlp_layers()
+            chosen_mlp = sorted(set(mlp_layer_subset) & set(all_mlp))
+            targets.extend(m for li in chosen_mlp for m in mlp_by_layer[li])
         if not targets:
-            raise RuntimeError(f"No LoRA target modules matched layers={layer_subset}")
+            raise RuntimeError(f"No LoRA target modules matched layers={layer_subset} mlp={mlp_layer_subset}")
 
         lora_cfg = LoraConfig(
             r=lora_r,
@@ -1336,7 +1490,8 @@ def train_arm(
     torch.manual_seed(seed)
 
     layer_subset = runner.resolve_arm_layers(arm_name, explicit_target_layers, seed=seed)
-    chosen_layers, targets = runner.attach_lora(layer_subset, lora_r=lora_r)
+    mlp_subset = runner.resolve_arm_mlp_layers(arm_name)
+    chosen_layers, targets = runner.attach_lora(layer_subset, lora_r=lora_r, mlp_layer_subset=mlp_subset)
 
     use_kl = arm_name != "hard_no_kl"
     is_crvc = arm_name.startswith("crvc_")
@@ -1347,7 +1502,7 @@ def train_arm(
     trainable = sum(p.numel() for p in runner.model.parameters() if p.requires_grad)
     total = sum(p.numel() for p in runner.model.parameters())
     print(
-        f"\n[{arm_name}] arch={runner.arch} layers={chosen_layers} targets={len(targets)} | "
+        f"\n[{arm_name}] arch={runner.arch} attn_layers={chosen_layers} mlp_layers={mlp_subset} targets={len(targets)} | "
         f"trainable={trainable:,}/{total:,} ({100.0 * trainable / total:.3f}%) | "
         f"records={len(train_records)} x {epochs}ep | kl={use_kl}",
         flush=True,
@@ -1757,7 +1912,7 @@ def main() -> None:
     ap.add_argument(
         "--arms",
         default="baseline,hard_targeted,hard_full",
-        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_full,crvc_no_margin",
+        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_circuit,crvc_circuit_mid,crvc_full,crvc_no_margin",
     )
     ap.add_argument("--target-layers", default="", help="Optional explicit comma-separated layer indices for hard_targeted")
     ap.add_argument("--eval-mode", default="pilot", choices=["pilot", "full"])

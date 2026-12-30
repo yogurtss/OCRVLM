@@ -25,6 +25,8 @@ def test_word_bank_and_zh_pairs_have_distinct_counterfactuals():
         assert s_o != s_x, f"Identical ZH sentence pair: {s_o}"
         assert w_o != w_x, f"Identical ZH target words: {(w_o, w_x)}"
         assert w_o in s_o and w_x in s_x
+    for o, x in m.ZH_4CHAR_PAIRS:
+        assert o != x and len(o) == 4 and len(x) == 4, f"Invalid ZH 4-char pair: {(o, x)}"
 
 
 def test_zero_word_leakage_in_training_builder(tmp_path):
@@ -63,10 +65,12 @@ def test_token_weight_mask_targets_focus_words_only():
 def test_resolve_arm_layers_across_architectures():
     m = _load_track1_module()
 
-    def make_stub(arch: str, layer_ids: list[int]):
+    def make_stub(arch: str, layer_ids: list[int], mlp_ids: list[int] | None = None):
         stub = object.__new__(m.VLMRunner)
         stub.arch = arch
         stub.discover_attn_layers = lambda: (layer_ids, {i: [f"layers.{i}.self_attn.q_proj"] for i in layer_ids})
+        m_ids = mlp_ids if mlp_ids is not None else layer_ids
+        stub.discover_mlp_layers = lambda: (m_ids, {i: [f"layers.{i}.mlp.down_proj"] for i in m_ids})
         return stub
 
     # PaddleOCR-VL-1.8 (18 layers)
@@ -74,6 +78,11 @@ def test_resolve_arm_layers_across_architectures():
     assert p.resolve_arm_layers("hard_targeted") == [12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_targeted") == [12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_midlate") == [8, 9, 10, 11, 12, 13, 14, 15, 16]
+    assert p.resolve_arm_layers("crvc_circuit") == [12, 13, 14, 15, 16, 17]
+    assert p.resolve_arm_mlp_layers("crvc_circuit") == [13, 15, 17]
+    assert p.resolve_arm_layers("crvc_circuit_mid") == [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    assert p.resolve_arm_mlp_layers("crvc_circuit_mid") == [13, 15, 17]
+    assert p.resolve_arm_mlp_layers("crvc_targeted") == []
     assert p.resolve_arm_layers("crvc_no_margin") == [12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_full") is None
     assert p.resolve_arm_layers("hard_early") == [0, 1, 2, 3, 4]
@@ -81,16 +90,20 @@ def test_resolve_arm_layers_across_architectures():
     assert p.resolve_arm_layers("hard_no_kl") is None
     assert len(p.resolve_arm_layers("hard_random")) == 5
 
-    # OvisOCR3 (6 full-attention layers)
-    o = make_stub("ovis", [3, 7, 11, 15, 19, 23])
+    # OvisOCR3 (6 full-attention layers, 24 total MLP layers)
+    o = make_stub("ovis", [3, 7, 11, 15, 19, 23], list(range(24)))
     assert o.resolve_arm_layers("hard_targeted") == [15, 19, 23]
     assert o.resolve_arm_layers("crvc_midlate") == [11, 15, 19, 23]
+    assert o.resolve_arm_layers("crvc_circuit") == [15, 19, 23]
+    assert o.resolve_arm_mlp_layers("crvc_circuit") == [19, 21, 23]
     assert o.resolve_arm_layers("hard_early") == [3, 7, 11]
 
     # OXR-1.0 (28 layers)
     x = make_stub("oxr", list(range(28)))
     assert x.resolve_arm_layers("hard_targeted") == [19, 20, 21, 22, 23, 24, 25, 26]
     assert x.resolve_arm_layers("crvc_midlate") == list(range(13, 27))
+    assert x.resolve_arm_layers("crvc_circuit") == list(range(19, 28))
+    assert x.resolve_arm_mlp_layers("crvc_circuit") == [23, 25, 27]
     assert x.resolve_arm_layers("hard_early") == [0, 1, 2, 3, 4, 5, 6, 7]
 
 

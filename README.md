@@ -17,33 +17,37 @@
 
 [CRVC 完整运行手册](docs/TRACK1_RUNBOOK.md) · [训练与消融入口](scripts/track1_train_eval.py) · [官方端到端评测](scripts/eval_e2e_benchmarks.py) · [历史方法归档索引](docs/ARCHIVE_LEGACY_METHODS.md)
 
-基于跨三架构（PaddleOCR-VL / OvisOCR3 / OXR-1.0）的机制定位（中层 **Visual-Copy** 与晚层 **History-Copy Overwrite** 通路 0/8 重叠）及分词边界劫持分析，**CRVC v3** 将确定性排版等价规则从推理期外挂转入训练期细粒度信用分配：
-- **仅更新 0.077% 晚层参数**（如 Paddle 1.8 的 `L12–16`），训练后 `merge_and_unload()` 合并，推理期严格 **1.00× 原生贪心速度、零额外开销**；
+基于跨三架构（PaddleOCR-VL / OvisOCR3 / OXR-1.0）的机制定位（中层 **Visual-Copy**、晚层 **L13 Visual-Lookahead 覆写头** 与 **L13/15/17 晚层 MLP 终审放大器**）及分词边界劫持分析，**CRVC** 将确定性排版等价规则从推理期外挂转入训练期细粒度信用分配：
+- **极轻电路定向参数化（0.077%–0.218% 参数）**：提供纯注意力档（`crvc_targeted` `L12–16` `0.077%`）与机制完备电路档（`crvc_circuit` `L12–17 Attn + L13/15/17 MLP` `0.157%`；`crvc_circuit_mid` `L8–17 Attn + L13/15/17 MLP` `0.218%`），训练后 `merge_and_unload()` 合并，推理期严格 **1.00× 原生贪心速度、零额外开销**；
 - **无需错词位置标注（`focus_words`）**：通过冻结基座竞争差 $c_t$、预测熵清晰度门控 $s_t$ 与跨度级排版等价规则 $g_t$ 计算冲突信用 $\alpha_t = g_t s_t c_t$，在活跃冲突位点施加 token 级 DPO 错词抑制；
-- **零跳过结构模态纯 KL 分布锁**：从隔离训练池按块裁切 OmniDocBench **结构模态短块（40 公式 + 40 表格，含 Real5 风格旋转/光照/模糊增广）**与 VisCGEC 正常行（108 行），仅施加前向 KL（`anchor_kl_weight=0.35`）；冲突集采用词长分层（50% 长词 / 35% 中词 / 15% 短词）的 720 条英文反事实 + 60 条中文反事实 + 132 条真实 VisCGEC 错字行（共 1,100 条/轮，零词表泄露）。
+- **零跳过结构模态纯 KL 分布锁 + 零泄漏中英反事实**：从隔离训练池按块裁切 OmniDocBench **结构模态短块（40 公式 + 40 表格，含 Real5 风格旋转/光照/模糊增广）**与 VisCGEC 正常行（108 行），仅施加前向 KL（`anchor_kl_weight=0.35`）；冲突集采用词长分层 720 条英文反事实 + 240 条中文 2/4 字 BPE 合词反事实（多 CJK 字体，与评测集零重合）+ 132 条真实 VisCGEC 错字行（共 1,280 条/轮）。
 
 ### 本地官方端到端 Pilot 实测（PaddleOCR-VL-1.8 + PP-DocLayoutV4，30 对高难分层整页，无 CDM）
 
-| 官方端到端指标（1.00× 原生贪心） | 冻结基座 `baseline` | `hard_targeted` (L12–16) | **`crvc_targeted`**<br>*(L12–16, 0.077%)* | **`crvc_midlate`**<br>*(L8–16, 0.138%)* |
-|---|---:|---:|---:|---:|
-| **OmniDoc Clear · Overall (无 CDM) ↑** | 96.49 | 96.66 | **97.00** (**+0.51**) | 96.72 (+0.23) |
-| **OmniDoc Clear · Text↓ / Formula↓ / Table TEDS↑** | 2.276 / 7.333 / 99.069 | **2.263** / 6.834 / 99.066 | 2.267 / **5.917** / 99.182 | 2.267 / 6.803 / **99.230** |
-| **OmniDoc Clear · `fuzzy_scan` (n=3) ↓** | 3.221 | 3.221 | **3.221**（零退化） | 3.291 |
-| **Real5 屏摄 · Overall (无 CDM) ↑** | 94.99 | 95.89 | **95.98** (**+0.99**) | 95.70 (+0.71) |
-| **Real5 屏摄 · Text↓ / Formula↓ / Table TEDS↑** | 4.622 / 6.902 / 96.491 | **4.585** / 6.902 / 99.155 | 4.602 / **6.640** / **99.169** | 4.749 / 6.652 / 98.504 |
-| **CHAOS-Bench 50 页整页 E2E 召回 ↑（改写 ↓）** | 20.75% (22, 改写 80) | 30.19% (32, 改写 70) | 33.02% (35, 改写 67) | **35.85%** (38, **改写 64**) |
-| **VisCGEC 官方 Corpus CER↓ / Char Acc↑ / F1↑** | 1.430 / 94.17 / 98.865 | 1.408 / 93.88 / 98.887 | 1.298 / 95.31 / 98.975 | **1.166** / **95.44** / **99.107** |
-| **VisCGEC Faithful CER↓ / Normal CER↓** | 2.393% / 0.934% | 2.199% / 1.001% (退化) | 1.940% / 0.967% | **1.682%** / **0.901%** (**反向降错**) |
+| 官方端到端指标（1.00× 原生贪心） | 冻结基座 `baseline` | `hard_targeted` (0.077%) | `crvc_targeted` (0.077%) | **`crvc_circuit`**<br>*(L12–17+MLP, 0.157%)* | **`crvc_circuit_mid`**<br>*(L8–17+MLP, 0.218%)* |
+|---|---:|---:|---:|---:|---:|
+| **OmniDoc Clear · Overall (无 CDM) ↑** | 96.49 | 96.66 | **97.00** (+0.51) | 96.68 (+0.19) | 96.80 (+0.31) |
+| **OmniDoc Clear · Text↓ / Form↓ / TEDS↑ (TEDS-S)** | 2.276 / 7.333 / 99.069 | **2.263** / 6.834 / 99.066 | 2.267 / **5.917** / 99.182 | 2.264 / 6.899 / **99.202** (**100%**) | 2.274 / 6.508 / 99.188 (**100%**) |
+| **OmniDoc Clear · `fuzzy_scan` (n=3) ↓** | 3.221 | 3.221 | **3.221** | **3.221**（零退化） | 3.291 |
+| **Real5 屏摄 · Overall (无 CDM) ↑** | 94.99 | 95.89 | 95.98 (+0.99) | **96.25** (**+1.26**) | 95.76 (+0.77) |
+| **Real5 屏摄 · Text↓ / Form↓ / TEDS↑ (`fuzzy`↓)** | 4.622 / 6.902 / 96.491 (3.857) | **4.585** / 6.902 / 99.155 | 4.602 / 6.640 / **99.169** | 4.650 / **5.735** / 99.131 (3.770) | 4.623 / 6.640 / 98.531 (3.840) |
+| **CHAOS-Bench 50 页整页 E2E 召回 ↑（改写 ↓）** | 20.75% (22, 改写 80) | 30.19% (32, 改写 70) | 33.02% (35, 改写 67) | 34.91% (37, 改写 65) | **43.40%** (46, **改写 55**) |
+| **VisCGEC 官方 Corpus CER↓ / F1↑ / Faithful Rec↑** | 1.430 / 98.865 / 86.76% | 1.408 / 98.887 / 91.18% | 1.298 / 98.975 / 89.71% | 1.430 / 98.996 / **95.59%** | **1.166** / **99.162** / **95.59%** |
+| **VisCGEC Faithful CER↓ / Normal CER↓** | 2.393% / 0.934% | 2.199% / 1.001% | 1.940% / 0.967% | 2.264% / 1.001% | **1.488%** / 1.001% |
 
 ```bash
-# 1. 训练 CRVC v3 主方法（内置零跳过三模态 OmniDocBench 块级 KL 锚点）
+# 1. 训练 CRVC 机制完备电路档（内置零跳过 OmniDoc 结构 KL 锚点 + 零泄漏中英反事实）
 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" \
-  --arms crvc_targeted --skip-eval --output runs/crvc_p18
+  --arms crvc_targeted,crvc_circuit,crvc_circuit_mid --skip-eval --output runs/crvc_p18
 
 # 2. 官方端到端评测（自动匹配 1.6->PP-DocLayoutV3 / 1.8->PP-DocLayoutV4，关闭 CDM）
 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
-  --adapters baseline=,crvc_targeted=runs/crvc_p18/crvc_targeted/adapter \
+  --adapters baseline=,crvc_circuit_mid=runs/crvc_p18/crvc_circuit_mid/adapter \
   --n-omni-pages 30 --n-chaos-pages 50 --output runs/e2e_p18
+
+# 3. 微调后机制电路复查（全 18 层 Logit Lens + 192 头扫描 + 空间前瞻 + 正常图整词保真）
+python scripts/diagnose_post_crvc_mechanism.py --out-dir runs/post_crvc_mechanism \
+  --extra-arms crvc_v5_circuit_mid=runs/crvc_p18/crvc_circuit_mid/adapter
 ```
 
 ## 历史方法归档
