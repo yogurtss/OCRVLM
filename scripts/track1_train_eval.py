@@ -1081,7 +1081,7 @@ class VLMRunner:
 
     def resolve_arm_mlp_layers(self, arm_name: str) -> list[int]:
         """Return mechanism-selected late overwrite MLP layers (empty for attention-only arms)."""
-        if arm_name not in ("crvc_circuit", "crvc_circuit_mid"):
+        if arm_name not in ("crvc_circuit", "crvc_circuit_mid", "crvc_lens", "crvc_lens_mid"):
             return []
         mlp_layers, _ = self.discover_mlp_layers()
         if not mlp_layers:
@@ -1097,6 +1097,33 @@ class VLMRunner:
         # Generic fallback: last 3 strided late MLP layers including final layer
         cand = sorted({max(0, hi - 4), max(0, hi - 2), hi})
         return [li for li in cand if li in mlp_layers]
+
+    def resolve_lens_layer_idx(self) -> int:
+        """Primary mid-late overwrite layer index for intermediate Logit-Lens calibration."""
+        all_layers, _ = self.discover_attn_layers()
+        hi = max(all_layers)
+        if self.arch == "paddle" and hi == 17:
+            return 13
+        if self.arch == "ovis" and 19 in all_layers:
+            return 19
+        if self.arch == "oxr" and hi == 27:
+            return 23
+        return all_layers[min(len(all_layers) - 1, int(round(0.72 * len(all_layers))))]
+
+    def resolve_lens_modules(self):
+        """Return (layer_idx, layer_module, final_norm_module, unembed_weight) on the underlying LLM."""
+        layer_idx = self.resolve_lens_layer_idx()
+        base = self.model.get_base_model() if hasattr(self.model, "get_base_model") else self.model
+        if hasattr(base, "model") and hasattr(base.model, "language_model"):
+            lm = base.model.language_model
+        elif hasattr(base, "model") and hasattr(base.model, "layers"):
+            lm = base.model
+        else:
+            raise RuntimeError(f"Could not locate language_model layers for Logit-Lens hook on {self.arch}")
+        layer_mod = lm.layers[layer_idx]
+        norm_mod = lm.norm
+        unembed_w = base.get_output_embeddings().weight
+        return layer_idx, layer_mod, norm_mod, unembed_w
 
     def resolve_arm_layers(
         self,
@@ -1124,7 +1151,7 @@ class VLMRunner:
             hi = max(lo + 1, int(round(0.92 * n)))
             targeted = all_layers[lo:hi]
 
-        if arm_name == "crvc_circuit":
+        if arm_name in ("crvc_circuit", "crvc_lens"):
             # Mechanism-completed late overwrite circuit: includes final layer (L17 on Paddle)
             if self.arch == "paddle" and max(all_layers) == 17:
                 return [12, 13, 14, 15, 16, 17]
@@ -1134,7 +1161,7 @@ class VLMRunner:
                 return list(range(19, 28))
             n = len(all_layers)
             return all_layers[int(round(0.60 * n)) :]
-        if arm_name == "crvc_circuit_mid":
+        if arm_name in ("crvc_circuit_mid", "crvc_lens_mid"):
             if self.arch == "paddle" and max(all_layers) == 17:
                 return [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
             if self.arch == "ovis":
@@ -1386,8 +1413,15 @@ def compute_crvc_loss(
     conflict_bias: float = 1.0,
     conflict_temp: float = 1.0,
     use_margin: bool = True,
+    mid_hidden: torch.Tensor | None = None,
+    norm_weight: torch.Tensor | None = None,
+    norm_eps: float = 1e-6,
+    unembed_weight: torch.Tensor | None = None,
+    lens_weight: float = 0.0,
+    lens_beta: float = 0.5,
+    lens_margin: float = 1.5,
 ) -> tuple[torch.Tensor, dict[str, float]]:
-    """Circuit- & Rule-Verified Conflict Credit Assignment (CRVC).
+    """Circuit- & Rule-Verified Conflict Credit Assignment (CRVC) + optional Mid-Layer Logit-Lens Loss.
 
     Combines:
       1. Pure forward-KL lock (`kl_only=True`) on normal/degraded document anchors so native
@@ -1397,6 +1431,10 @@ def compute_crvc_loss(
       3. Deterministic span-level rule equivalence gate (`equiv_mask`): masked tokens get
          w_ce = 0.0 and w_kl = 1.0 (zero CE drift on formatting/markup).
       4. Reference entropy sharpness gate + asymmetric token-level DPO margin suppression.
+      5. Optional Intermediate Logit-Lens Conflict Margin Loss (`lens_weight > 0`): projects
+         `mid_hidden` (e.g. post.L13) ONLY on active conflict tokens (`alpha > 0.25`) through
+         the frozen RMSNorm + unembedding difference `(W_rival - W_gt)` to directly suppress the
+         mid-late overwrite jump at its source while leaving normal tokens untouched.
     """
     stu_2d = stu_lp.reshape(-1, stu_lp.size(-1))
     ref_2d = ref_lp.reshape(-1, ref_lp.size(-1))
@@ -1415,6 +1453,8 @@ def compute_crvc_loss(
             "ce": 0.0,
             "kl": float(kl_loss.detach()),
             "margin": 0.0,
+            "lens": 0.0,
+            "lens_m": 0.0,
             "conflict_frac": 0.0,
             "alpha_mean": 0.0,
         }
@@ -1452,16 +1492,47 @@ def compute_crvc_loss(
     else:
         margin_loss = torch.zeros((), device=stu_lp.device, dtype=torch.float32)
 
+    lens_loss = torch.zeros((), device=stu_lp.device, dtype=torch.float32)
+    lens_m_val = 0.0
+    if (
+        lens_weight > 0.0
+        and mid_hidden is not None
+        and norm_weight is not None
+        and unembed_weight is not None
+    ):
+        active = alpha > 0.25
+        if active.any():
+            h_act = mid_hidden.reshape(-1, mid_hidden.size(-1))[active].float()
+            rms = torch.rsqrt(h_act.pow(2).mean(dim=-1, keepdim=True) + norm_eps)
+            h_norm = h_act * rms * norm_weight.detach().float()
+            w_diff = (
+                unembed_weight[rival_id[active]].detach().float()
+                - unembed_weight[tgt_1d[active]].detach().float()
+            )
+            # Exact intermediate Logit-Lens margin: logit_mid(rival) - logit_mid(gt)
+            m_mid = (h_norm * w_diff).sum(dim=-1)
+            lens_tok = F.softplus(lens_beta * (m_mid + lens_margin))
+            w_act = alpha[active]
+            lens_loss = (lens_tok * w_act).sum() / w_act.sum().clamp_min(1.0)
+            lens_m_val = float(m_mid.mean().detach())
+
     if is_cf:
-        loss = ce_loss + kl_weight * kl_loss + margin_weight * margin_loss
+        loss = ce_loss + kl_weight * kl_loss + margin_weight * margin_loss + lens_weight * lens_loss
     else:
         eff_anc_kl = anchor_kl_weight * (1.25 if is_degraded else 1.0)
-        loss = 0.50 * ce_loss + eff_anc_kl * kl_loss + (0.5 * margin_weight) * margin_loss
+        loss = (
+            0.50 * ce_loss
+            + eff_anc_kl * kl_loss
+            + (0.5 * margin_weight) * margin_loss
+            + (0.5 * lens_weight) * lens_loss
+        )
 
     info = {
         "ce": float(ce_loss.detach()),
         "kl": float(kl_loss.detach()),
         "margin": float(margin_loss.detach()),
+        "lens": float(lens_loss.detach()),
+        "lens_m": lens_m_val,
         "conflict_frac": float((alpha > 0.3).float().mean().detach()),
         "alpha_mean": float(alpha.mean().detach()),
     }
@@ -1482,6 +1553,8 @@ def train_arm(
     anchor_kl_weight: float = 0.35,
     margin_weight: float = 0.5,
     margin_beta: float = 0.5,
+    lens_weight: float = 0.5,
+    lens_margin: float = 1.5,
     grad_accum: int = 8,
     seed: int = 20261228,
 ) -> dict:
@@ -1496,13 +1569,32 @@ def train_arm(
     use_kl = arm_name != "hard_no_kl"
     is_crvc = arm_name.startswith("crvc_")
     use_crvc_margin = arm_name != "crvc_no_margin"
+    use_mid_lens = arm_name in ("crvc_lens", "crvc_lens_mid") and lens_weight > 0.0
     eff_cf_kl = kl_weight if use_kl else 0.0
     eff_anc_kl = anchor_kl_weight if use_kl else 0.0
+
+    lens_layer_idx = None
+    lens_hook = None
+    lens_norm_w = None
+    lens_norm_eps = 1e-6
+    lens_unembed_w = None
+    mid_state: dict[str, object] = {"active": False, "hidden": None}
+    if use_mid_lens:
+        lens_layer_idx, layer_mod, norm_mod, lens_unembed_w = runner.resolve_lens_modules()
+        lens_norm_w = norm_mod.weight
+        lens_norm_eps = float(getattr(norm_mod, "variance_epsilon", getattr(norm_mod, "eps", 1e-6)))
+
+        def _capture_mid(_mod, _inp, out):
+            if mid_state["active"]:
+                mid_state["hidden"] = out[0] if isinstance(out, tuple) else out
+
+        lens_hook = layer_mod.register_forward_hook(_capture_mid)
 
     trainable = sum(p.numel() for p in runner.model.parameters() if p.requires_grad)
     total = sum(p.numel() for p in runner.model.parameters())
     print(
-        f"\n[{arm_name}] arch={runner.arch} attn_layers={chosen_layers} mlp_layers={mlp_subset} targets={len(targets)} | "
+        f"\n[{arm_name}] arch={runner.arch} attn_layers={chosen_layers} mlp_layers={mlp_subset} "
+        f"lens_layer={lens_layer_idx} targets={len(targets)} | "
         f"trainable={trainable:,}/{total:,} ({100.0 * trainable / total:.3f}%) | "
         f"records={len(train_records)} x {epochs}ep | kl={use_kl}",
         flush=True,
@@ -1519,133 +1611,157 @@ def train_arm(
     runner.model.train()
     optimizer.zero_grad()
     step, opt_step, skipped = 0, 0, 0
-    stats = {"focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": [], "margin": [], "cfrac": []}
+    stats = {"focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": [], "margin": [], "lens": [], "lens_m": [], "cfrac": []}
 
-    for ep in range(1, epochs + 1):
-        order = list(train_records)
-        rng.shuffle(order)
-        for rec in order:
-            if rec["kind"] in ("cf_en", "cf_zh"):
-                img = render_block(
-                    rec["gt"], rec["font"], rec["font_size"], rec["wrap_width"], rng, rec["degrade"]
-                )
-            else:
-                with Image.open(rec["image_path"]) as im:
-                    img = im.convert("RGB")
-                if rec.get("bbox"):
-                    x1, y1, x2, y2 = rec["bbox"]
-                    w, h = img.size
-                    pad = 4
-                    box = (
-                        max(0, int(round(x1)) - pad),
-                        max(0, int(round(y1)) - pad),
-                        min(w, int(round(x2)) + pad),
-                        min(h, int(round(y2)) + pad),
-                    )
-                    if box[2] > box[0] + 2 and box[3] > box[1] + 2:
-                        img = img.crop(box)
-                if rec["degrade"]:
-                    img = degrade_real(img, rng)
-
-            prompt = runner.get_prompt(rec.get("task", "text"), rec.get("prompt"))
-            enc = runner.encode_train_example(img, prompt, rec["gt"])
-            if enc is None:
-                skipped += 1
-                continue
-            fwd_kwargs, prompt_len, full_ids, tgt = enc
-
-            if use_kl:
-                with torch.no_grad(), runner.model.disable_adapter():
-                    ref_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
-                    ref_lp = F.log_softmax(ref_logits, dim=-1)
-                    ref_p = ref_lp.exp()
-            else:
-                ref_lp, ref_p = None, None
-
-            stu_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
-            stu_lp = F.log_softmax(stu_logits, dim=-1)
-
-            if is_crvc:
-                eq_list = rule_equivalence_mask(
-                    runner.tok, full_ids[prompt_len:], task=rec.get("task", "text")
-                )
-                eq_mask = torch.tensor(eq_list, device=runner.device, dtype=torch.float32)
-                is_cf_rec = rec["kind"] in ("cf_en", "cf_zh")
-                # Normal/degraded real anchors (OmniDocBench docs & VisCGEC Q3_degraded_normal)
-                # act as pure forward-KL distribution locks; real Q1_faithful lines & counterfactuals
-                # receive full CRVC conflict credit + hijack-rival margin suppression.
-                is_kl_only_anchor = (not is_cf_rec) and (rec.get("quadrant") != "Q1_faithful")
-                loss, info = compute_crvc_loss(
-                    stu_lp,
-                    ref_lp,
-                    ref_p,
-                    tgt,
-                    eq_mask,
-                    is_cf=is_cf_rec,
-                    is_degraded=bool(rec.get("degrade", False)),
-                    kl_only=is_kl_only_anchor,
-                    focus_weight=focus_weight,
-                    kl_weight=eff_cf_kl,
-                    anchor_kl_weight=eff_anc_kl,
-                    margin_weight=margin_weight,
-                    margin_beta=margin_beta,
-                    use_margin=use_crvc_margin,
-                )
-                if is_cf_rec:
-                    stats["cf_ce"].append(info["ce"])
-                    stats["cf_kl"].append(info["kl"])
-                else:
-                    stats["anc_kl"].append(info["kl"])
-                if not is_kl_only_anchor:
-                    stats["margin"].append(info["margin"])
-                    stats["cfrac"].append(info["conflict_frac"])
-            else:
-                ce_tok = F.nll_loss(stu_lp.reshape(-1, stu_lp.size(-1)), tgt.reshape(-1), reduction="none")
-                kl_tok = (
-                    (ref_p * (ref_lp - stu_lp)).sum(dim=-1).reshape(-1)
-                    if use_kl
-                    else torch.zeros_like(ce_tok)
-                )
-
+    try:
+        for ep in range(1, epochs + 1):
+            order = list(train_records)
+            rng.shuffle(order)
+            for rec in order:
                 if rec["kind"] in ("cf_en", "cf_zh"):
-                    w_list = token_weight_mask(
-                        runner.tok, full_ids[prompt_len:], rec.get("focus_words", []), focus_weight=focus_weight
+                    img = render_block(
+                        rec["gt"], rec["font"], rec["font_size"], rec["wrap_width"], rng, rec["degrade"]
                     )
-                    w = torch.tensor(w_list, device=runner.device, dtype=torch.float32)
-                    is_focus = w > 1.01
-                    non_focus = (~is_focus).float()
-                    ce_loss = (ce_tok * w).sum() / w.sum().clamp_min(1.0)
-                    kl_loss = (kl_tok * non_focus).sum() / non_focus.sum().clamp_min(1.0)
-                    loss = ce_loss + eff_cf_kl * kl_loss
-                    if is_focus.any():
-                        stats["focus_ce"].append(float(ce_tok[is_focus].mean().detach()))
-                    stats["cf_ce"].append(float(ce_loss.detach()))
-                    stats["cf_kl"].append(float(kl_loss.detach()))
                 else:
-                    loss = 0.25 * ce_tok.mean() + eff_anc_kl * kl_tok.mean()
-                    stats["anc_kl"].append(float(kl_tok.mean().detach()))
+                    with Image.open(rec["image_path"]) as im:
+                        img = im.convert("RGB")
+                    if rec.get("bbox"):
+                        x1, y1, x2, y2 = rec["bbox"]
+                        w, h = img.size
+                        pad = 4
+                        box = (
+                            max(0, int(round(x1)) - pad),
+                            max(0, int(round(y1)) - pad),
+                            min(w, int(round(x2)) + pad),
+                            min(h, int(round(y2)) + pad),
+                        )
+                        if box[2] > box[0] + 2 and box[3] > box[1] + 2:
+                            img = img.crop(box)
+                    if rec["degrade"]:
+                        img = degrade_real(img, rng)
 
-            (loss / grad_accum).backward()
-            step += 1
-            if step % grad_accum == 0:
-                torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
-                optimizer.step()
-                scheduler.step()
-                optimizer.zero_grad()
-                opt_step += 1
-                if opt_step % 30 == 0 or opt_step == 1:
-                    avg = lambda xs: sum(xs[-60:]) / max(len(xs[-60:]), 1)
-                    extra = (
-                        f" margin={avg(stats['margin']):.3f} cfrac={avg(stats['cfrac']):.3f}"
-                        if is_crvc
-                        else f" focus_ce={avg(stats['focus_ce']):.3f}"
+                prompt = runner.get_prompt(rec.get("task", "text"), rec.get("prompt"))
+                enc = runner.encode_train_example(img, prompt, rec["gt"])
+                if enc is None:
+                    skipped += 1
+                    continue
+                fwd_kwargs, prompt_len, full_ids, tgt = enc
+
+                if use_kl:
+                    mid_state["active"] = False
+                    mid_state["hidden"] = None
+                    with torch.no_grad(), runner.model.disable_adapter():
+                        ref_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
+                        ref_lp = F.log_softmax(ref_logits, dim=-1)
+                        ref_p = ref_lp.exp()
+                else:
+                    ref_lp, ref_p = None, None
+
+                mid_state["active"] = use_mid_lens
+                mid_state["hidden"] = None
+                stu_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
+                mid_state["active"] = False
+                mid_h_slice = None
+                if use_mid_lens and mid_state["hidden"] is not None:
+                    mid_h_slice = mid_state["hidden"][:, prompt_len - 1 : -1, :]
+                mid_state["hidden"] = None
+                stu_lp = F.log_softmax(stu_logits, dim=-1)
+
+                if is_crvc:
+                    eq_list = rule_equivalence_mask(
+                        runner.tok, full_ids[prompt_len:], task=rec.get("task", "text")
                     )
-                    print(
-                        f"  [{arm_name}] ep={ep} opt={opt_step}/{total_opt_steps} ({time.time()-t0:.1f}s) |"
-                        f"{extra} cf_ce={avg(stats['cf_ce']):.3f} "
-                        f"cf_kl={avg(stats['cf_kl']):.3f} anc_kl={avg(stats['anc_kl']):.3f} skip={skipped}",
-                        flush=True,
+                    eq_mask = torch.tensor(eq_list, device=runner.device, dtype=torch.float32)
+                    is_cf_rec = rec["kind"] in ("cf_en", "cf_zh")
+                    # Normal/degraded real anchors (OmniDocBench docs & VisCGEC Q3_degraded_normal)
+                    # act as pure forward-KL distribution locks; real Q1_faithful lines & counterfactuals
+                    # receive full CRVC conflict credit + hijack-rival margin suppression.
+                    is_kl_only_anchor = (not is_cf_rec) and (rec.get("quadrant") != "Q1_faithful")
+                    loss, info = compute_crvc_loss(
+                        stu_lp,
+                        ref_lp,
+                        ref_p,
+                        tgt,
+                        eq_mask,
+                        is_cf=is_cf_rec,
+                        is_degraded=bool(rec.get("degrade", False)),
+                        kl_only=is_kl_only_anchor,
+                        focus_weight=focus_weight,
+                        kl_weight=eff_cf_kl,
+                        anchor_kl_weight=eff_anc_kl,
+                        margin_weight=margin_weight,
+                        margin_beta=margin_beta,
+                        use_margin=use_crvc_margin,
+                        mid_hidden=mid_h_slice if use_mid_lens else None,
+                        norm_weight=lens_norm_w,
+                        norm_eps=lens_norm_eps,
+                        unembed_weight=lens_unembed_w,
+                        lens_weight=lens_weight if use_mid_lens else 0.0,
+                        lens_margin=lens_margin,
                     )
+                    if is_cf_rec:
+                        stats["cf_ce"].append(info["ce"])
+                        stats["cf_kl"].append(info["kl"])
+                    else:
+                        stats["anc_kl"].append(info["kl"])
+                    if not is_kl_only_anchor:
+                        stats["margin"].append(info["margin"])
+                        stats["cfrac"].append(info["conflict_frac"])
+                        if use_mid_lens and info["lens"] > 0.0:
+                            stats["lens"].append(info["lens"])
+                            stats["lens_m"].append(info["lens_m"])
+                else:
+                    ce_tok = F.nll_loss(stu_lp.reshape(-1, stu_lp.size(-1)), tgt.reshape(-1), reduction="none")
+                    kl_tok = (
+                        (ref_p * (ref_lp - stu_lp)).sum(dim=-1).reshape(-1)
+                        if use_kl
+                        else torch.zeros_like(ce_tok)
+                    )
+
+                    if rec["kind"] in ("cf_en", "cf_zh"):
+                        w_list = token_weight_mask(
+                            runner.tok, full_ids[prompt_len:], rec.get("focus_words", []), focus_weight=focus_weight
+                        )
+                        w = torch.tensor(w_list, device=runner.device, dtype=torch.float32)
+                        is_focus = w > 1.01
+                        non_focus = (~is_focus).float()
+                        ce_loss = (ce_tok * w).sum() / w.sum().clamp_min(1.0)
+                        kl_loss = (kl_tok * non_focus).sum() / non_focus.sum().clamp_min(1.0)
+                        loss = ce_loss + eff_cf_kl * kl_loss
+                        if is_focus.any():
+                            stats["focus_ce"].append(float(ce_tok[is_focus].mean().detach()))
+                        stats["cf_ce"].append(float(ce_loss.detach()))
+                        stats["cf_kl"].append(float(kl_loss.detach()))
+                    else:
+                        loss = 0.25 * ce_tok.mean() + eff_anc_kl * kl_tok.mean()
+                        stats["anc_kl"].append(float(kl_tok.mean().detach()))
+
+                (loss / grad_accum).backward()
+                mid_h_slice = None
+                step += 1
+                if step % grad_accum == 0:
+                    torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
+                    optimizer.step()
+                    scheduler.step()
+                    optimizer.zero_grad()
+                    opt_step += 1
+                    if opt_step % 30 == 0 or opt_step == 1:
+                        avg = lambda xs: sum(xs[-60:]) / max(len(xs[-60:]), 1)
+                        extra = (
+                            f" margin={avg(stats['margin']):.3f} cfrac={avg(stats['cfrac']):.3f}"
+                            + (f" lens={avg(stats['lens']):.3f}(M={avg(stats['lens_m']):+.2f})" if use_mid_lens else "")
+                            if is_crvc
+                            else f" focus_ce={avg(stats['focus_ce']):.3f}"
+                        )
+                        print(
+                            f"  [{arm_name}] ep={ep} opt={opt_step}/{total_opt_steps} ({time.time()-t0:.1f}s) |"
+                            f"{extra} cf_ce={avg(stats['cf_ce']):.3f} "
+                            f"cf_kl={avg(stats['cf_kl']):.3f} anc_kl={avg(stats['anc_kl']):.3f} skip={skipped}",
+                            flush=True,
+                        )
+    finally:
+        if lens_hook is not None:
+            lens_hook.remove()
 
     if step % grad_accum != 0:
         torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
@@ -1912,7 +2028,7 @@ def main() -> None:
     ap.add_argument(
         "--arms",
         default="baseline,hard_targeted,hard_full",
-        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_circuit,crvc_circuit_mid,crvc_full,crvc_no_margin",
+        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_circuit,crvc_circuit_mid,crvc_lens,crvc_lens_mid,crvc_full,crvc_no_margin",
     )
     ap.add_argument("--target-layers", default="", help="Optional explicit comma-separated layer indices for hard_targeted")
     ap.add_argument("--eval-mode", default="pilot", choices=["pilot", "full"])
@@ -1930,6 +2046,8 @@ def main() -> None:
     ap.add_argument("--anchor-kl-weight", type=float, default=0.35)
     ap.add_argument("--margin-weight", type=float, default=0.5)
     ap.add_argument("--margin-beta", type=float, default=0.5)
+    ap.add_argument("--lens-weight", type=float, default=0.5)
+    ap.add_argument("--lens-margin", type=float, default=1.5)
     ap.add_argument("--grad-accum", type=int, default=8)
     ap.add_argument("--font-dir", default="", help="Optional extra directory to scan for TTF/OTF/TTC fonts")
     ap.add_argument("--seed", type=int, default=20261228)
@@ -2015,6 +2133,8 @@ def main() -> None:
                 anchor_kl_weight=args.anchor_kl_weight,
                 margin_weight=args.margin_weight,
                 margin_beta=args.margin_beta,
+                lens_weight=args.lens_weight,
+                lens_margin=args.lens_margin,
                 grad_accum=args.grad_accum,
                 seed=args.seed,
             )

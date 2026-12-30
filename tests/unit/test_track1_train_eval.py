@@ -82,6 +82,10 @@ def test_resolve_arm_layers_across_architectures():
     assert p.resolve_arm_mlp_layers("crvc_circuit") == [13, 15, 17]
     assert p.resolve_arm_layers("crvc_circuit_mid") == [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     assert p.resolve_arm_mlp_layers("crvc_circuit_mid") == [13, 15, 17]
+    assert p.resolve_arm_layers("crvc_lens") == [12, 13, 14, 15, 16, 17]
+    assert p.resolve_arm_layers("crvc_lens_mid") == [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    assert p.resolve_arm_mlp_layers("crvc_lens_mid") == [13, 15, 17]
+    assert p.resolve_lens_layer_idx() == 13
     assert p.resolve_arm_mlp_layers("crvc_targeted") == []
     assert p.resolve_arm_layers("crvc_no_margin") == [12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_full") is None
@@ -184,6 +188,31 @@ def test_compute_crvc_loss_rewards_gt_and_suppresses_hijack_rival():
     loss_kl.backward()
     assert info_kl["ce"] == 0.0 and info_kl["margin"] == 0.0
     assert loss_kl.item() < 1e-6 and stu_logits3.grad.abs().max().item() < 1e-6
+
+    # Mid-layer Logit-Lens conflict loss pushes mid_hidden away from rival (1) and toward gt (0) ONLY on active conflict token 0
+    mid_h = torch.tensor([[[0.0, 2.0, 0.0, 0.0], [0.0, 0.0, 2.0, 0.0]]], requires_grad=True)
+    norm_w = torch.ones(4)
+    unembed_w = torch.eye(4)
+    stu_logits4 = ref_logits.clone().detach().requires_grad_(True)
+    loss_ll, info_ll = m.compute_crvc_loss(
+        F.log_softmax(stu_logits4, dim=-1),
+        ref_lp,
+        ref_p,
+        tgt,
+        eq_mask,
+        is_cf=True,
+        mid_hidden=mid_h,
+        norm_weight=norm_w,
+        unembed_weight=unembed_w,
+        lens_weight=0.5,
+        lens_margin=1.5,
+    )
+    loss_ll.backward()
+    assert info_ll["lens"] > 0.0 and info_ll["lens_m"] > 0.0
+    # On conflict token 0, grad pushes dim 0 (gt) UP (negative grad) and dim 1 (rival) DOWN (positive grad)
+    assert mid_h.grad[0, 0, 0].item() < 0.0 and mid_h.grad[0, 0, 1].item() > 0.0
+    # On non-conflict token 1, mid_h receives strictly ZERO gradient (normal token preserved!)
+    assert mid_h.grad[0, 1].abs().max().item() == 0.0
 
 
 def test_e2e_layout_matching_and_markdown_assembly():
