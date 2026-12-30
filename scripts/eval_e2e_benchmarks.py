@@ -768,12 +768,28 @@ def main() -> None:
     summary_path = out_dir / "e2e_summary.json"
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
 
-    for arm_name, adapter_path in arms:
+    for arm_name, adapter_spec in arms:
         t0 = time.time()
-        print(f"\n================ E2E EVAL: {arm_name} (adapter={adapter_path or 'NONE'}) ================", flush=True)
+        adapter_path = adapter_spec
+        vcgate_tau = None
+        vcgate_override = None
+        if "@" in adapter_spec:
+            adapter_path, opt_str = adapter_spec.split("@", 1)
+            for kv in opt_str.split(":"):
+                if kv.startswith("tau="):
+                    vcgate_tau = float(kv.split("=", 1)[1])
+                elif kv.startswith("override="):
+                    vcgate_override = float(kv.split("=", 1)[1])
+        print(
+            f"\n================ E2E EVAL: {arm_name} (adapter={adapter_path or 'NONE'}, "
+            f"tau={vcgate_tau}, override={vcgate_override}) ================",
+            flush=True,
+        )
         runner = t1.VLMRunner(model_path, arch, device=args.device)
         if adapter_path:
-            runner.load_and_merge_adapter(Path(adapter_path))
+            runner.load_and_merge_adapter(
+                Path(adapter_path), vcgate_tau=vcgate_tau, vcgate_override=vcgate_override
+            )
 
         arm_dir = out_dir / arm_name
         arm_res: dict = {

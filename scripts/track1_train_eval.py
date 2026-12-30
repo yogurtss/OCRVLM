@@ -571,6 +571,7 @@ def render_block(
     wrap_width: int,
     rng: random.Random,
     degrade: bool,
+    heavy_blur: bool = False,
 ) -> Image.Image:
     font = ImageFont.truetype(font_path, font_size)
     lines = textwrap.wrap(text, width=wrap_width) if wrap_width > 0 else [text]
@@ -585,7 +586,18 @@ def render_block(
     draw = ImageDraw.Draw(img)
     for li, ln in enumerate(lines):
         draw.text((pad, pad + li * lh), ln, fill=(fg, fg, fg), font=font)
-    if degrade:
+    if heavy_blur:
+        # Heavy optical blur / low-res / JPEG to teach VC-Gate to keep language prior active (g -> 0)
+        img = img.filter(ImageFilter.GaussianBlur(radius=rng.uniform(1.5, 2.5)))
+        if rng.random() < 0.6:
+            sc = rng.uniform(0.55, 0.78)
+            img = img.resize((max(32, int(img.width * sc)), max(20, int(img.height * sc))), Image.Resampling.BILINEAR)
+            img = img.resize((max(w, 80), max(h, 36)), Image.Resampling.BICUBIC)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=rng.randint(35, 65))
+        buf.seek(0)
+        img = Image.open(buf).convert("RGB")
+    elif degrade:
         if rng.random() < 0.5:
             img = img.filter(ImageFilter.GaussianBlur(radius=rng.uniform(0.35, 0.75)))
         buf = io.BytesIO()
@@ -1081,7 +1093,7 @@ class VLMRunner:
 
     def resolve_arm_mlp_layers(self, arm_name: str) -> list[int]:
         """Return mechanism-selected late overwrite MLP layers (empty for attention-only arms)."""
-        if arm_name not in ("crvc_circuit", "crvc_circuit_mid", "crvc_lens", "crvc_lens_mid"):
+        if arm_name not in ("crvc_circuit", "crvc_circuit_mid", "crvc_lens", "crvc_lens_mid", "crvc_vcgate"):
             return []
         mlp_layers, _ = self.discover_mlp_layers()
         if not mlp_layers:
@@ -1161,7 +1173,7 @@ class VLMRunner:
                 return list(range(19, 28))
             n = len(all_layers)
             return all_layers[int(round(0.60 * n)) :]
-        if arm_name in ("crvc_circuit_mid", "crvc_lens_mid"):
+        if arm_name in ("crvc_circuit_mid", "crvc_lens_mid", "crvc_vcgate"):
             if self.arch == "paddle" and max(all_layers) == 17:
                 return [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
             if self.arch == "ovis":
@@ -1223,8 +1235,44 @@ class VLMRunner:
             self.oxr.llm = peft_model
         return chosen_layers, targets
 
-    def load_and_merge_adapter(self, adapter_dir: Path):
+    def load_and_merge_adapter(
+        self,
+        adapter_dir: Path,
+        vcgate_tau: float | None = None,
+        vcgate_override: float | None = None,
+    ):
         from peft import PeftModel
+
+        # Clean up any previous dynamic VC-Gate hooks if re-loading
+        prev_ctrl = getattr(self, "vc_gate", None)
+        if prev_ctrl is not None:
+            prev_ctrl.remove()
+            self.vc_gate = None
+
+        gate_ckpt = Path(adapter_dir) / "vc_gate.pt"
+        if gate_ckpt.exists():
+            from ocr_mech.interventions.vc_gate import VCGateController
+
+            wrapped = PeftModel.from_pretrained(self.model, str(adapter_dir), is_trainable=False).eval()
+            for p in wrapped.parameters():
+                p.requires_grad_(False)
+            self.model = wrapped
+            if self.arch == "oxr":
+                self.oxr.llm = wrapped
+            ctrl = VCGateController.from_pretrained(
+                Path(adapter_dir),
+                device=self.device,
+                tau=vcgate_tau,
+                hard_override=vcgate_override,
+            )
+            n_hooked = ctrl.attach(self.model)
+            self.vc_gate = ctrl
+            print(
+                f"[vc_gate] Loaded dynamic gated adapter ({n_hooked} LoRA modules, "
+                f"tau={ctrl.tau}, override={ctrl.hard_override}) <- {adapter_dir}",
+                flush=True,
+            )
+            return
 
         wrapped = PeftModel.from_pretrained(self.model, str(adapter_dir), is_trainable=False)
         merged = wrapped.merge_and_unload().eval().requires_grad_(False)
@@ -1539,6 +1587,55 @@ def compute_crvc_loss(
     return loss, info
 
 
+def compute_vcgate_loss(
+    gate_outputs: dict[str, dict[str, torch.Tensor | None]],
+    prompt_len: int,
+    alpha: torch.Tensor | None,
+    *,
+    is_kl_only: bool,
+    pos_weight: float = 1.5,
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Balanced token-level self-supervised gate calibration loss.
+
+    - On normal/blurry/structural KL-only anchors: drives gate -> 0.0 (exact frozen base).
+    - On conflict-bearing sequences: drives gate -> 1.0 on active sharp-conflict tokens
+      (alpha > 0.30) and gate -> 0.0 on normal non-conflict tokens (alpha < 0.08).
+    """
+    losses = []
+    pos_means, neg_means = [], []
+    device = None
+    for st in gate_outputs.values():
+        z_full = st.get("logit")
+        if z_full is None:
+            continue
+        z = z_full[0, prompt_len - 1 : -1, 0].float()
+        g = torch.sigmoid(z)
+        device = z.device
+        if is_kl_only or alpha is None:
+            losses.append(F.binary_cross_entropy_with_logits(z, torch.zeros_like(z)))
+            neg_means.append(float(g.mean().detach()))
+        else:
+            pos_m = alpha > 0.30
+            neg_m = alpha < 0.08
+            st_loss = torch.zeros((), device=z.device, dtype=torch.float32)
+            if pos_m.any():
+                w_pos = alpha[pos_m]
+                p_bce = F.binary_cross_entropy_with_logits(z[pos_m], torch.ones_like(z[pos_m]), reduction="none")
+                st_loss = st_loss + pos_weight * (p_bce * w_pos).sum() / w_pos.sum().clamp_min(1.0)
+                pos_means.append(float(g[pos_m].mean().detach()))
+            if neg_m.any():
+                st_loss = st_loss + F.binary_cross_entropy_with_logits(z[neg_m], torch.zeros_like(z[neg_m]))
+                neg_means.append(float(g[neg_m].mean().detach()))
+            losses.append(st_loss)
+    if not losses:
+        return torch.zeros((), device=device or "cpu", dtype=torch.float32), {"g_pos": 0.0, "g_neg": 0.0}
+    total = sum(losses) / len(losses)
+    return total, {
+        "g_pos": sum(pos_means) / len(pos_means) if pos_means else -1.0,
+        "g_neg": sum(neg_means) / len(neg_means) if neg_means else -1.0,
+    }
+
+
 def train_arm(
     runner: VLMRunner,
     arm_name: str,
@@ -1555,6 +1652,8 @@ def train_arm(
     margin_beta: float = 0.5,
     lens_weight: float = 0.5,
     lens_margin: float = 1.5,
+    gate_weight: float = 0.5,
+    gate_bottleneck: int = 64,
     grad_accum: int = 8,
     seed: int = 20261228,
 ) -> dict:
@@ -1570,8 +1669,44 @@ def train_arm(
     is_crvc = arm_name.startswith("crvc_")
     use_crvc_margin = arm_name != "crvc_no_margin"
     use_mid_lens = arm_name in ("crvc_lens", "crvc_lens_mid") and lens_weight > 0.0
+    use_vcgate = arm_name == "crvc_vcgate"
     eff_cf_kl = kl_weight if use_kl else 0.0
     eff_anc_kl = anchor_kl_weight if use_kl else 0.0
+
+    # For VC-Gate: augment training pool with explicit heavy-blur normal EN/ZH sentences (g -> 0, kl_only)
+    active_records = list(train_records)
+    if use_vcgate:
+        blur_rng = random.Random(seed + 909)
+        oo_en = [r for r in train_records if r.get("kind") == "cf_en" and r.get("case") == "OO"]
+        oo_zh = [r for r in train_records if r.get("kind") == "cf_zh" and r.get("case") in ("O", "OO")]
+        blur_rng.shuffle(oo_en)
+        blur_rng.shuffle(oo_zh)
+        for src_r in oo_en[:60] + oo_zh[:30]:
+            active_records.append(
+                dict(
+                    kind="blur_normal",
+                    case="BLUR",
+                    gt=src_r["gt"],
+                    focus_words=[],
+                    task="text",
+                    font=src_r["font"],
+                    font_size=src_r["font_size"],
+                    wrap_width=src_r["wrap_width"],
+                    degrade=True,
+                )
+            )
+
+    vc_ctrl = None
+    if use_vcgate:
+        from ocr_mech.interventions.vc_gate import VCGateController, resolve_vcgate_stages
+
+        all_attn_layers, _ = runner.discover_attn_layers()
+        stages = resolve_vcgate_stages(runner.arch, all_attn_layers)
+        hidden_size = int(runner.model.get_output_embeddings().weight.shape[1])
+        vc_ctrl = VCGateController(hidden_size=hidden_size, stages=stages, bottleneck=gate_bottleneck).to(runner.device)
+        vc_ctrl.train()
+        n_hooked = vc_ctrl.attach(runner.model)
+        print(f"[{arm_name}] Attached VCGateController: stages={[s['name'] for s in stages]} hooked_lora={n_hooked}", flush=True)
 
     lens_layer_idx = None
     lens_hook = None
@@ -1590,20 +1725,24 @@ def train_arm(
 
         lens_hook = layer_mod.register_forward_hook(_capture_mid)
 
-    trainable = sum(p.numel() for p in runner.model.parameters() if p.requires_grad)
-    total = sum(p.numel() for p in runner.model.parameters())
+    trainable_params = [p for p in runner.model.parameters() if p.requires_grad]
+    gate_params = list(vc_ctrl.parameters()) if vc_ctrl is not None else []
+    trainable = sum(p.numel() for p in trainable_params) + sum(p.numel() for p in gate_params)
+    total = sum(p.numel() for p in runner.model.parameters()) + sum(p.numel() for p in gate_params)
     print(
         f"\n[{arm_name}] arch={runner.arch} attn_layers={chosen_layers} mlp_layers={mlp_subset} "
-        f"lens_layer={lens_layer_idx} targets={len(targets)} | "
+        f"lens_layer={lens_layer_idx} vcgate={use_vcgate} targets={len(targets)} | "
         f"trainable={trainable:,}/{total:,} ({100.0 * trainable / total:.3f}%) | "
-        f"records={len(train_records)} x {epochs}ep | kl={use_kl}",
+        f"records={len(active_records)} x {epochs}ep | kl={use_kl}",
         flush=True,
     )
 
-    optimizer = torch.optim.AdamW(
-        [p for p in runner.model.parameters() if p.requires_grad], lr=lr, weight_decay=0.01
-    )
-    total_opt_steps = max(1, (len(train_records) * epochs + grad_accum - 1) // grad_accum)
+    param_groups = [{"params": trainable_params, "lr": lr, "weight_decay": 0.01}]
+    if gate_params:
+        # Gate MLP is tiny and trains smoothly with slightly higher LR
+        param_groups.append({"params": gate_params, "lr": lr * 2.5, "weight_decay": 0.01})
+    optimizer = torch.optim.AdamW(param_groups)
+    total_opt_steps = max(1, (len(active_records) * epochs + grad_accum - 1) // grad_accum)
     scheduler = get_cosine_schedule_with_warmup(
         optimizer, num_warmup_steps=max(5, int(total_opt_steps * 0.08)), num_training_steps=total_opt_steps
     )
@@ -1611,16 +1750,26 @@ def train_arm(
     runner.model.train()
     optimizer.zero_grad()
     step, opt_step, skipped = 0, 0, 0
-    stats = {"focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": [], "margin": [], "lens": [], "lens_m": [], "cfrac": []}
+    stats = {
+        "focus_ce": [], "cf_ce": [], "cf_kl": [], "anc_kl": [],
+        "margin": [], "lens": [], "lens_m": [], "cfrac": [],
+        "g_pos": [], "g_neg": [], "g_blur": [],
+    }
 
     try:
         for ep in range(1, epochs + 1):
-            order = list(train_records)
+            order = list(active_records)
             rng.shuffle(order)
             for rec in order:
-                if rec["kind"] in ("cf_en", "cf_zh"):
+                if rec["kind"] in ("cf_en", "cf_zh", "blur_normal"):
                     img = render_block(
-                        rec["gt"], rec["font"], rec["font_size"], rec["wrap_width"], rng, rec["degrade"]
+                        rec["gt"],
+                        rec["font"],
+                        rec["font_size"],
+                        rec["wrap_width"],
+                        rng,
+                        rec["degrade"],
+                        heavy_blur=(rec["kind"] == "blur_normal"),
                     )
                 else:
                     with Image.open(rec["image_path"]) as im:
@@ -1650,6 +1799,9 @@ def train_arm(
                 if use_kl:
                     mid_state["active"] = False
                     mid_state["hidden"] = None
+                    if vc_ctrl is not None:
+                        vc_ctrl.enabled = False
+                        vc_ctrl.clear_state()
                     with torch.no_grad(), runner.model.disable_adapter():
                         ref_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
                         ref_lp = F.log_softmax(ref_logits, dim=-1)
@@ -1659,6 +1811,9 @@ def train_arm(
 
                 mid_state["active"] = use_mid_lens
                 mid_state["hidden"] = None
+                if vc_ctrl is not None:
+                    vc_ctrl.enabled = True
+                    vc_ctrl.clear_state()
                 stu_logits = runner.model(**fwd_kwargs, use_cache=False).logits[:, prompt_len - 1 : -1, :].float()
                 mid_state["active"] = False
                 mid_h_slice = None
@@ -1673,10 +1828,13 @@ def train_arm(
                     )
                     eq_mask = torch.tensor(eq_list, device=runner.device, dtype=torch.float32)
                     is_cf_rec = rec["kind"] in ("cf_en", "cf_zh")
-                    # Normal/degraded real anchors (OmniDocBench docs & VisCGEC Q3_degraded_normal)
-                    # act as pure forward-KL distribution locks; real Q1_faithful lines & counterfactuals
-                    # receive full CRVC conflict credit + hijack-rival margin suppression.
-                    is_kl_only_anchor = (not is_cf_rec) and (rec.get("quadrant") != "Q1_faithful")
+                    is_blur_rec = rec["kind"] == "blur_normal"
+                    # Normal/degraded real anchors & heavy-blur normal text act as pure forward-KL locks
+                    # (and target g -> 0 under VC-Gate); sharp conflict records receive full CRVC credit.
+                    is_kl_only_anchor = is_blur_rec or ((not is_cf_rec) and (rec.get("quadrant") != "Q1_faithful"))
+                    eff_focus = max(focus_weight, 12.0) if (use_vcgate and is_cf_rec) else focus_weight
+                    eff_margin = max(margin_weight, 0.8) if (use_vcgate and is_cf_rec) else margin_weight
+                    eff_kl = min(eff_cf_kl, 0.2) if (use_vcgate and is_cf_rec) else eff_cf_kl
                     loss, info = compute_crvc_loss(
                         stu_lp,
                         ref_lp,
@@ -1686,10 +1844,10 @@ def train_arm(
                         is_cf=is_cf_rec,
                         is_degraded=bool(rec.get("degrade", False)),
                         kl_only=is_kl_only_anchor,
-                        focus_weight=focus_weight,
-                        kl_weight=eff_cf_kl,
+                        focus_weight=eff_focus,
+                        kl_weight=eff_kl,
                         anchor_kl_weight=eff_anc_kl,
-                        margin_weight=margin_weight,
+                        margin_weight=eff_margin,
                         margin_beta=margin_beta,
                         use_margin=use_crvc_margin,
                         mid_hidden=mid_h_slice if use_mid_lens else None,
@@ -1699,6 +1857,36 @@ def train_arm(
                         lens_weight=lens_weight if use_mid_lens else 0.0,
                         lens_margin=lens_margin,
                     )
+                    if vc_ctrl is not None:
+                        alpha_tok = None
+                        if not is_kl_only_anchor:
+                            with torch.no_grad():
+                                ref_2d = ref_lp.reshape(-1, ref_lp.size(-1))
+                                ref_p_2d = ref_p.reshape(-1, ref_p.size(-1))
+                                tgt_1d = tgt.reshape(-1)
+                                idx_t = torch.arange(tgt_1d.size(0), device=tgt_1d.device)
+                                ref_gt = ref_2d[idx_t, tgt_1d]
+                                ref_m = ref_2d.clone()
+                                ref_m[idx_t, tgt_1d] = -1e9
+                                ref_riv, _ = ref_m.max(dim=-1)
+                                conf = torch.sigmoid((ref_riv - ref_gt) + 1.0)
+                                ent = -(ref_p_2d * ref_2d.clamp_min(-50.0)).sum(dim=-1)
+                                sharp = (1.0 - ent / 4.0).clamp(0.25, 1.0)
+                                alpha_tok = (eq_mask * sharp * conf).clamp(0.0, 1.0)
+                        g_loss, g_info = compute_vcgate_loss(
+                            vc_ctrl.get_gate_outputs(),
+                            prompt_len=prompt_len,
+                            alpha=alpha_tok,
+                            is_kl_only=is_kl_only_anchor,
+                        )
+                        loss = loss + gate_weight * g_loss
+                        if g_info["g_pos"] >= 0.0:
+                            stats["g_pos"].append(g_info["g_pos"])
+                        if g_info["g_neg"] >= 0.0:
+                            if is_blur_rec:
+                                stats["g_blur"].append(g_info["g_neg"])
+                            else:
+                                stats["g_neg"].append(g_info["g_neg"])
                     if is_cf_rec:
                         stats["cf_ce"].append(info["ce"])
                         stats["cf_kl"].append(info["kl"])
@@ -1738,9 +1926,11 @@ def train_arm(
 
                 (loss / grad_accum).backward()
                 mid_h_slice = None
+                if vc_ctrl is not None:
+                    vc_ctrl.clear_state()
                 step += 1
                 if step % grad_accum == 0:
-                    torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
+                    torch.nn.utils.clip_grad_norm_(trainable_params + gate_params, 1.0)
                     optimizer.step()
                     scheduler.step()
                     optimizer.zero_grad()
@@ -1750,6 +1940,7 @@ def train_arm(
                         extra = (
                             f" margin={avg(stats['margin']):.3f} cfrac={avg(stats['cfrac']):.3f}"
                             + (f" lens={avg(stats['lens']):.3f}(M={avg(stats['lens_m']):+.2f})" if use_mid_lens else "")
+                            + (f" g_pos={avg(stats['g_pos']):.2f} g_neg={avg(stats['g_neg']):.2f} g_blur={avg(stats['g_blur']):.2f}" if use_vcgate else "")
                             if is_crvc
                             else f" focus_ce={avg(stats['focus_ce']):.3f}"
                         )
@@ -1764,17 +1955,24 @@ def train_arm(
             lens_hook.remove()
 
     if step % grad_accum != 0:
-        torch.nn.utils.clip_grad_norm_(runner.model.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_(trainable_params + gate_params, 1.0)
         optimizer.step()
         optimizer.zero_grad()
 
     adapter_dir = out_dir / arm_name / "adapter"
     adapter_dir.mkdir(parents=True, exist_ok=True)
     runner.model.save_pretrained(adapter_dir)
+    if vc_ctrl is not None:
+        vc_ctrl.save_pretrained(adapter_dir)
+        vc_ctrl.eval().requires_grad_(False)
+        runner.vc_gate = vc_ctrl
     train_sec = round(time.time() - t0, 1)
     print(f"[{arm_name}] Training done in {train_sec}s (skipped={skipped}) -> {adapter_dir}", flush=True)
 
-    runner.merge_and_unload()
+    if vc_ctrl is None:
+        runner.merge_and_unload()
+    else:
+        runner.model.eval().requires_grad_(False)
     del optimizer, scheduler
     gc.collect()
     torch.cuda.empty_cache()
@@ -2028,7 +2226,7 @@ def main() -> None:
     ap.add_argument(
         "--arms",
         default="baseline,hard_targeted,hard_full",
-        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_circuit,crvc_circuit_mid,crvc_lens,crvc_lens_mid,crvc_full,crvc_no_margin",
+        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_circuit,crvc_circuit_mid,crvc_lens,crvc_lens_mid,crvc_vcgate,crvc_full,crvc_no_margin",
     )
     ap.add_argument("--target-layers", default="", help="Optional explicit comma-separated layer indices for hard_targeted")
     ap.add_argument("--eval-mode", default="pilot", choices=["pilot", "full"])
@@ -2048,6 +2246,8 @@ def main() -> None:
     ap.add_argument("--margin-beta", type=float, default=0.5)
     ap.add_argument("--lens-weight", type=float, default=0.5)
     ap.add_argument("--lens-margin", type=float, default=1.5)
+    ap.add_argument("--gate-weight", type=float, default=0.5)
+    ap.add_argument("--gate-bottleneck", type=int, default=64)
     ap.add_argument("--grad-accum", type=int, default=8)
     ap.add_argument("--font-dir", default="", help="Optional extra directory to scan for TTF/OTF/TTC fonts")
     ap.add_argument("--seed", type=int, default=20261228)
@@ -2135,6 +2335,8 @@ def main() -> None:
                 margin_beta=args.margin_beta,
                 lens_weight=args.lens_weight,
                 lens_margin=args.lens_margin,
+                gate_weight=args.gate_weight,
+                gate_bottleneck=args.gate_bottleneck,
                 grad_accum=args.grad_accum,
                 seed=args.seed,
             )
