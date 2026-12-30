@@ -73,6 +73,7 @@ def test_resolve_arm_layers_across_architectures():
     p = make_stub("paddle", list(range(18)))
     assert p.resolve_arm_layers("hard_targeted") == [12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_targeted") == [12, 13, 14, 15, 16]
+    assert p.resolve_arm_layers("crvc_midlate") == [8, 9, 10, 11, 12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_no_margin") == [12, 13, 14, 15, 16]
     assert p.resolve_arm_layers("crvc_full") is None
     assert p.resolve_arm_layers("hard_early") == [0, 1, 2, 3, 4]
@@ -83,11 +84,13 @@ def test_resolve_arm_layers_across_architectures():
     # OvisOCR3 (6 full-attention layers)
     o = make_stub("ovis", [3, 7, 11, 15, 19, 23])
     assert o.resolve_arm_layers("hard_targeted") == [15, 19, 23]
+    assert o.resolve_arm_layers("crvc_midlate") == [11, 15, 19, 23]
     assert o.resolve_arm_layers("hard_early") == [3, 7, 11]
 
     # OXR-1.0 (28 layers)
     x = make_stub("oxr", list(range(28)))
     assert x.resolve_arm_layers("hard_targeted") == [19, 20, 21, 22, 23, 24, 25, 26]
+    assert x.resolve_arm_layers("crvc_midlate") == list(range(13, 27))
     assert x.resolve_arm_layers("hard_early") == [0, 1, 2, 3, 4, 5, 6, 7]
 
 

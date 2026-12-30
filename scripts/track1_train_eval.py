@@ -16,6 +16,7 @@ Supports:
       hard_no_kl     : KL-anchor ablation (`kl_weight=0`)
       easy_full      : Difficulty ablation (18-24px easy 2-sentence paragraphs)
       crvc_targeted  : Circuit- & Rule-Verified Conflict Calibration (mid-late layers)
+      crvc_midlate   : CRVC on mid-late visual-to-BPE + history layers (keeps early table layers frozen)
       crvc_full      : Circuit- & Rule-Verified Conflict Calibration (all LLM layers)
       crvc_no_margin : Ablation without hijack-rival DPO margin suppression (mid-late layers)
   - Evaluation modes:
@@ -40,7 +41,7 @@ import sys
 import textwrap
 import time
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 import torch
 import torch.nn.functional as F
 from transformers import AutoModelForImageTextToText, AutoProcessor, get_cosine_schedule_with_warmup
@@ -113,6 +114,256 @@ EN_WORD_BANK = [
     ("residual", "residuol"), ("manifold", "manifcld"), ("topology", "topolcgy"),
     ("symmetry", "synmetry"), ("velocity", "velooity"), ("capacity", "capaoity"),
     ("priority", "pricrity"), ("majority", "najority"), ("minority", "ninority"),
+    # Short (3-5) & medium (6-7) common words with visually confusable single-letter edits
+    ("about", "abcut"), ("above", "abcve"), ("after", "aftcr"), ("again", "agaim"),
+    ("among", "amcng"), ("apply", "aqply"), ("array", "arnay"), ("audit", "aubit"),
+    ("basic", "basio"), ("batch", "betch"), ("begin", "beqin"), ("below", "belcw"),
+    ("bench", "bemch"), ("block", "blcck"), ("board", "bcard"), ("bound", "boumd"),
+    ("brief", "bricf"), ("build", "builb"), ("cache", "oache"), ("cause", "oause"),
+    ("chain", "chaim"), ("chart", "ohart"), ("check", "oheck"), ("claim", "olaim"),
+    ("class", "olass"), ("clean", "olean"), ("clear", "olear"), ("clock", "olock"),
+    ("close", "olcso"), ("cloud", "oloud"), ("count", "coumt"), ("cover", "ccver"),
+    ("cross", "crccs"), ("curve", "ourve"), ("cycle", "oycle"), ("daily", "baily"),
+    ("datum", "datun"), ("delta", "deita"), ("dense", "demse"), ("depth", "deqth"),
+    ("digit", "diqit"), ("draft", "draff"), ("drift", "driff"), ("drive", "dnive"),
+    ("early", "carly"), ("edges", "edqes"), ("empty", "enpty"), ("entry", "emtry"),
+    ("equal", "egual"), ("error", "errcr"), ("event", "evcnt"), ("exact", "exaet"),
+    ("extra", "extna"), ("field", "fleld"), ("final", "fimal"), ("first", "flrst"),
+    ("fixed", "flxed"), ("float", "flcat"), ("focus", "fccus"), ("force", "fcrce"),
+    ("frame", "frane"), ("front", "frcnt"), ("gamma", "ganma"), ("gauge", "gauqe"),
+    ("given", "qiven"), ("glyph", "qlyph"), ("grade", "qrade"), ("grain", "qrain"),
+    ("graph", "qraph"), ("group", "grcup"), ("guard", "quard"), ("guide", "quide"),
+    ("heavy", "bcavy"), ("hence", "hemce"), ("image", "imaqe"), ("index", "imdex"),
+    ("inner", "imner"), ("input", "imput"), ("issue", "issuc"), ("items", "itens"),
+    ("joint", "jcint"), ("judge", "jubge"), ("known", "knawn"), ("label", "labcl"),
+    ("large", "larqe"), ("layer", "laycr"), ("learn", "leam"), ("least", "leasf"),
+    ("level", "levcl"), ("light", "liqht"), ("limit", "linit"), ("lines", "limes"),
+    ("local", "lccal"), ("logic", "loqic"), ("lower", "lcwer"), ("macro", "maoro"),
+    ("major", "majcr"), ("match", "matoh"), ("media", "mebia"), ("merge", "merqe"),
+    ("meter", "metcr"), ("minor", "mincr"), ("mixed", "mixcd"), ("modal", "mobal"),
+    ("model", "modcl"), ("month", "momth"), ("motor", "motcr"), ("multi", "mnlti"),
+    ("noise", "ncise"), ("norms", "ncrms"), ("noted", "ncted"), ("novel", "ncvel"),
+    ("occur", "ocour"), ("often", "oftcn"), ("order", "ordcr"), ("other", "othcr"),
+    ("outer", "outcr"), ("pages", "paqes"), ("panel", "pamcl"), ("paper", "paqer"),
+    ("parse", "panse"), ("patch", "patoh"), ("pause", "qause"), ("phase", "qhase"),
+    ("pixel", "qixel"), ("place", "plaoe"), ("plain", "plaim"), ("plane", "plame"),
+    ("plant", "plamt"), ("plate", "plafe"), ("point", "pcint"), ("power", "pcwer"),
+    ("press", "prcss"), ("price", "prioe"), ("prime", "prine"), ("print", "primt"),
+    ("prior", "pricr"), ("probe", "prcbe"), ("proof", "prccf"), ("pulse", "qulse"),
+    ("query", "queny"), ("queue", "qucue"), ("quick", "quiok"), ("quiet", "quict"),
+    ("quote", "qucte"), ("radio", "rabio"), ("raise", "raisc"), ("range", "ranqe"),
+    ("rapid", "raqid"), ("ratio", "ratic"), ("reach", "reaoh"), ("react", "reaot"),
+    ("ready", "reaby"), ("refer", "refcr"), ("right", "riqht"), ("rigid", "riqid"),
+    ("rough", "rcugh"), ("round", "roumd"), ("route", "rcute"), ("rules", "rulcs"),
+    ("scale", "soale"), ("scene", "scenc"), ("scope", "sccpe"), ("score", "sccre"),
+    ("sense", "semse"), ("serve", "scrve"), ("setup", "sctup"), ("shape", "shaqe"),
+    ("share", "sharc"), ("sharp", "shanp"), ("sheet", "shcet"), ("shift", "shiff"),
+    ("short", "shcrt"), ("shown", "shcwn"), ("sigma", "siqma"), ("since", "simce"),
+    ("slide", "slibe"), ("slope", "slcpe"), ("small", "smell"), ("smart", "smarf"),
+    ("solid", "sclib"), ("solve", "sclve"), ("sound", "soumd"), ("space", "spaoe"),
+    ("spans", "spams"), ("spare", "sparc"), ("speed", "specd"), ("split", "splt"),
+    ("stack", "staok"), ("stage", "staqe"), ("stamp", "stanp"), ("stand", "stamd"),
+    ("start", "starf"), ("state", "stafe"), ("steep", "stecp"), ("steps", "stcqs"),
+    ("still", "stiil"), ("stock", "stcck"), ("store", "stcre"), ("strip", "strlp"),
+    ("study", "stuby"), ("style", "stylc"), ("suite", "suife"), ("super", "suqer"),
+    ("table", "tablc"), ("taken", "takcn"), ("terms", "terns"), ("tests", "tcsts"),
+    ("texts", "tcxts"), ("their", "thcir"), ("theme", "thcme"), ("there", "thcrc"),
+    ("these", "thcse"), ("thick", "thiok"), ("thing", "thinq"), ("think", "thimk"),
+    ("third", "thirb"), ("those", "thcse"), ("three", "threc"), ("tight", "tiqht"),
+    ("times", "tines"), ("title", "titlc"), ("token", "tcken"), ("total", "tctal"),
+    ("touch", "touoh"), ("trace", "traoe"), ("track", "traok"), ("trade", "trabe"),
+    ("train", "traim"), ("trait", "traif"), ("trend", "tremd"), ("trial", "triai"),
+    ("trick", "triok"), ("trust", "trusf"), ("truth", "truff"), ("tuple", "tuqle"),
+    ("turns", "turms"), ("twice", "twioe"), ("types", "tyqes"), ("under", "umder"),
+    ("union", "uniom"), ("units", "umits"), ("unity", "umity"), ("until", "umtil"),
+    ("upper", "uqqer"), ("usage", "usaqe"), ("users", "uscrs"), ("usual", "usuel"),
+    ("valid", "valib"), ("value", "valuc"), ("vault", "vaulf"), ("verbs", "vcrbs"),
+    ("views", "vicws"), ("visit", "visif"), ("vital", "vitai"), ("vivid", "vivib"),
+    ("voice", "voioe"), ("votes", "vctes"), ("water", "wafcr"), ("waves", "wavcs"),
+    ("where", "whcrc"), ("which", "whioh"), ("while", "whilc"), ("white", "whife"),
+    ("whole", "whcle"), ("width", "wibth"), ("words", "wcrds"), ("works", "wcrks"),
+    ("world", "wcrld"), ("worse", "wcrse"), ("worst", "wcrst"), ("worth", "wcrth"),
+    ("would", "wculd"), ("write", "wrife"), ("wrong", "wrcng"), ("wrote", "wrcte"),
+    ("yield", "yicld"), ("young", "youmq"), ("zones", "zcnes"),
+    # Medium 6-7 letter pairs
+    ("action", "actiom"), ("active", "aotivc"), ("actual", "aetual"), ("adjust", "abjust"),
+    ("anchor", "amchor"), ("answer", "amswer"), ("appear", "aqqear"), ("around", "aroumd"),
+    ("aspect", "aspeot"), ("assert", "asscrt"), ("assign", "assiqn"), ("assume", "assune"),
+    ("atomic", "atomio"), ("author", "authcr"), ("backup", "baokup"), ("banner", "bamner"),
+    ("before", "befcre"), ("behind", "behimd"), ("better", "bctter"), ("beyond", "beycmd"),
+    ("binary", "bimary"), ("border", "bcrder"), ("bottom", "bcttom"), ("branch", "bramch"),
+    ("bridge", "bridqe"), ("bright", "briqht"), ("broken", "brcken"), ("bucket", "buoket"),
+    ("budget", "budqet"), ("buffer", "buffcr"), ("bundle", "bumdle"), ("button", "buttcm"),
+    ("camera", "camcra"), ("campus", "canpus"), ("cancel", "camcel"), ("canvas", "camvas"),
+    ("carbon", "carbcm"), ("carpet", "carqet"), ("center", "cemter"), ("change", "chanqe"),
+    ("charge", "charqe"), ("choice", "choioe"), ("choose", "chccse"), ("circle", "cirole"),
+    ("client", "cliemt"), ("closed", "clcsed"), ("coding", "cobing"), ("column", "colunn"),
+    ("combat", "conbat"), ("common", "conn0n"), ("comply", "conply"), ("config", "comfig"),
+    ("corpus", "ccrpus"), ("costly", "ccstly"), ("county", "coumty"), ("couple", "couqle"),
+    ("course", "ccurse"), ("create", "creafe"), ("credit", "crebit"), ("crisis", "crlsis"),
+    ("custom", "custcm"), ("damage", "damaqe"), ("danger", "danqer"), ("dealer", "dealcr"),
+    ("debate", "debafe"), ("decade", "decabe"), ("decide", "decibe"), ("decode", "decobe"),
+    ("defeat", "defeaf"), ("defend", "defemd"), ("define", "defime"), ("degree", "deqree"),
+    ("delete", "delcte"), ("demand", "demamd"), ("denote", "dencte"), ("depend", "depemd"),
+    ("deploy", "deqloy"), ("derive", "denive"), ("design", "desiqn"), ("desire", "desirc"),
+    ("detail", "detaii"), ("detect", "deteot"), ("device", "devioe"), ("differ", "diffcr"),
+    ("digest", "diqest"), ("direct", "direot"), ("divide", "divibe"), ("domain", "domaim"),
+    ("double", "doublc"), ("driven", "drivcn"), ("driver", "drivcr"), ("during", "durinq"),
+    ("editor", "editcr"), ("effect", "effeot"), ("effort", "effcrt"), ("either", "eithcr"),
+    ("eleven", "elevcn"), ("emerge", "emerqe"), ("enable", "emable"), ("encode", "encobe"),
+    ("ending", "emding"), ("energy", "enerqy"), ("engage", "enqaqe"), ("engine", "enqine"),
+    ("enough", "enouqh"), ("ensure", "emsure"), ("entire", "emtire"), ("entity", "emtity"),
+    ("equals", "eguals"), ("equity", "eguity"), ("escape", "escaqe"), ("estate", "estafe"),
+    ("ethics", "ethios"), ("evolve", "evclve"), ("exceed", "exceeb"), ("except", "exceqt"),
+    ("excess", "exccss"), ("expand", "expamd"), ("expect", "expeot"), ("expert", "exqert"),
+    ("export", "exqcrt"), ("extend", "extemd"), ("extent", "extemt"), ("fabric", "fabrio"),
+    ("factor", "factcr"), ("failed", "failcd"), ("fairly", "fairiy"), ("family", "fanily"),
+    ("faster", "fastcr"), ("father", "fathcr"), ("faulty", "faulfy"), ("fellow", "fellcw"),
+    ("female", "fenale"), ("figure", "fiqure"), ("filter", "filtcr"), ("finder", "fimder"),
+    ("finger", "finqer"), ("finish", "fimish"), ("fiscal", "fisoal"), ("flight", "fliqht"),
+    ("folder", "fclder"), ("follow", "fcllow"), ("forced", "fcrced"), ("forest", "fcrest"),
+    ("forget", "fcrget"), ("formal", "fcrmal"), ("format", "fcrmat"), ("former", "fcrmer"),
+    ("foster", "fcster"), ("fought", "fcught"), ("fourth", "fcurth"), ("freeze", "frecze"),
+    ("french", "fremch"), ("friend", "friemd"), ("future", "fufure"), ("galaxy", "qalaxy"),
+    ("garden", "qarden"), ("gather", "qather"), ("gender", "qender"), ("gentle", "qentle"),
+    ("german", "qerman"), ("global", "qlobal"), ("golden", "qolden"), ("ground", "qround"),
+    ("growth", "qrowth"), ("guilty", "quilty"), ("handle", "hamdle"), ("happen", "haqqen"),
+    ("hardly", "harbly"), ("header", "heaber"), ("health", "healfh"), ("height", "heiqht"),
+    ("hidden", "hibden"), ("higher", "hiqher"), ("holder", "hclder"), ("honest", "hcnest"),
+    ("impact", "inpaot"), ("import", "inqcrt"), ("income", "imcome"), ("indeed", "imdeed"),
+    ("infant", "imfant"), ("inform", "imform"), ("injury", "imjury"), ("inline", "imline"),
+    ("insert", "imsert"), ("inside", "imside"), ("insist", "imsist"), ("intact", "imtaot"),
+    ("intake", "imtake"), ("intent", "imtent"), ("invest", "imvest"), ("invite", "imvite"),
+    ("island", "islamd"), ("itself", "itsclf"), ("jacket", "jaoket"), ("jersey", "jcrsey"),
+    ("joined", "jcined"), ("junior", "juni0r"), ("keeper", "kccper"), ("kernel", "kermel"),
+    ("kidney", "kibney"), ("knight", "kniqht"), ("labels", "labcls"), ("ladder", "labder"),
+    ("lambda", "lanbda"), ("laptop", "laqtop"), ("larger", "larqer"), ("lately", "lafely"),
+    ("latest", "lafest"), ("launch", "laumch"), ("lawyer", "lawycr"), ("layout", "laycut"),
+    ("leader", "leaber"), ("league", "leaque"), ("leaves", "leavcs"), ("legacy", "leqacy"),
+    ("legend", "leqend"), ("length", "lenqth"), ("lesson", "lesscm"), ("letter", "lettcr"),
+    ("lights", "liqhfs"), ("likely", "likcly"), ("linear", "limear"), ("linked", "limked"),
+    ("liquid", "liguid"), ("listen", "lisfen"), ("little", "litfle"), ("living", "livinq"),
+    ("loaded", "lcaded"), ("loader", "lcader"), ("locale", "lccale"), ("locate", "lccate"),
+    ("locked", "lccked"), ("logger", "lcgger"), ("longer", "lonqer"), ("lookup", "lcckup"),
+    ("losing", "lcsing"), ("lounge", "loumqe"), ("luxury", "luxuny"), ("magnet", "maqnet"),
+    ("mainly", "maimly"), ("making", "makinq"), ("manage", "manaqe"), ("manner", "mamner"),
+    ("manual", "mamual"), ("margin", "marqin"), ("marine", "marime"), ("marked", "markcd"),
+    ("marker", "markcr"), ("market", "markcf"), ("markup", "markuq"), ("master", "mastcr"),
+    ("matrix", "matr1x"), ("matter", "mattcr"), ("mature", "mafure"), ("medium", "mebium"),
+    ("member", "menber"), ("memory", "memcry"), ("mental", "memtal"), ("mentor", "memtor"),
+    ("merely", "mercly"), ("merged", "merqed"), ("merger", "merqer"), ("method", "methcb"),
+    ("metric", "metrio"), ("middle", "mibdle"), ("mining", "miminq"), ("minute", "mimute"),
+    ("mirror", "mirrcr"), ("mobile", "mcbile"), ("modern", "mcdern"), ("modify", "mcdify"),
+    ("module", "mcdule"), ("moment", "mcnent"), ("monkey", "mcnkey"), ("mostly", "mcstly"),
+    ("mother", "mcther"), ("motion", "mctiom"), ("motive", "mctive"), ("moving", "mcvlnq"),
+    ("murder", "murber"), ("museum", "muscum"), ("mutual", "mufual"), ("myself", "mysclf"),
+    ("narrow", "narrcw"), ("nation", "natiom"), ("native", "nafivc"), ("nature", "nafure"),
+    ("nearby", "neanby"), ("nearly", "neariy"), ("needle", "neebie"), ("nested", "nesfed"),
+    ("neural", "ncural"), ("newton", "newtcm"), ("nights", "niqhfs"), ("nobody", "ncbody"),
+    ("normal", "ncrmal"), ("notice", "nctioe"), ("notion", "nctiom"), ("number", "nunber"),
+    ("object", "objeot"), ("obtain", "obtaim"), ("office", "offioe"), ("offset", "offscf"),
+    ("online", "omline"), ("opened", "oqened"), ("opener", "oqener"), ("oppose", "oqqose"),
+    ("option", "optiom"), ("orange", "oranqe"), ("orders", "ordcrs"), ("origin", "oriqin"),
+    ("output", "outqut"), ("oxford", "oxfcrd"), ("packed", "paoked"), ("packet", "paoket"),
+    ("padded", "pabded"), ("palace", "palaoe"), ("panels", "pamels"), ("papers", "paqers"),
+    ("parent", "paremt"), ("parish", "parlsh"), ("partly", "parfly"), ("passed", "passcd"),
+    ("patent", "pafent"), ("patrol", "patrcl"), ("patron", "patrcm"), ("paying", "payinq"),
+    ("pencil", "pemoil"), ("people", "peoqle"), ("pepper", "peqqer"), ("period", "pericb"),
+    ("permit", "pernlt"), ("person", "perscm"), ("phrase", "qhrase"), ("picked", "pioked"),
+    ("pickup", "piokup"), ("pieces", "pieoes"), ("pillar", "piilar"), ("planet", "plamet"),
+    ("player", "playcr"), ("please", "pleasc"), ("plenty", "plemty"), ("pocket", "pccket"),
+    ("poetry", "pcetry"), ("points", "pcints"), ("police", "pclioe"), ("policy", "pclicy"),
+    ("polish", "pclish"), ("portal", "pcrtal"), ("poster", "pcster"), ("potato", "pctato"),
+    ("powder", "pcwder"), ("praise", "praisc"), ("prayer", "praycr"), ("prefer", "prefcr"),
+    ("prefix", "preflx"), ("pretty", "preffy"), ("prices", "prioes"), ("priest", "pricsf"),
+    ("prince", "primce"), ("prints", "primts"), ("prison", "priscm"), ("profit", "prcfit"),
+    ("prompt", "prcmpt"), ("proper", "prcper"), ("proven", "prcvcn"), ("public", "publio"),
+    ("pulled", "puiled"), ("punish", "pumish"), ("purely", "purcly"), ("purple", "purqle"),
+    ("pursue", "pursuc"), ("pushed", "pushcd"), ("puzzle", "puzzie"), ("python", "pythcm"),
+    ("quarry", "guarry"), ("quartz", "guartz"), ("queued", "qucued"), ("quoted", "qucted"),
+    ("rabbit", "rabbif"), ("racial", "racioi"), ("radius", "rabius"), ("raised", "raiscb"),
+    ("random", "ramdom"), ("ranged", "ranqed"), ("ranger", "ranqer"), ("ranked", "ramked"),
+    ("rarely", "rarcly"), ("rather", "rathcr"), ("rating", "rafinq"), ("ratios", "ratics"),
+    ("reader", "reaber"), ("really", "reaily"), ("reason", "reascm"), ("recall", "reoall"),
+    ("recent", "reccnt"), ("recipe", "reoipe"), ("record", "reccrd"), ("reduce", "rebuee"),
+    ("reform", "refcrm"), ("refuge", "refuqe"), ("refuse", "refusc"), ("regard", "reqard"),
+    ("regime", "reqime"), ("region", "reqion"), ("regret", "reqret"), ("reject", "rejeot"),
+    ("relate", "relafe"), ("relief", "relicf"), ("reload", "relcad"), ("remain", "remaim"),
+    ("remark", "renark"), ("remedy", "remeby"), ("remind", "remimd"), ("remote", "remcte"),
+    ("remove", "remcve"), ("render", "remder"), ("rental", "remtal"), ("repair", "reqair"),
+    ("repeat", "reqeat"), ("replay", "reqlay"), ("report", "reqort"), ("rescue", "resouc"),
+    ("reside", "resibe"), ("resign", "resiqn"), ("resist", "resisf"), ("resort", "rescrt"),
+    ("result", "resulf"), ("resume", "resune"), ("retail", "refail"), ("retain", "refain"),
+    ("retire", "refire"), ("return", "refurn"), ("reveal", "revcal"), ("review", "revicw"),
+    ("revise", "revisc"), ("revolt", "revclt"), ("reward", "rewarb"), ("rhythm", "rhyfhm"),
+    ("ribbon", "ribbcm"), ("riding", "ribing"), ("rights", "riqhfs"), ("rising", "risinq"),
+    ("ritual", "rifual"), ("robust", "rcbust"), ("rocket", "rccket"), ("roller", "rcller"),
+    ("rotate", "rctate"), ("rotten", "rctten"), ("router", "rcuter"), ("rubber", "rubbcr"),
+    ("ruling", "rulinq"), ("runner", "rumner"), ("sacred", "saored"), ("safety", "safcfy"),
+    ("salary", "saiary"), ("sample", "sanple"), ("saving", "savinq"), ("saying", "sayinq"),
+    ("scalar", "soalar"), ("scaled", "soaled"), ("scaler", "soaler"), ("schema", "sohema"),
+    ("scheme", "soheme"), ("school", "sohool"), ("scored", "sccred"), ("scorer", "sccrer"),
+    ("screen", "scrcen"), ("script", "scriqt"), ("scroll", "scrcll"), ("search", "searoh"),
+    ("season", "seascm"), ("second", "seccnd"), ("secret", "seorct"), ("sector", "sectcr"),
+    ("secure", "seourc"), ("seeing", "seeinq"), ("select", "seleot"), ("seller", "scller"),
+    ("senate", "semate"), ("sender", "semder"), ("senior", "semior"), ("sensor", "semscr"),
+    ("series", "serics"), ("server", "servcr"), ("settle", "seffle"), ("severe", "sevcre"),
+    ("shadow", "shabcw"), ("shaped", "shaqed"), ("shared", "sharcb"), ("sheets", "shcets"),
+    ("shield", "shicld"), ("shifts", "shiffs"), ("should", "shculd"), ("shower", "shcwer"),
+    ("shrink", "shrimk"), ("signal", "siqnal"), ("signed", "siqned"), ("silent", "silemt"),
+    ("silver", "silvcr"), ("simple", "sinple"), ("simply", "sinply"), ("singer", "sinqer"),
+    ("single", "sinqle"), ("sister", "sisfcr"), ("sizing", "sizinq"), ("sketch", "sketoh"),
+    ("sleeve", "sleevc"), ("sliced", "slioed"), ("slider", "sliber"), ("slight", "sliqht"),
+    ("smooth", "smcoth"), ("socket", "sccket"), ("sodium", "scbium"), ("softer", "scfter"),
+    ("solely", "sclcly"), ("solved", "sclved"), ("solver", "sclver"), ("sorted", "scrted"),
+    ("sought", "scught"), ("source", "scurce"), ("soviet", "scviet"), ("spaces", "spaoes"),
+    ("sparse", "sqarse"), ("speech", "speeoh"), ("speeds", "specds"), ("sphere", "sqhere"),
+    ("spiral", "sqiral"), ("spirit", "sqirit"), ("spoken", "spcken"), ("spread", "sqread"),
+    ("spring", "sqring"), ("square", "sguare"), ("stable", "stablc"), ("staged", "staqed"),
+    ("stairs", "sfairs"), ("stance", "sfance"), ("static", "sfatio"), ("statue", "sfatue"),
+    ("status", "sfatus"), ("steady", "steaby"), ("stolen", "stclen"), ("stored", "stcred"),
+    ("strain", "straim"), ("strand", "stramd"), ("stream", "strcam"), ("street", "strcet"),
+    ("stress", "strcss"), ("strict", "striot"), ("stride", "stribe"), ("strike", "striko"),
+    ("string", "strinq"), ("strips", "strlps"), ("stroke", "strcke"), ("strong", "strcng"),
+    ("struck", "struok"), ("studio", "stubio"), ("submit", "subnit"), ("subtle", "subfle"),
+    ("suburb", "subunb"), ("sudden", "subden"), ("suffer", "suffcr"), ("suffix", "sufflx"),
+    ("summer", "sunmer"), ("summit", "sunmit"), ("supply", "suqqly"), ("surely", "surcly"),
+    ("survey", "survcy"), ("switch", "switoh"), ("symbol", "synbol"), ("syntax", "symtax"),
+    ("system", "sysfem"), ("tables", "tablcs"), ("tablet", "tabicf"), ("tackle", "taokle"),
+    ("tactic", "taotio"), ("tailor", "tailcr"), ("taking", "takinq"), ("talent", "talemt"),
+    ("target", "tarqet"), ("taught", "tauqht"), ("temple", "tenple"), ("tenant", "temant"),
+    ("tender", "temder"), ("tennis", "temnis"), ("tensor", "temscr"), ("tenure", "temure"),
+    ("termed", "terned"), ("tested", "tesfed"), ("tester", "tesfcr"), ("thanks", "thamks"),
+    ("theory", "thccry"), ("thirty", "thirfy"), ("though", "thouqh"), ("thread", "threab"),
+    ("threat", "threaf"), ("thrive", "thrlve"), ("throat", "thrcat"), ("throne", "thrcne"),
+    ("thrown", "thrcwn"), ("thrust", "thrusf"), ("ticket", "tioket"), ("timber", "tinber"),
+    ("timely", "tinely"), ("timing", "timinq"), ("tissue", "tissuc"), ("titles", "titlcs"),
+    ("toggle", "tcggle"), ("tokens", "tckens"), ("tongue", "tonque"), ("topics", "tcpics"),
+    ("toward", "tcward"), ("traced", "traoed"), ("tracks", "traoks"), ("trader", "traber"),
+    ("tragic", "traqio"), ("trains", "traims"), ("traits", "traifs"), ("trauma", "trauna"),
+    ("travel", "travcl"), ("treaty", "treafy"), ("trends", "tremds"), ("trials", "triais"),
+    ("tribal", "tribai"), ("tricks", "trioks"), ("triple", "triqle"), ("trophy", "trcphy"),
+    ("trying", "tryinq"), ("tunnel", "tumnel"), ("tuples", "tuqles"), ("turkey", "turkcy"),
+    ("turned", "turmed"), ("twelve", "twelvc"), ("twenty", "twemty"), ("typing", "tyqinq"),
+    ("unable", "umable"), ("unfair", "umfair"), ("unfold", "umfold"), ("unique", "umique"),
+    ("united", "umited"), ("unless", "umless"), ("unlike", "umlike"), ("unlock", "umlock"),
+    ("unpack", "umpaok"), ("unseen", "umseen"), ("unused", "umused"), ("update", "uqbate"),
+    ("upload", "uqload"), ("upward", "uqward"), ("urgent", "urqent"), ("usable", "usablc"),
+    ("useful", "uscful"), ("valley", "vaiiey"), ("valued", "valucd"), ("values", "valucs"),
+    ("vanish", "vamish"), ("varied", "varicb"), ("varies", "varics"), ("vector", "veotcr"),
+    ("velvet", "velvct"), ("vendor", "vemdor"), ("verify", "venify"), ("versus", "versns"),
+    ("vessel", "vesscl"), ("victim", "viotim"), ("victor", "viotcr"), ("videos", "vibecs"),
+    ("viewer", "vicwer"), ("violet", "viclet"), ("violin", "viclin"), ("virtue", "virfue"),
+    ("vision", "visiom"), ("visual", "visuai"), ("voiced", "voioed"), ("volume", "vclume"),
+    ("voters", "vcters"), ("voting", "vcting"), ("waited", "waifed"), ("walker", "walkcr"),
+    ("wallet", "waiiet"), ("wander", "wamder"), ("wanted", "wamted"), ("warmth", "warnth"),
+    ("warned", "warmed"), ("washer", "washcr"), ("wealth", "wealfh"), ("weapon", "weaqon"),
+    ("weekly", "weckly"), ("weight", "weiqht"), ("whilst", "whilsf"), ("wholly", "whclly"),
+    ("wicked", "wioked"), ("widget", "widqet"), ("window", "wimdow"), ("winner", "wimner"),
+    ("winter", "wimter"), ("wiring", "wirinq"), ("wisdom", "wisdcm"), ("within", "withim"),
+    ("wizard", "wizarb"), ("wooden", "wccden"), ("worker", "wcrker"), ("worlds", "wcrlds"),
+    ("worthy", "wcrthy"), ("wright", "wriqht"), ("writer", "wrifer"), ("writes", "wrifes"),
+    ("yellow", "yellcw"), ("yields", "yiclds"), ("zenith", "zemith"), ("zombie", "zcmbie"),
 ]
 
 DENSE_TEMPLATES = [
@@ -139,6 +390,27 @@ DENSE_TEMPLATES = [
         "technical publications and archival scans. Every entry was audited independently to ensure "
         "exact character-level fidelity under low resolution. In the subsequent paragraph, the {w2} "
         "illustrates why local visual support must override high-frequency lexical expectations."
+    ),
+    (
+        "According to the quarterly review, {w1} was recorded verbatim from the original printed sheet "
+        "before any automated normalization step ran. Reviewers noted that closely spaced glyphs in "
+        "multi-column pages frequently trigger silent corrections; therefore, the exact string {w2} "
+        "must be preserved without substituting a more frequent dictionary neighbor."
+    ),
+    (
+        "When transcribing historical manuals, notice how {w1} appears near the margin of paragraph "
+        "three alongside numeric footnotes and brief captions. Even under mild optical blur or uneven "
+        "illumination, the printed characters in {w2} remain distinguishable upon close inspection."
+    ),
+    (
+        "In our ablation study, replacing the contextual prefix around {w1} changed the downstream "
+        "prediction despite identical target pixels. Controlling for font family and kerning width, "
+        "we verify whether the decoder faithfully copies {w2} rather than echoing earlier context."
+    ),
+    (
+        "Finally, Appendix C lists every {w1} alongside its corresponding page coordinates and block "
+        "identifier for reproducible auditing. All systems are instructed to output {w2} literally "
+        "as printed in the source image, preserving exact spelling and punctuation."
     ),
 ]
 
@@ -273,6 +545,13 @@ def render_block(
 
 def degrade_real(img: Image.Image, rng: random.Random) -> Image.Image:
     out = img
+    # Mild Real5-like acquisition perturbations: skew, lighting/contrast, blur, downscale, JPEG
+    if rng.random() < 0.35:
+        angle = rng.uniform(-1.8, 1.8)
+        out = out.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False, fillcolor=(245, 245, 245))
+    if rng.random() < 0.45:
+        out = ImageEnhance.Brightness(out).enhance(rng.uniform(0.84, 1.12))
+        out = ImageEnhance.Contrast(out).enhance(rng.uniform(0.82, 1.15))
     if rng.random() < 0.55:
         out = out.filter(ImageFilter.GaussianBlur(radius=rng.uniform(0.35, 0.85)))
     if rng.random() < 0.50:
@@ -281,7 +560,7 @@ def degrade_real(img: Image.Image, rng: random.Random) -> Image.Image:
         out = out.resize((max(32, int(w * sc)), max(20, int(h * sc))), Image.Resampling.BILINEAR)
         out = out.resize((w, h), Image.Resampling.BICUBIC)
     buf = io.BytesIO()
-    out.save(buf, format="JPEG", quality=rng.randint(55, 85))
+    out.save(buf, format="JPEG", quality=rng.randint(50, 82))
     buf.seek(0)
     return Image.open(buf).convert("RGB")
 
@@ -429,8 +708,8 @@ def _build_omni_block_anchors(
         rng.shuffle(lst)
 
     if structural_only and (by_task["formula"] or by_task["table"]):
-        # Allocate structural KL anchors (~50% formula, ~50% table; cap at 50 to keep KL budget balanced)
-        target_n = min(n_omni, 50)
+        # Allocate structural KL anchors (~50% formula, ~50% table; cap at 80 to keep KL budget balanced)
+        target_n = min(n_omni, 80)
         q_tbl = min(len(by_task["table"]), target_n // 2)
         q_form = min(len(by_task["formula"]), target_n - q_tbl)
         chosen = by_task["formula"][:q_form] + by_task["table"][:q_tbl]
@@ -469,8 +748,21 @@ def build_training_dataset(
             continue
         seen.add(o.lower())
         clean_bank.append((o, x))
+    # Stratify word lengths (~50% long >=8, ~35% medium 6-7, ~15% short <=5) to cover full document vocabulary
+    long_w = [p for p in clean_bank if len(p[0]) >= 8]
+    med_w = [p for p in clean_bank if 6 <= len(p[0]) <= 7]
+    short_w = [p for p in clean_bank if len(p[0]) <= 5]
+    for grp in (long_w, med_w, short_w):
+        rng.shuffle(grp)
+    q_long = min(len(long_w), round(n_en_pairs * 0.50))
+    q_short = min(len(short_w), round(n_en_pairs * 0.15))
+    q_med = min(len(med_w), n_en_pairs - q_long - q_short)
+    clean_bank = long_w[:q_long] + med_w[:q_med] + short_w[:q_short]
+    if len(clean_bank) < n_en_pairs:
+        rest = long_w[q_long:] + med_w[q_med:] + short_w[q_short:]
+        rng.shuffle(rest)
+        clean_bank.extend(rest[: n_en_pairs - len(clean_bank)])
     rng.shuffle(clean_bank)
-    clean_bank = clean_bank[:n_en_pairs]
 
     records: list[dict] = []
     templates = DENSE_TEMPLATES if difficulty == "hard" else EASY_TEMPLATES
@@ -521,9 +813,10 @@ def build_training_dataset(
         rng.shuffle(vis_norm)
         rng.shuffle(vis_faith)
 
-        n_omni = n_real_anchor // 2
-        n_vnorm = n_real_anchor // 3
-        n_vfaith = n_real_anchor - n_omni - n_vnorm
+        n_omni = min(80, max(20, n_real_anchor // 4))
+        rem_vis = max(0, n_real_anchor - n_omni)
+        n_vnorm = min(len(vis_norm), int(round(rem_vis * 0.45)))
+        n_vfaith = min(len(vis_faith), rem_vis - n_vnorm)
 
         # Prefer zero-skip block-level crops (text + formula + table) from the same disjoint train pages
         omni_blocks = _build_omni_block_anchors(bench_root, omni_pool, n_omni, rng)
@@ -706,6 +999,17 @@ class VLMRunner:
             hi = max(lo + 1, int(round(0.92 * n)))
             targeted = all_layers[lo:hi]
 
+        if arm_name == "crvc_midlate":
+            if self.arch == "paddle" and max(all_layers) == 17:
+                return [8, 9, 10, 11, 12, 13, 14, 15, 16]
+            if self.arch == "ovis":
+                return all_layers[len(all_layers) // 3 :]
+            if self.arch == "oxr" and max(all_layers) == 27:
+                return list(range(13, 27))
+            n = len(all_layers)
+            lo = int(round(0.45 * n))
+            hi = max(lo + 1, int(round(0.92 * n)))
+            return all_layers[lo:hi]
         if arm_name in ("hard_targeted", "crvc_targeted", "crvc_no_margin"):
             return targeted
         if arm_name == "hard_early":
@@ -1453,7 +1757,7 @@ def main() -> None:
     ap.add_argument(
         "--arms",
         default="baseline,hard_targeted,hard_full",
-        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_full,crvc_no_margin",
+        help="Comma-separated arms: baseline,hard_targeted,hard_full,hard_early,hard_random,hard_no_kl,easy_full,crvc_targeted,crvc_midlate,crvc_full,crvc_no_margin",
     )
     ap.add_argument("--target-layers", default="", help="Optional explicit comma-separated layer indices for hard_targeted")
     ap.add_argument("--eval-mode", default="pilot", choices=["pilot", "full"])
@@ -1461,8 +1765,8 @@ def main() -> None:
     ap.add_argument("--baseline-json", default="", help="Optional existing baseline_eval.json to reuse")
     ap.add_argument("--adapter-path", default="", help="Skip training and evaluate this saved LoRA adapter")
     ap.add_argument("--skip-eval", action="store_true", help="Train and save LoRA adapters only")
-    ap.add_argument("--n-en-pairs", type=int, default=90)
-    ap.add_argument("--n-real-anchor", type=int, default=180)
+    ap.add_argument("--n-en-pairs", type=int, default=180)
+    ap.add_argument("--n-real-anchor", type=int, default=320)
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--lora-r", type=int, default=16)
