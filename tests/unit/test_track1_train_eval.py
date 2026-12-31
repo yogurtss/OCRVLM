@@ -243,6 +243,22 @@ def test_e2e_layout_matching_and_markdown_assembly():
     assert md.startswith("# Introduction\n\n$$\nE = mc^2\n$$")
     assert "<table>" in md and "<td>A</td>" in md
 
+    ov = e2e.compute_full_dataset_summary({
+        "omnidoc_e2e": {"text_edit_pct": 2.0, "formula_edit_pct": 6.0, "table_teds_pct": 98.0},
+        "real5_e2e": {"text_edit_pct": 4.0, "formula_edit_pct": 8.0, "table_teds_pct": 96.0},
+        "doc_all_e2e": {"overall_no_cdm_pct": 95.333},
+        "chaos_e2e": {"target_recall_pct": 40.0, "prior_rewrites": 50},
+        "viscgec_official": {"overall_corpus_cer_pct": 1.0, "faithful_recall_pct": 90.0},
+    })
+    assert ov["omnidoc_clear_overall_pct"] == 96.667
+    assert ov["real5_screen_overall_pct"] == 94.667
+    assert ov["doc_all_pooled_overall_pct"] == 95.333
+    assert ov["viscgec_corpus_acc_pct"] == 99.0
+    assert ov["all_benchmarks_macro_pct"] == round((96.667 + 94.667 + 40.0 + 99.0) / 4.0, 3)
+    assert ov["balanced_doc_faithful_overall_pct"] == round(0.5 * 95.333 + 0.5 * 65.0, 3)
+    md_summary = e2e.render_summary_markdown({"demo": {"overall_summary": ov}})
+    assert "Doc All (Pooled)" in md_summary and "95.33" in md_summary
+
 
 def test_omni_block_anchors_extracts_all_three_modalities_strictly_disjoint(tmp_path):
     import json

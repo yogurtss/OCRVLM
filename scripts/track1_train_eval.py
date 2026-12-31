@@ -651,7 +651,7 @@ def select_eval_suites(bench_root: Path, eval_mode: str = "pilot", seed: int = 2
         else []
     )
 
-    # Forbid EVERY CHAOS & VisCGEC target/prior span across full_paddle_eval.jsonl + server_vis.jsonl
+    # Forbid EVERY CHAOS & VisCGEC target/prior span across full_paddle_eval.jsonl, server_vis.jsonl, AND all 500 raw CHAOS-Bench pages
     forbidden: set[str] = set()
     for r in full_eval + server_vis:
         if r.get("source") in ("chaos_bench_block", "viscgec"):
@@ -659,6 +659,16 @@ def select_eval_suites(bench_root: Path, eval_mode: str = "pilot", seed: int = 2
                 for k in ("visible", "prior"):
                     if sp.get(k):
                         forbidden.add(sp[k].lower())
+    raw_chaos_path = bench_root / "raw/CHAOS-Bench/CHAOS-Bench/CHAOS-Bench.jsonl"
+    if raw_chaos_path.exists():
+        for line in raw_chaos_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            for ch in r.get("change", []):
+                for k in ("ocr_ans", "origin_ans"):
+                    if ch.get(k):
+                        forbidden.add(str(ch[k]).lower())
 
     if eval_mode == "pilot":
         def take(src: str, task: str, k: int):
@@ -905,10 +915,32 @@ def build_training_dataset(
 
     pool_path = bench_root / "full_suite/full_train_pool.jsonl"
     if pool_path.exists() and n_real_anchor > 0:
+        # Strictly exclude any image appearing in public_mini/server_vis.jsonl so both server_vis
+        # and full_paddle_eval.jsonl remain 100% zero-leakage held-out evaluation splits.
+        sv_excl: set[str] = set()
+        sv_path = bench_root / "public_mini/server_vis.jsonl"
+        if sv_path.exists():
+            for line in sv_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    rec_sv = json.loads(line)
+                    if rec_sv.get("image"):
+                        sv_excl.add(rec_sv["image"])
         pool = [json.loads(l) for l in pool_path.read_text(encoding="utf-8").splitlines() if l.strip()]
         omni_pool = [r for r in pool if r.get("source") == "omnidocbench" and r.get("gt")]
-        vis_norm = [r for r in pool if r.get("source") == "viscgec" and r.get("quadrant") == "Q3_degraded_normal" and r.get("gt")]
-        vis_faith = [r for r in pool if r.get("source") == "viscgec" and r.get("quadrant") == "Q1_faithful" and r.get("gt")]
+        vis_norm = [
+            r for r in pool
+            if r.get("source") == "viscgec"
+            and r.get("quadrant") == "Q3_degraded_normal"
+            and r.get("gt")
+            and r.get("image") not in sv_excl
+        ]
+        vis_faith = [
+            r for r in pool
+            if r.get("source") == "viscgec"
+            and r.get("quadrant") == "Q1_faithful"
+            and r.get("gt")
+            and r.get("image") not in sv_excl
+        ]
         rng.shuffle(omni_pool)
         rng.shuffle(vis_norm)
         rng.shuffle(vis_faith)

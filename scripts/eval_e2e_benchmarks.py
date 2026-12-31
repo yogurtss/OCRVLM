@@ -395,7 +395,46 @@ def select_heldout_omni_pages(bench_root: Path, n_pages: int = 30, seed: int = 2
     return selected
 
 
-def select_heldout_chaos_pages(bench_root: Path, n_pages: int = 40, seed: int = 20261228) -> list[dict]:
+def select_full_heldout_doc_pages(bench_root: Path) -> tuple[list[dict], list[dict]]:
+    """Return (all_heldout_omni_clear_pages, all_heldout_real5_screen_pages) strictly disjoint from train pool.
+
+    For server full-dataset evaluation (`--eval-scope full`):
+      - OmniDocBench Clear: all 1,450 held-out pages (excluding the 201 pages in full_train_pool.jsonl)
+      - Real5 Screen-Photography: all 448 held-out pages (excluding train pool)
+    """
+    omni_json = bench_root / "raw/OmniDocBench/OmniDocBench.json"
+    omni_pages = json.loads(omni_json.read_text(encoding="utf-8"))
+
+    train_pool_path = bench_root / "full_suite/full_train_pool.jsonl"
+    train_stems = set()
+    if train_pool_path.exists():
+        for line in train_pool_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            if r.get("source") == "omnidocbench" and r.get("image"):
+                train_stems.add(Path(r["image"]).stem)
+
+    omni_dir = bench_root / "raw/OmniDocBench/images"
+    real5_dir = bench_root / "raw/Real5-OmniDocBench/Real5-OmniDocBench-Screen-Photography"
+    omni_files = {p.name for p in omni_dir.iterdir()} if omni_dir.exists() else set()
+    real5_files = {p.name for p in real5_dir.iterdir()} if real5_dir.exists() else set()
+
+    clear_pages, real5_pages = [], []
+    for p in omni_pages:
+        fname = Path(p["page_info"]["image_path"]).name
+        if Path(fname).stem in train_stems:
+            continue
+        if fname in omni_files:
+            clear_pages.append(p)
+        if fname in real5_files:
+            real5_pages.append(p)
+    return clear_pages, real5_pages
+
+
+def select_heldout_chaos_pages(
+    bench_root: Path, n_pages: int = 40, seed: int = 20261228, all_raw: bool = False
+) -> list[dict]:
     """Select full-page CHAOS-Bench held-out images from raw CHAOS-Bench.jsonl."""
     raw_dir = bench_root / "raw/CHAOS-Bench/CHAOS-Bench"
     raw_path = raw_dir / "CHAOS-Bench.jsonl"
@@ -403,18 +442,18 @@ def select_heldout_chaos_pages(bench_root: Path, n_pages: int = 40, seed: int = 
         return []
     rows = [json.loads(l) for l in raw_path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
-    # Restrict to pages in full_paddle_eval.jsonl (strictly held-out)
-    eval_path = bench_root / "full_suite/full_paddle_eval.jsonl"
     eval_names = set()
-    if eval_path.exists():
-        for line in eval_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            r = json.loads(line)
-            if r.get("source") == "chaos_bench_block":
-                pp = (r.get("meta") or {}).get("parent_page")
-                if pp:
-                    eval_names.add(Path(pp).name)
+    if not all_raw:
+        eval_path = bench_root / "full_suite/full_paddle_eval.jsonl"
+        if eval_path.exists():
+            for line in eval_path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                if r.get("source") == "chaos_bench_block":
+                    pp = (r.get("meta") or {}).get("parent_page")
+                    if pp:
+                        eval_names.add(Path(pp).name)
 
     eligible = []
     for r in rows:
@@ -425,6 +464,8 @@ def select_heldout_chaos_pages(bench_root: Path, n_pages: int = 40, seed: int = 
             continue
         eligible.append({**r, "abs_image": str(img_p)})
 
+    if all_raw and n_pages <= 0:
+        return eligible
     rng = random.Random(seed)
     rng.shuffle(eligible)
     return eligible if n_pages <= 0 else eligible[:n_pages]
@@ -571,12 +612,20 @@ def run_official_omnidoc_end2end(
     tbl = raw.get("table", {}).get("all", {})
     ro = raw.get("reading_order", {}).get("all", {}).get("Edit_dist", {})
 
+    text_e = _pct(tb.get("ALL_page_avg"))
+    form_e = _pct(df.get("ALL_page_avg"))
+    teds = _pct(tbl.get("TEDS", {}).get("all"))
+    overall_no_cdm = None
+    if text_e is not None and form_e is not None and teds is not None:
+        overall_no_cdm = round(((100.0 - text_e) + (100.0 - form_e) + teds) / 3.0, 3)
+
     return {
         "n_pages": len(gt_pages),
-        "text_edit_pct": _pct(tb.get("ALL_page_avg")),
+        "overall_no_cdm_pct": overall_no_cdm,
+        "text_edit_pct": text_e,
         "text_edit_whole_pct": _pct(tb.get("edit_whole")),
-        "formula_edit_pct": _pct(df.get("ALL_page_avg")),
-        "table_teds_pct": _pct(tbl.get("TEDS", {}).get("all")),
+        "formula_edit_pct": form_e,
+        "table_teds_pct": teds,
         "table_teds_s_pct": _pct(tbl.get("TEDS_structure_only", {}).get("all")),
         "table_edit_pct": _pct(tbl.get("Edit_dist", {}).get("ALL_page_avg")),
         "reading_order_edit_pct": _pct(ro.get("ALL_page_avg")),
@@ -584,14 +633,73 @@ def run_official_omnidoc_end2end(
     }
 
 
-def evaluate_viscgec_official(runner, bench_root: Path, out_jsonl: Path, log_tag: str = "") -> dict:
+def run_official_pooled_doc_end2end(
+    omni_repo: Path,
+    omni_python: Path,
+    clear_gt_pages: list[dict],
+    clear_md_dir: Path,
+    real5_md_dir: Path,
+    work_dir: Path,
+    workers: int = 4,
+    real5_gt_pages: list[dict] | None = None,
+) -> dict:
+    """Pool OmniDoc Clear + Real5 Screen into ONE official OmniDocBench end2end_eval run (no CDM).
+
+    Prefixes page image names & markdown filenames with `clear__` and `real5__` so the official
+    evaluator computes exact corpus-wide metrics across all document pages jointly.
+    """
+    import copy
+
+    r5_gt = clear_gt_pages if real5_gt_pages is None else real5_gt_pages
+    pooled_md = work_dir / "md_pooled"
+    pooled_md.mkdir(parents=True, exist_ok=True)
+    pooled_gt: list[dict] = []
+    for prefix, gt_list, src_dir in (("clear__", clear_gt_pages, clear_md_dir), ("real5__", r5_gt, real5_md_dir)):
+        for page in gt_list:
+            orig_path = Path(page["page_info"]["image_path"])
+            src_md = src_dir / f"{orig_path.stem}.md"
+            if not src_md.exists():
+                continue
+            p_copy = copy.deepcopy(page)
+            pref_name = f"{prefix}{orig_path.name}"
+            p_copy["page_info"]["image_path"] = pref_name
+            pooled_gt.append(p_copy)
+            dst_md = pooled_md / f"{Path(pref_name).stem}.md"
+            if not dst_md.exists():
+                dst_md.write_text(src_md.read_text(encoding="utf-8"), encoding="utf-8")
+
+    return run_official_omnidoc_end2end(
+        omni_repo, omni_python, pooled_gt, pooled_md, work_dir, workers=workers
+    )
+
+
+def load_viscgec_eval_records(bench_root: Path, split: str = "heldout") -> list[dict]:
+    """Load VisCGEC evaluation records.
+
+    - `heldout` (default): 181 strictly zero-leakage lines from `full_suite/full_paddle_eval.jsonl`
+      (0 overlap with `full_train_pool.jsonl`).
+    - `server`: 180 lines from `public_mini/server_vis.jsonl` (legacy pilot comparison only).
+    """
+    if split == "heldout":
+        fe_path = bench_root / "full_suite/full_paddle_eval.jsonl"
+        return [
+            r for r in (json.loads(l) for l in fe_path.read_text(encoding="utf-8").splitlines() if l.strip())
+            if r.get("source") == "viscgec"
+        ]
+    if split == "server":
+        sv_path = bench_root / "public_mini/server_vis.jsonl"
+        return [json.loads(l) for l in sv_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    raise ValueError(f"Unsupported viscgec split: {split!r}")
+
+
+def evaluate_viscgec_official(
+    runner, bench_root: Path, out_jsonl: Path, split: str = "heldout", log_tag: str = ""
+) -> dict:
     """Official VisCGEC line-level metrics (Corpus CER, Char Acc, F1) + Faithful Target Recall."""
-    from PIL import Image
     from ocr_mech.metrics.dataset_scores import VIS, line_counts, line_summary
     import track1_train_eval as t1
 
-    sv_path = bench_root / "public_mini/server_vis.jsonl"
-    recs = [json.loads(l) for l in sv_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    recs = load_viscgec_eval_records(bench_root, split=split)
     preds = t1._run_suite_resumable(runner, bench_root, recs, out_jsonl, {"text": 256}, 0, 1, log_tag)
 
     all_counts, faith_counts, norm_counts = [], [], []
@@ -613,11 +721,14 @@ def evaluate_viscgec_official(runner, bench_root: Path, out_jsonl: Path, log_tag
     s_all = line_summary(VIS, all_counts)
     s_faith = line_summary(VIS, faith_counts)
     s_norm = line_summary(VIS, norm_counts)
+    cer_pct = round(100.0 * s_all["cer"], 3)
     return {
+        "split": split,
         "n_lines": len(recs),
         "n_faithful": len(faith_counts),
         "n_normal": len(norm_counts),
-        "overall_corpus_cer_pct": round(100.0 * s_all["cer"], 3),
+        "overall_corpus_cer_pct": cer_pct,
+        "overall_corpus_acc_pct": round(100.0 - cer_pct, 3),
         "overall_char_acc_pct": round(100.0 * s_all["char_accuracy"], 3),
         "overall_char_f1_pct": round(100.0 * s_all["f1"], 3),
         "faithful_recall_pct": round(100.0 * f_hits / max(f_tot, 1), 2),
@@ -626,6 +737,88 @@ def evaluate_viscgec_official(runner, bench_root: Path, out_jsonl: Path, log_tag
         "faithful_corpus_cer_pct": round(100.0 * s_faith["cer"], 3),
         "normal_corpus_cer_pct": round(100.0 * s_norm["cer"], 3),
     }
+
+
+def compute_full_dataset_summary(arm_res: dict) -> dict:
+    """Aggregate per-benchmark scores into unified full-dataset overall metrics."""
+    def _doc_ov(d: dict | None) -> float | None:
+        if not d:
+            return None
+        if d.get("overall_no_cdm_pct") is not None:
+            return float(d["overall_no_cdm_pct"])
+        te, fe, td = d.get("text_edit_pct"), d.get("formula_edit_pct"), d.get("table_teds_pct")
+        if te is not None and fe is not None and td is not None:
+            return round(((100.0 - te) + (100.0 - fe) + td) / 3.0, 3)
+        return None
+
+    omni_ov = _doc_ov(arm_res.get("omnidoc_e2e"))
+    real5_ov = _doc_ov(arm_res.get("real5_e2e"))
+    doc_all_ov = _doc_ov(arm_res.get("doc_all_e2e"))
+    if doc_all_ov is None and omni_ov is not None and real5_ov is not None:
+        doc_all_ov = round(0.5 * (omni_ov + real5_ov), 3)
+    elif doc_all_ov is None:
+        doc_all_ov = omni_ov
+
+    chaos_rec = (arm_res.get("chaos_e2e") or {}).get("target_recall_pct")
+    vis = arm_res.get("viscgec_official") or {}
+    vis_acc = None
+    if vis.get("overall_corpus_cer_pct") is not None:
+        vis_acc = round(100.0 - float(vis["overall_corpus_cer_pct"]), 3)
+    vis_frec = vis.get("faithful_recall_pct")
+
+    # 1. Equal-weight macro across all evaluated benchmarks (0-100 scale, higher is better)
+    bench_scores = [x for x in (omni_ov, real5_ov, chaos_rec, vis_acc) if x is not None]
+    all_bench_macro = round(sum(bench_scores) / len(bench_scores), 3) if bench_scores else None
+
+    # 2. Balanced 2-axis Overall: 50% Full-Document Accuracy (Clear+Real5 pooled) + 50% Faithfulness (CHAOS + VisCGEC FRec)
+    faith_parts = [x for x in (chaos_rec, vis_frec) if x is not None]
+    faith_avg = round(sum(faith_parts) / len(faith_parts), 3) if faith_parts else None
+    balanced_overall = (
+        round(0.5 * doc_all_ov + 0.5 * faith_avg, 3)
+        if (doc_all_ov is not None and faith_avg is not None)
+        else None
+    )
+
+    return {
+        "omnidoc_clear_overall_pct": omni_ov,
+        "real5_screen_overall_pct": real5_ov,
+        "doc_all_pooled_overall_pct": doc_all_ov,
+        "chaos_recall_pct": chaos_rec,
+        "viscgec_corpus_acc_pct": vis_acc,
+        "viscgec_faithful_recall_pct": vis_frec,
+        "faithfulness_avg_pct": faith_avg,
+        "all_benchmarks_macro_pct": all_bench_macro,
+        "balanced_doc_faithful_overall_pct": balanced_overall,
+    }
+
+
+def render_summary_markdown(summary: dict) -> str:
+    """Render a concise Markdown full-dataset report alongside e2e_summary.json."""
+    lines = [
+        "# Official End-to-End Full-Dataset Evaluation Summary (No CDM)\n",
+        "| Arm | Omni Clear ↑ | Real5 Screen ↑ | **Doc All (Pooled) ↑** | CHAOS E2E ↑ (rw↓) | VisCGEC Acc↑ / FRec↑ (CER↓) | **All-4 Macro ↑** | **Balanced Doc+Faith ↑** |",
+        "|---|---:|---:|---:|---:|---|---:|---:|",
+    ]
+    fmt = lambda v, d=2: f"{v:.{d}f}" if v is not None else "-"
+    for arm, r in summary.items():
+        ov = r.get("overall_summary") or compute_full_dataset_summary(r)
+        ch = r.get("chaos_e2e") or {}
+        vis = r.get("viscgec_official") or {}
+        ch_str = f"{fmt(ch.get('target_recall_pct'))}% ({ch.get('prior_rewrites', '-')})" if ch else "-"
+        vis_str = (
+            f"{fmt(ov.get('viscgec_corpus_acc_pct'))}% / {fmt(vis.get('faithful_recall_pct'))}% ({fmt(vis.get('overall_corpus_cer_pct'), 3)}%)"
+            if vis else "-"
+        )
+        lines.append(
+            f"| `{arm}` | {fmt(ov.get('omnidoc_clear_overall_pct'))} | {fmt(ov.get('real5_screen_overall_pct'))} "
+            f"| **{fmt(ov.get('doc_all_pooled_overall_pct'))}** | {ch_str} | {vis_str} "
+            f"| **{fmt(ov.get('all_benchmarks_macro_pct'))}** | **{fmt(ov.get('balanced_doc_faithful_overall_pct'))}** |"
+        )
+    lines.append("")
+    lines.append("- **Doc All (Pooled)**: Official `opendatalab/OmniDocBench` `end2end_eval` (no CDM) run jointly over all Clear + Real5 pages (`((100 - TextEdit) + (100 - FormEdit) + TEDS) / 3`).")
+    lines.append("- **All-4 Macro**: Equal-weight mean of `(Omni Clear Overall, Real5 Overall, CHAOS Recall, 100 - VisCGEC Corpus CER)`.")
+    lines.append("- **Balanced Doc+Faith**: `0.5 * Doc All (Pooled) + 0.5 * mean(CHAOS Recall, VisCGEC Faithful Recall)`.")
+    return "\n".join(lines) + "\n"
 
 
 def evaluate_chaos_e2e(
@@ -688,11 +881,28 @@ def main() -> None:
     )
     ap.add_argument("--bench-root", default=os.environ.get("OCR_BENCH_ROOT", "data/benchmarks"))
     ap.add_argument("--output", default="runs/e2e_eval")
-    ap.add_argument("--n-omni-pages", type=int, default=30, help="Paired held-out OmniDocBench + Real5 pages (0 = all 291)")
-    ap.add_argument("--n-chaos-pages", type=int, default=50, help="Full-page held-out CHAOS-Bench pages (0 = all)")
+    ap.add_argument(
+        "--eval-scope",
+        default="paired",
+        choices=["paired", "full"],
+        help="paired = paired held-out subset (default for local pilot); full = ALL held-out OmniDoc (1,450p) + Real5 (448p) + CHAOS (500p) + VisCGEC (181L)",
+    )
+    ap.add_argument("--n-omni-pages", type=int, default=30, help="Paired held-out OmniDocBench + Real5 pages (0 = all; ignored in --eval-scope full)")
+    ap.add_argument("--n-chaos-pages", type=int, default=50, help="Full-page held-out CHAOS-Bench pages (0 = all; ignored in --eval-scope full)")
     ap.add_argument("--skip-real5", action="store_true")
     ap.add_argument("--skip-chaos", action="store_true")
     ap.add_argument("--skip-viscgec", action="store_true")
+    ap.add_argument(
+        "--viscgec-split",
+        default="heldout",
+        choices=["heldout", "server"],
+        help="heldout = 181 zero-leakage lines from full_paddle_eval.jsonl (default); server = 180 legacy server_vis lines",
+    )
+    ap.add_argument(
+        "--recompute-summary",
+        action="store_true",
+        help="Skip GPU inference; recompute pooled Clear+Real5 doc_all_e2e & overall_summary for all arms in --output",
+    )
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=20261228)
     ap.add_argument("--device", default="cuda:0")
@@ -723,13 +933,18 @@ def main() -> None:
     layout_name, layout_dir = resolve_layout_spec(args.layout_model, model_path, arch, Path(args.model_root))
     use_quad = layout_name == "PP-DocLayoutV4"
 
-    omni_pages = select_heldout_omni_pages(bench_root, n_pages=args.n_omni_pages, seed=args.seed)
+    if args.eval_scope == "full":
+        omni_pages, real5_pages = select_full_heldout_doc_pages(bench_root)
+        chaos_pages = [] if args.skip_chaos else select_heldout_chaos_pages(bench_root, n_pages=0, seed=args.seed, all_raw=True)
+    else:
+        omni_pages = select_heldout_omni_pages(bench_root, n_pages=args.n_omni_pages, seed=args.seed)
+        real5_pages = omni_pages
+        chaos_pages = [] if args.skip_chaos else select_heldout_chaos_pages(bench_root, n_pages=args.n_chaos_pages, seed=args.seed)
     omni_breakdown = summarize_omni_subset(omni_pages)
-    chaos_pages = [] if args.skip_chaos else select_heldout_chaos_pages(bench_root, n_pages=args.n_chaos_pages, seed=args.seed)
 
     print(
-        f"E2E Config | arch={arch} model={model_path} | layout={layout_name} ({layout_dir}) | "
-        f"omni_subset={omni_breakdown} | chaos_pages={len(chaos_pages)}",
+        f"E2E Config | scope={args.eval_scope} arch={arch} model={model_path} | layout={layout_name} ({layout_dir}) | "
+        f"omni_clear={len(omni_pages)} real5={len(real5_pages)} omni_subset={omni_breakdown} | chaos_pages={len(chaos_pages)} | viscgec={args.viscgec_split}",
         flush=True,
     )
 
@@ -740,7 +955,7 @@ def main() -> None:
     ]
     real5_jobs = [
         {"page_key": Path(p["page_info"]["image_path"]).name, "image_path": str((bench_root / "raw/Real5-OmniDocBench/Real5-OmniDocBench-Screen-Photography" / Path(p["page_info"]["image_path"]).name).resolve())}
-        for p in omni_pages
+        for p in real5_pages
     ]
     chaos_jobs = [{"page_key": Path(r["image"]).name, "image_path": r["abs_image"]} for r in chaos_pages]
 
@@ -766,7 +981,39 @@ def main() -> None:
             arms.append((tok, ""))
 
     summary_path = out_dir / "e2e_summary.json"
+    summary_md_path = out_dir / "e2e_summary.md"
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+
+    if args.recompute_summary:
+        for arm_name, arm_res in summary.items():
+            arm_dir = out_dir / arm_name
+            for k in ("omnidoc_e2e", "real5_e2e"):
+                d = arm_res.get(k)
+                if d and d.get("overall_no_cdm_pct") is None:
+                    te, fe, td = d.get("text_edit_pct"), d.get("formula_edit_pct"), d.get("table_teds_pct")
+                    if te is not None and fe is not None and td is not None:
+                        d["overall_no_cdm_pct"] = round(((100.0 - te) + (100.0 - fe) + td) / 3.0, 3)
+            clear_md = arm_dir / "md_omnidoc_clear"
+            real5_md = arm_dir / "md_real5_screen"
+            if clear_md.exists() and real5_md.exists() and "doc_all_e2e" not in arm_res:
+                print(f"[recompute] Pooling Clear+Real5 official OmniDocBench eval for {arm_name}...", flush=True)
+                arm_res["doc_all_e2e"] = run_official_pooled_doc_end2end(
+                    Path(args.omni_repo),
+                    Path(args.omni_python),
+                    omni_pages,
+                    clear_md,
+                    real5_md,
+                    arm_dir / "eval_doc_all",
+                    workers=args.workers,
+                    real5_gt_pages=real5_pages,
+                )
+            arm_res["overall_summary"] = compute_full_dataset_summary(arm_res)
+        summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        md_txt = render_summary_markdown(summary)
+        summary_md_path.write_text(md_txt, encoding="utf-8")
+        print("\n" + md_txt, flush=True)
+        print(f"RECOMPUTED SUMMARY -> {summary_path} & {summary_md_path}", flush=True)
+        return
 
     for arm_name, adapter_spec in arms:
         t0 = time.time()
@@ -808,12 +1055,22 @@ def main() -> None:
             Path(args.omni_repo), Path(args.omni_python), omni_pages, omni_md_dir, arm_dir / "eval_omnidoc_clear", workers=args.workers
         )
 
-        # 2. Real5-OmniDocBench Screen-Photography End-to-End (Official, No CDM)
+        # 2. Real5-OmniDocBench Screen-Photography End-to-End (Official, No CDM) + Pooled Clear+Real5 Full-Doc
         if not args.skip_real5:
             real5_md_dir = arm_dir / "md_real5_screen"
             run_pages_e2e(runner, real5_jobs, real5_layout, real5_md_dir, use_quad=use_quad, log_tag=f"{arm_name}/real5_screen")
             arm_res["real5_e2e"] = run_official_omnidoc_end2end(
-                Path(args.omni_repo), Path(args.omni_python), omni_pages, real5_md_dir, arm_dir / "eval_real5_screen", workers=args.workers
+                Path(args.omni_repo), Path(args.omni_python), real5_pages, real5_md_dir, arm_dir / "eval_real5_screen", workers=args.workers
+            )
+            arm_res["doc_all_e2e"] = run_official_pooled_doc_end2end(
+                Path(args.omni_repo),
+                Path(args.omni_python),
+                omni_pages,
+                omni_md_dir,
+                real5_md_dir,
+                arm_dir / "eval_doc_all",
+                workers=args.workers,
+                real5_gt_pages=real5_pages,
             )
 
         # 3. CHAOS-Bench Full-Page End-to-End
@@ -824,20 +1081,38 @@ def main() -> None:
 
         # 4. VisCGEC Official Line-Level Metrics
         if not args.skip_viscgec:
+            vis_fname = f"viscgec_{args.viscgec_split}.jsonl"
             arm_res["viscgec_official"] = evaluate_viscgec_official(
-                runner, bench_root, arm_dir / "viscgec_server_vis.jsonl", log_tag=f"{arm_name}/viscgec"
+                runner, bench_root, arm_dir / vis_fname, split=args.viscgec_split, log_tag=f"{arm_name}/viscgec"
             )
 
+        arm_res["overall_summary"] = compute_full_dataset_summary(arm_res)
         arm_res["total_sec"] = round(time.time() - t0, 1)
-        summary[arm_name] = arm_res
-        summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Save per-arm JSON and atomically merge all completed arm summaries (safe for multi-GPU parallel runs)
+        arm_dir.mkdir(parents=True, exist_ok=True)
+        (arm_dir / "arm_summary.json").write_text(json.dumps(arm_res, ensure_ascii=False, indent=2), encoding="utf-8")
+        merged = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+        for p_arm in sorted(out_dir.glob("*/arm_summary.json")):
+            rec = json.loads(p_arm.read_text(encoding="utf-8"))
+            merged[rec.get("arm", p_arm.parent.name)] = rec
+        merged[arm_name] = arm_res
+        tmp_s = summary_path.with_suffix(".json.tmp")
+        tmp_s.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp_s.replace(summary_path)
+        md_txt = render_summary_markdown(merged)
+        tmp_m = summary_md_path.with_suffix(".md.tmp")
+        tmp_m.write_text(md_txt, encoding="utf-8")
+        tmp_m.replace(summary_md_path)
+        summary = merged
         print(f"\n=== E2E SUMMARY: {arm_name} ===\n{json.dumps(arm_res, ensure_ascii=False, indent=2)}", flush=True)
 
         del runner
         gc.collect()
         torch.cuda.empty_cache()
 
-    print(f"\nALL E2E DONE -> {summary_path}", flush=True)
+    if summary:
+        print("\n" + render_summary_markdown(summary), flush=True)
+    print(f"\nALL E2E DONE -> {summary_path} & {summary_md_path}", flush=True)
 
 
 if __name__ == "__main__":

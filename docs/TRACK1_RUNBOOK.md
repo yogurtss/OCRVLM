@@ -67,53 +67,75 @@ export OCR_MODEL_OXR1=/path/to/OXR-1.0
 
 ---
 
-## 4. 服务器全量训练、消融与端到端评测命令
+## 4. 服务器全量训练、消融与完全对齐的全数据集端到端评测命令
+
+> **本地 vs. 服务器划分**：
+> - **本地开发/冒烟**：保持默认 `--eval-scope paired --n-omni-pages 30 --n-chaos-pages 50`（30 对高难分层页 + 50 页 CHAOS + 181 行零泄漏 VisCGEC）。
+> - **服务器端全量评测**：传入 **`--eval-scope full`**，自动在**全部零泄漏留出全量集**上运行官方端到端评测（不含 CDM）：
+>   - **OmniDocBench Clear**：全部 **1,450 页**（剔除训练池 201 页）
+>   - **Real5-OmniDocBench Screen-Photography**：全部 **448 页**（剔除训练池）
+>   - **官方合并全文档集 `doc_all_e2e`**：`Clear + Real5` 合并全部 **1,898 页** 联合跑官方 `end2end_eval`
+>   - **CHAOS-Bench Full-Page E2E**：全部 **500 页**（训练词表已严格剔除全部 500 页目标词）
+>   - **VisCGEC Official**：全部 **181 行严格零泄漏留出集**（`--viscgec-split heldout`，与训练池 0 重合）
+>   - 评测结束自动输出分数据集精度、官方合并全文档精度（`Doc All (Pooled)`）、全基准宏平均（`All-4 Macro`）与文档-忠实平衡总分（`Balanced Doc+Faith`）至 `<output>/e2e_summary.json` 与 `<output>/e2e_summary.md`。
 
 ### A. 多卡并行训练主方法与全套消融（仅训练、快速落盘 Adapter）
 
 ```bash
 OUT=runs/crvc_paddle18_full
-CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_targeted  --skip-eval --output "$OUT" &
-CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_no_margin --skip-eval --output "$OUT" &
-CUDA_VISIBLE_DEVICES=2 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_full      --skip-eval --output "$OUT" &
-CUDA_VISIBLE_DEVICES=3 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_targeted  --skip-eval --output "$OUT" &
-CUDA_VISIBLE_DEVICES=4 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_early     --skip-eval --output "$OUT" &
-CUDA_VISIBLE_DEVICES=5 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_random    --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_vcgate       --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_circuit_mid  --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=2 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_circuit      --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=3 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_targeted     --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=4 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms hard_targeted     --skip-eval --output "$OUT" &
+CUDA_VISIBLE_DEVICES=5 python scripts/track1_train_eval.py --arch paddle --model-path "$OCR_MODEL_PADDLE18" --arms crvc_no_margin    --skip-eval --output "$OUT" &
 wait
 ```
 
-### B. 官方端到端全量评测（Layout + VLM，自动匹配 V3/V4，无 CDM）
+### B. 服务器端全量端到端评测（Layout + VLM，自动匹配 V3/V4，无 CDM，支持多卡并行共享输出目录）
 
 ```bash
-# PaddleOCR-VL-1.8 自动匹配 PP-DocLayoutV4（--n-omni-pages 0 --n-chaos-pages 0 跑全部 291 对留出整页）
-python scripts/eval_e2e_benchmarks.py \
-  --model-path "$OCR_MODEL_PADDLE18" \
-  --layout-model auto \
-  --adapters baseline=,hard_targeted="$OUT/hard_targeted/adapter",crvc_targeted="$OUT/crvc_targeted/adapter",crvc_no_margin="$OUT/crvc_no_margin/adapter" \
-  --n-omni-pages 0 --n-chaos-pages 0 \
-  --output runs/e2e_full_paddle18
+E2E_OUT=runs/e2e_full_paddle18
+# 1. 先单进程预生成并缓存全部版面检测框（仅需一次，供多卡共享）
+python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters baseline= --output "$E2E_OUT"
 
-# PaddleOCR-VL-1.6 自动匹配 PP-DocLayoutV3
-python scripts/eval_e2e_benchmarks.py \
-  --model-path "$OCR_MODEL_PADDLE16" \
-  --layout-model auto \
-  --adapters baseline=,crvc_targeted=runs/crvc_paddle16_full/crvc_targeted/adapter \
-  --n-omni-pages 0 --n-chaos-pages 0 \
+# 2. 其余各臂可多卡并行写入同一 E2E_OUT（每臂原子落盘 arm_summary.json 并自动合并总表 e2e_summary.md）
+CUDA_VISIBLE_DEVICES=0 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters "crvc_vcgate_tau3=$OUT/crvc_vcgate/adapter@tau=3.0" --output "$E2E_OUT" &
+CUDA_VISIBLE_DEVICES=1 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters "crvc_vcgate_hard1=$OUT/crvc_vcgate/adapter@override=1.0" --output "$E2E_OUT" &
+CUDA_VISIBLE_DEVICES=2 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters "crvc_circuit_mid=$OUT/crvc_circuit_mid/adapter" --output "$E2E_OUT" &
+CUDA_VISIBLE_DEVICES=3 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters "crvc_targeted=$OUT/crvc_targeted/adapter" --output "$E2E_OUT" &
+CUDA_VISIBLE_DEVICES=4 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters "hard_targeted=$OUT/hard_targeted/adapter" --output "$E2E_OUT" &
+wait
+
+# PaddleOCR-VL-1.6 自动匹配 PP-DocLayoutV3（同样使用 --eval-scope full）
+python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE16" --layout-model auto \
+  --eval-scope full \
+  --adapters baseline=,crvc_circuit_mid=runs/crvc_paddle16_full/crvc_circuit_mid/adapter,"crvc_vcgate_tau3=runs/crvc_paddle16_full/crvc_vcgate/adapter@tau=3.0" \
   --output runs/e2e_full_paddle16
 ```
 
-### C. 跨架构复现（OvisOCR3 & OXR-1.0）
+### C. 跨架构全量端到端复现（OvisOCR3 & OXR-1.0，自动 `layout=none` 整页直出）
 
 ```bash
 # OvisOCR3 (Qwen3.5 Hybrid)
-CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py \
-  --arch ovis --model-path "$OCR_MODEL_OVISOCR3" \
-  --eval-mode full --arms baseline,hard_targeted,crvc_targeted,crvc_no_margin \
-  --output runs/crvc_ovis_full
+CUDA_VISIBLE_DEVICES=0 python scripts/track1_train_eval.py --arch ovis --model-path "$OCR_MODEL_OVISOCR3" \
+  --arms crvc_circuit_mid,crvc_vcgate,hard_targeted --skip-eval --output runs/crvc_ovis_full
+CUDA_VISIBLE_DEVICES=0 python scripts/eval_e2e_benchmarks.py --arch ovis --model-path "$OCR_MODEL_OVISOCR3" \
+  --layout-model auto --eval-scope full \
+  --adapters baseline=,hard_targeted=runs/crvc_ovis_full/hard_targeted/adapter,crvc_circuit_mid=runs/crvc_ovis_full/crvc_circuit_mid/adapter,"crvc_vcgate_tau3=runs/crvc_ovis_full/crvc_vcgate/adapter@tau=3.0" \
+  --output runs/e2e_full_ovis
 
 # OXR-1.0 (Qwen3)
-CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py \
-  --arch oxr --model-path "$OCR_MODEL_OXR1" \
-  --eval-mode full --arms baseline,hard_targeted,crvc_targeted,crvc_no_margin \
-  --output runs/crvc_oxr_full
+CUDA_VISIBLE_DEVICES=1 python scripts/track1_train_eval.py --arch oxr --model-path "$OCR_MODEL_OXR1" \
+  --arms crvc_circuit_mid,crvc_vcgate,hard_targeted --skip-eval --output runs/crvc_oxr_full
+CUDA_VISIBLE_DEVICES=1 python scripts/eval_e2e_benchmarks.py --arch oxr --model-path "$OCR_MODEL_OXR1" \
+  --layout-model auto --eval-scope full \
+  --adapters baseline=,hard_targeted=runs/crvc_oxr_full/hard_targeted/adapter,crvc_circuit_mid=runs/crvc_oxr_full/crvc_circuit_mid/adapter,"crvc_vcgate_tau3=runs/crvc_oxr_full/crvc_vcgate/adapter@tau=3.0" \
+  --output runs/e2e_full_oxr
 ```
