@@ -46,6 +46,17 @@
 
 > **机制消融发现（`crvc_circuit_mid` vs `crvc_lens_mid`）**：强行在 `L13` 加 `lens_weight=0.5` 将训练期 `M_13` 压到 `-7.75`，虽首次把跨任务 `L12→L13` 跳变从 `+4.91` 压低至 `+3.95` 并把 OmniDoc Clear 推到全历史最高 `97.10`（Formula Edit `5.607%`），但过度改写了 `L12` 视觉读出通路（`L12 Abl_A` 由 `+1.17` 翻转为 `-0.49`，192 头电路相关 `ρ` 降至 `0.645`），导致 Real5 屏拍退化表格 TEDS 回落（`98.53% → 96.03%`）且整页 CHAOS 回落至 `35.85%`。因此 **`crvc_circuit_mid`（不破坏 `L12/L13` 共用正常阅读电路，由中晚层注意力 + 晚层 MLP 协同条件抵消）仍是端到端综合最优主方案**。
 
+### 100% 零 OmniDocBench 训练本地验证（纯合成 80 条公式/表格 KL 锚点 + 181 行严格零泄漏 VisCGEC）
+
+原始结果见 [runs/e2e_zero_omni_30p/e2e_summary.md](../runs/e2e_zero_omni_30p/e2e_summary.md)（训练阶段 **0 张 OmniDocBench / Real5 / CHAOS 图像**，`skipped=0`）：
+
+| 模型版本（零 OmniDoc 训练） | Omni Clear (30p) ↑ | Real5 Screen (30p) ↑ | **官方合并 Doc All (60p) ↑** | CHAOS (50p) ↑ (rw↓) | 181 行零泄漏 VisCGEC CER↓ / FRec↑ / FCER↓ / Norm↓ |
+|---|---:|---:|---:|---:|---|
+| 冻结基座 `baseline` | 96.49 | 94.99 | **95.74** | 20.75% (80) | 2.110% / 81.48% / 3.059% / 1.391% |
+| `crvc_targeted` *(0.077%)* | **96.95 (+0.46)** | **95.97 (+0.98)** | **96.46 (+0.72)** | 26.42% (71) | **1.630%** / 83.33% / 2.280% / 1.138% |
+| **`crvc_vcgate` (`tau=1.0 / 1.5`)** *(0.248%)* | — | — | — | — | **1.630%** (`τ=1.0`, Norm **1.096%**) · **FRec 84.26% / FCER 2.225%** (`τ=1.5`) |
+| **`crvc_vcgate` (`tau=3.0`)** *(0.248%)* | 96.84 (+0.35, **TEDS 99.275%**) | 95.90 (+0.91) | **96.37 (+0.63)** | **44.34% (51)** | 2.398% / 81.48% / 2.670% / 2.191% |
+
 ---
 
 ## 3. 环境准备
@@ -103,14 +114,16 @@ python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layou
 
 # 2. 其余各臂可多卡并行写入同一 E2E_OUT（每臂原子落盘 arm_summary.json 并自动合并总表 e2e_summary.md）
 CUDA_VISIBLE_DEVICES=0 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
-  --eval-scope full --adapters "crvc_vcgate_tau3=$OUT/crvc_vcgate/adapter@tau=3.0" --output "$E2E_OUT" &
+  --eval-scope full --adapters "crvc_vcgate_tau1=$OUT/crvc_vcgate/adapter@tau=1.0" --output "$E2E_OUT" &
 CUDA_VISIBLE_DEVICES=1 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
-  --eval-scope full --adapters "crvc_vcgate_hard1=$OUT/crvc_vcgate/adapter@override=1.0" --output "$E2E_OUT" &
+  --eval-scope full --adapters "crvc_vcgate_tau15=$OUT/crvc_vcgate/adapter@tau=1.5" --output "$E2E_OUT" &
 CUDA_VISIBLE_DEVICES=2 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
-  --eval-scope full --adapters "crvc_circuit_mid=$OUT/crvc_circuit_mid/adapter" --output "$E2E_OUT" &
+  --eval-scope full --adapters "crvc_vcgate_tau3=$OUT/crvc_vcgate/adapter@tau=3.0" --output "$E2E_OUT" &
 CUDA_VISIBLE_DEVICES=3 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
-  --eval-scope full --adapters "crvc_targeted=$OUT/crvc_targeted/adapter" --output "$E2E_OUT" &
+  --eval-scope full --adapters "crvc_circuit_mid=$OUT/crvc_circuit_mid/adapter" --output "$E2E_OUT" &
 CUDA_VISIBLE_DEVICES=4 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
+  --eval-scope full --adapters "crvc_targeted=$OUT/crvc_targeted/adapter" --output "$E2E_OUT" &
+CUDA_VISIBLE_DEVICES=5 python scripts/eval_e2e_benchmarks.py --model-path "$OCR_MODEL_PADDLE18" --layout-model auto \
   --eval-scope full --adapters "hard_targeted=$OUT/hard_targeted/adapter" --output "$E2E_OUT" &
 wait
 
