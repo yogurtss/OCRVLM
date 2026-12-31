@@ -630,6 +630,217 @@ def degrade_real(img: Image.Image, rng: random.Random) -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
+# 2b. 100% Synthetic Formula & Table KL Anchors (Zero OmniDocBench / Real5 Data!)
+# ---------------------------------------------------------------------------
+
+SYNTH_FORMULAS: list[str] = [
+    r"E = mc^2 + \frac{p^2}{2m}",
+    r"\int_{0}^{\infty} e^{-\lambda x} \, dx = \frac{1}{\lambda}",
+    r"\sum_{i=1}^{n} (x_i - \bar{x})^2 = \sum_{i=1}^{n} x_i^2 - n\bar{x}^2",
+    r"\mathcal{L}(\theta) = -\frac{1}{N}\sum_{i=1}^{N} y_i \log p_\theta(x_i)",
+    r"\nabla_{\theta} J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\left[\sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t \mid s_t) R_t\right]",
+    r"f(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)",
+    r"\lim_{n \to \infty} \left(1 + \frac{r}{n}\right)^n = e^r",
+    r"\frac{\partial u}{\partial t} = \alpha \left(\frac{\partial^2 u}{\partial x^2} + \frac{\partial^2 u}{\partial y^2}\right)",
+    r"P(A \mid B) = \frac{P(B \mid A) P(A)}{P(B)}",
+    r"\|Ax - b\|_2^2 + \lambda \|x\|_2^2 \to \min_x",
+    r"\det(A - \lambda I) = 0, \quad A v = \lambda v",
+    r"\sin^2\theta + \cos^2\theta = 1, \quad \tan\theta = \frac{\sin\theta}{\cos\theta}",
+    r"\hat{\beta} = (X^T X + \lambda I)^{-1} X^T y",
+    r"H(p, q) = -\sum_{x} p(x) \log q(x) = H(p) + D_{\mathrm{KL}}(p \| q)",
+    r"\sigma(z_j) = \frac{e^{z_j}}{\sum_{k=1}^{K} e^{z_k}}",
+    r"a_n = a_1 + (n - 1)d, \quad S_n = \frac{n(a_1 + a_n)}{2}",
+    r"\oint_{\partial S} \mathbf{F} \cdot d\mathbf{r} = \iint_{S} (\nabla \times \mathbf{F}) \cdot d\mathbf{S}",
+    r"\sqrt{a^2 + b^2} \geq \frac{a + b}{\sqrt{2}}",
+    r"x_{k+1} = x_k - \eta_k \frac{g_k}{\sqrt{v_k} + \epsilon}",
+    r"\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V",
+    r"\prod_{k=1}^{n} \left(1 - \frac{1}{p_k^s}\right)^{-1} = \sum_{m=1}^{\infty} \frac{1}{m^s}",
+    r"\binom{n}{k} = \frac{n!}{k!(n-k)!}, \quad \sum_{k=0}^{n} \binom{n}{k} = 2^n",
+    r"F(s) = \int_{0}^{\infty} f(t) e^{-st} \, dt",
+    r"\mathrm{Var}(aX + bY) = a^2 \mathrm{Var}(X) + b^2 \mathrm{Var}(Y) + 2ab\,\mathrm{Cov}(X, Y)",
+    r"y(t) = A e^{-\gamma t} \cos(\omega t + \phi)",
+    r"\frac{d}{dx}\left(\frac{u(x)}{v(x)}\right) = \frac{u'(x)v(x) - u(x)v'(x)}{v(x)^2}",
+    r"\sum_{k=0}^{\infty} r^k = \frac{1}{1 - r}, \quad |r| < 1",
+    r"T(n) = 2T\left(\frac{n}{2}\right) + O(n \log n)",
+    r"\Phi(z) = \frac{1}{2}\left[1 + \mathrm{erf}\left(\frac{z}{\sqrt{2}}\right)\right]",
+    r"\mu_k = \frac{1}{N_k}\sum_{x_i \in C_k} x_i, \quad \Sigma_k = \frac{1}{N_k}\sum_{x_i \in C_k}(x_i - \mu_k)(x_i - \mu_k)^T",
+    r"\log_b(xy) = \log_b x + \log_b y, \quad \log_b(x^p) = p \log_b x",
+    r"\frac{1}{f} = \frac{1}{d_o} + \frac{1}{d_i}",
+    r"PV = nRT, \quad \Delta U = Q - W",
+    r"R_{\text{eq}}^{-1} = \sum_{i=1}^{m} R_i^{-1}",
+    r"z = r(\cos\theta + i\sin\theta) = r e^{i\theta}",
+    r"\|u + v\|_p \leq \|u\|_p + \|v\|_p, \quad p \geq 1",
+    r"\int_{a}^{b} f(x) g'(x)\,dx = \left[f(x)g(x)\right]_a^b - \int_a^b f'(x)g(x)\,dx",
+    r"\rho(X, Y) = \frac{\mathrm{Cov}(X, Y)}{\sigma_X \sigma_Y}",
+    r"J(\mathbf{w}) = \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{n} \max(0, 1 - y_i \mathbf{w}^T \mathbf{x}_i)",
+    r"c_n = \frac{1}{2\pi} \int_{-\pi}^{\pi} f(x) e^{-inx} \, dx",
+]
+
+_SYNTH_TBL_HEADERS_EN = [
+    ["Metric", "Baseline", "Method A", "Method B", "Delta"],
+    ["Quarter", "Revenue", "Cost", "Margin (%)", "YoY"],
+    ["Layer", "Hidden", "Heads", "Params (M)", "Latency (ms)"],
+    ["Dataset", "Samples", "Precision", "Recall", "F1"],
+    ["Region", "Q1", "Q2", "Q3", "Q4"],
+]
+_SYNTH_TBL_HEADERS_ZH = [
+    ["指标名称", "第一季度", "第二季度", "第三季度", "第四季度"],
+    ["设备编号", "额定功率", "运行状态", "维护周期", "备注"],
+    ["实验分组", "样本量", "准确率(%)", "召回率(%)", "耗时(s)"],
+    ["部门", "预算(万)", "实际支出", "执行率", "结余"],
+    ["项目阶段", "计划节点", "完成度", "负责人", "验收结果"],
+]
+_SYNTH_TBL_CELLS_EN = ["Alpha", "Beta", "Gamma", "Delta", "ResNet", "ViT-B", "North", "South", "East", "West", "Train", "Valid", "Test"]
+_SYNTH_TBL_CELLS_ZH = ["模块甲", "模块乙", "华东区", "华北区", "华南区", "正常", "待检", "通过", "复核", "方案一", "方案二", "一期", "二期"]
+
+
+def render_formula_block(latex: str, rng: random.Random, degrade: bool) -> Image.Image:
+    """Render a synthetic math formula image locally via matplotlib mathtext (zero external files)."""
+    bg_val = rng.randint(246, 255) / 255.0
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        fig = plt.figure(figsize=(6.4, 1.3), dpi=rng.randint(135, 175))
+        fig.patch.set_facecolor((bg_val, bg_val, bg_val))
+        fs = rng.randint(15, 21)
+        fig.text(0.5, 0.5, f"${latex}$", fontsize=fs, ha="center", va="center", color=(0.06, 0.06, 0.06))
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", bbox_inches="tight", pad_inches=0.14, facecolor=fig.get_facecolor())
+        plt.close(fig)
+        buf.seek(0)
+        img = Image.open(buf).convert("RGB")
+    except Exception:
+        # Fallback if a formula uses a TeX macro unavailable in mathtext
+        img = Image.new("RGB", (480, 64), (int(bg_val * 255),) * 3)
+        draw = ImageDraw.Draw(img)
+        draw.text((14, 20), latex, fill=(20, 20, 20))
+    return degrade_real(img, rng) if degrade else img
+
+
+def render_table_block(
+    headers: list[str],
+    rows: list[list[str]],
+    font_path: str,
+    rng: random.Random,
+    degrade: bool,
+    borderless: bool = False,
+) -> Image.Image:
+    """Render a synthetic boxed or academic three-line table image with PIL."""
+    fs = rng.randint(13, 16)
+    font = ImageFont.truetype(font_path, fs)
+    all_rows = [headers] + rows
+    n_cols = len(headers)
+    dummy = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    col_w = [
+        max(int(dummy.textlength(str(r[c]), font=font)) for r in all_rows) + rng.randint(18, 28)
+        for c in range(n_cols)
+    ]
+    row_h = fs + rng.randint(12, 18)
+    pad = rng.randint(10, 16)
+    w = sum(col_w) + 2 * pad
+    h = row_h * len(all_rows) + 2 * pad
+    bg = rng.randint(246, 255)
+    fg = rng.randint(12, 35)
+    line_c = rng.randint(40, 85)
+    img = Image.new("RGB", (w, h), (bg, bg, bg))
+    draw = ImageDraw.Draw(img)
+
+    # Horizontal rules
+    y0 = pad
+    y_end = pad + row_h * len(all_rows)
+    if borderless:
+        # Academic three-line table (top, header-bottom, bottom)
+        draw.line([(pad, y0), (w - pad, y0)], fill=(line_c,) * 3, width=2)
+        draw.line([(pad, y0 + row_h), (w - pad, y0 + row_h)], fill=(line_c,) * 3, width=1)
+        draw.line([(pad, y_end), (w - pad, y_end)], fill=(line_c,) * 3, width=2)
+    else:
+        for ri in range(len(all_rows) + 1):
+            y = y0 + ri * row_h
+            draw.line([(pad, y), (w - pad, y)], fill=(line_c,) * 3, width=1)
+        x = pad
+        for ci in range(n_cols + 1):
+            draw.line([(x, y0), (x, y_end)], fill=(line_c,) * 3, width=1)
+            if ci < n_cols:
+                x += col_w[ci]
+
+    for ri, r in enumerate(all_rows):
+        x = pad
+        y = y0 + ri * row_h + (row_h - fs) // 2 - 1
+        for ci, cell in enumerate(r):
+            draw.text((x + 8, y), str(cell), fill=(fg, fg, fg), font=font)
+            x += col_w[ci]
+
+    return degrade_real(img, rng) if degrade else img
+
+
+def _build_synth_structural_anchors(
+    en_fonts: list[str],
+    zh_fonts: list[str],
+    n_struct: int,
+    rng: random.Random,
+) -> list[dict]:
+    """Build 100% synthetic formula & table KL anchors (strictly ZERO OmniDocBench / Real5 data)."""
+    if n_struct <= 0:
+        return []
+    n_form = n_struct // 2
+    n_tbl = n_struct - n_form
+    out: list[dict] = []
+
+    formulas = list(SYNTH_FORMULAS)
+    rng.shuffle(formulas)
+    for i in range(n_form):
+        lat = formulas[i % len(formulas)]
+        out.append(
+            dict(
+                kind="synth_formula",
+                source="synthetic_structural",
+                quadrant="Q2_normal_clear",
+                task="formula",
+                gt=f"$$\n{lat}\n$$",
+                latex=lat,
+                prompt="Formula Recognition:",
+                degrade=(rng.random() < 0.40),
+            )
+        )
+
+    for i in range(n_tbl):
+        use_zh = bool(zh_fonts) and (i % 2 == 0)
+        hdrs = list(rng.choice(_SYNTH_TBL_HEADERS_ZH if use_zh else _SYNTH_TBL_HEADERS_EN))
+        n_rows = rng.randint(3, 5)
+        rows = []
+        for _ in range(n_rows):
+            label = rng.choice(_SYNTH_TBL_CELLS_ZH if use_zh else _SYNTH_TBL_CELLS_EN)
+            nums = [
+                f"{rng.uniform(10.0, 99.9):.1f}" if rng.random() < 0.7 else str(rng.randint(10, 999))
+                for _ in range(len(hdrs) - 1)
+            ]
+            rows.append([label] + nums)
+        html_rows = ["<tr>" + "".join(f"<td>{c}</td>" for c in hdrs) + "</tr>"]
+        for r in rows:
+            html_rows.append("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>")
+        html_gt = "<table>" + "".join(html_rows) + "</table>"
+        font_p = zh_fonts[i % len(zh_fonts)] if use_zh else en_fonts[i % len(en_fonts)]
+        out.append(
+            dict(
+                kind="synth_table",
+                source="synthetic_structural",
+                quadrant="Q2_normal_clear",
+                task="table",
+                gt=html_gt,
+                headers=hdrs,
+                rows=rows,
+                font=font_p,
+                borderless=(rng.random() < 0.30),
+                prompt="Table Recognition:",
+                degrade=(rng.random() < 0.40),
+            )
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------
 # 3. Leak-Free Data Preparation & Split Management
 # ---------------------------------------------------------------------------
 
@@ -913,10 +1124,17 @@ def build_training_dataset(
     else:
         print("[WARN] No CJK font found; skipping synthetic Chinese BPE pairs.", flush=True)
 
+    # Structural KL anchors (formula + table): 100% locally synthesized!
+    # Strict benchmark policy: NEVER use OmniDocBench / Real5 / CHAOS images in training
+    # because those benchmarks have no official train/test split (100% zero-shot evaluation).
+    n_struct = min(80, max(20, n_real_anchor // 4)) if n_real_anchor > 0 else 0
+    if n_struct > 0:
+        records.extend(_build_synth_structural_anchors(en_fonts, zh_font_list, n_struct, rng))
+
+    # Real handwriting anchors: strictly restricted to VisCGEC's OFFICIAL `train/` split
+    # (never `valid/` or `test/`, and also excluding legacy `server_vis.jsonl`).
     pool_path = bench_root / "full_suite/full_train_pool.jsonl"
     if pool_path.exists() and n_real_anchor > 0:
-        # Strictly exclude any image appearing in public_mini/server_vis.jsonl so both server_vis
-        # and full_paddle_eval.jsonl remain 100% zero-leakage held-out evaluation splits.
         sv_excl: set[str] = set()
         sv_path = bench_root / "public_mini/server_vis.jsonl"
         if sv_path.exists():
@@ -926,10 +1144,10 @@ def build_training_dataset(
                     if rec_sv.get("image"):
                         sv_excl.add(rec_sv["image"])
         pool = [json.loads(l) for l in pool_path.read_text(encoding="utf-8").splitlines() if l.strip()]
-        omni_pool = [r for r in pool if r.get("source") == "omnidocbench" and r.get("gt")]
         vis_norm = [
             r for r in pool
             if r.get("source") == "viscgec"
+            and "/train/" in str(r.get("image", "")).replace("\\", "/")
             and r.get("quadrant") == "Q3_degraded_normal"
             and r.get("gt")
             and r.get("image") not in sv_excl
@@ -937,39 +1155,17 @@ def build_training_dataset(
         vis_faith = [
             r for r in pool
             if r.get("source") == "viscgec"
+            and "/train/" in str(r.get("image", "")).replace("\\", "/")
             and r.get("quadrant") == "Q1_faithful"
             and r.get("gt")
             and r.get("image") not in sv_excl
         ]
-        rng.shuffle(omni_pool)
         rng.shuffle(vis_norm)
         rng.shuffle(vis_faith)
 
-        n_omni = min(80, max(20, n_real_anchor // 4))
-        rem_vis = max(0, n_real_anchor - n_omni)
+        rem_vis = max(0, n_real_anchor - n_struct)
         n_vnorm = min(len(vis_norm), int(round(rem_vis * 0.45)))
         n_vfaith = min(len(vis_faith), rem_vis - n_vnorm)
-
-        # Prefer zero-skip block-level crops (text + formula + table) from the same disjoint train pages
-        omni_blocks = _build_omni_block_anchors(bench_root, omni_pool, n_omni, rng)
-        if omni_blocks:
-            records.extend(omni_blocks)
-        else:
-            for r in omni_pool[:n_omni]:
-                img_p = (bench_root / r["image"]).resolve()
-                if img_p.exists():
-                    records.append(
-                        dict(
-                            kind="real_anchor",
-                            source=r.get("source"),
-                            quadrant=r.get("quadrant"),
-                            task=r.get("task") or "text",
-                            gt=r["gt"],
-                            prompt=r.get("prompt"),
-                            image_path=str(img_p),
-                            degrade=(rng.random() < 0.40),
-                        )
-                    )
 
         for r in vis_norm[:n_vnorm] + vis_faith[:n_vfaith]:
             img_p = (bench_root / r["image"]).resolve()
@@ -1802,6 +1998,17 @@ def train_arm(
                         rng,
                         rec["degrade"],
                         heavy_blur=(rec["kind"] == "blur_normal"),
+                    )
+                elif rec["kind"] == "synth_formula":
+                    img = render_formula_block(rec["latex"], rng, rec["degrade"])
+                elif rec["kind"] == "synth_table":
+                    img = render_table_block(
+                        rec["headers"],
+                        rec["rows"],
+                        rec["font"],
+                        rng,
+                        rec["degrade"],
+                        borderless=bool(rec.get("borderless", False)),
                     )
                 else:
                     with Image.open(rec["image_path"]) as im:

@@ -396,24 +396,15 @@ def select_heldout_omni_pages(bench_root: Path, n_pages: int = 30, seed: int = 2
 
 
 def select_full_heldout_doc_pages(bench_root: Path) -> tuple[list[dict], list[dict]]:
-    """Return (all_heldout_omni_clear_pages, all_heldout_real5_screen_pages) strictly disjoint from train pool.
+    """Return (all_official_omni_clear_pages, all_official_real5_screen_pages).
 
-    For server full-dataset evaluation (`--eval-scope full`):
-      - OmniDocBench Clear: all 1,450 held-out pages (excluding the 201 pages in full_train_pool.jsonl)
-      - Real5 Screen-Photography: all 448 held-out pages (excluding train pool)
+    Because ZERO OmniDocBench / Real5 images are ever used in training (strict zero-shot policy),
+    `--eval-scope full` evaluates 100% of all official pages present on disk:
+      - OmniDocBench Clear: every page in OmniDocBench.json whose image exists in raw/OmniDocBench/images
+      - Real5 Screen-Photography: every page in OmniDocBench.json whose image exists in Real5-OmniDocBench
     """
     omni_json = bench_root / "raw/OmniDocBench/OmniDocBench.json"
     omni_pages = json.loads(omni_json.read_text(encoding="utf-8"))
-
-    train_pool_path = bench_root / "full_suite/full_train_pool.jsonl"
-    train_stems = set()
-    if train_pool_path.exists():
-        for line in train_pool_path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            r = json.loads(line)
-            if r.get("source") == "omnidocbench" and r.get("image"):
-                train_stems.add(Path(r["image"]).stem)
 
     omni_dir = bench_root / "raw/OmniDocBench/images"
     real5_dir = bench_root / "raw/Real5-OmniDocBench/Real5-OmniDocBench-Screen-Photography"
@@ -423,8 +414,6 @@ def select_full_heldout_doc_pages(bench_root: Path) -> tuple[list[dict], list[di
     clear_pages, real5_pages = [], []
     for p in omni_pages:
         fname = Path(p["page_info"]["image_path"]).name
-        if Path(fname).stem in train_stems:
-            continue
         if fname in omni_files:
             clear_pages.append(p)
         if fname in real5_files:
@@ -676,10 +665,57 @@ def run_official_pooled_doc_end2end(
 def load_viscgec_eval_records(bench_root: Path, split: str = "heldout") -> list[dict]:
     """Load VisCGEC evaluation records.
 
-    - `heldout` (default): 181 strictly zero-leakage lines from `full_suite/full_paddle_eval.jsonl`
-      (0 overlap with `full_train_pool.jsonl`).
+    - `official_test`: ALL 246 official test lines from `raw/VisCGEC/dataset/Visual_text/testset.json`
+      + `Visual_image/test/*.png` (default in `--eval-scope full`).
+    - `heldout`: 181 zero-leakage lines from `full_suite/full_paddle_eval.jsonl` (valid+test).
     - `server`: 180 lines from `public_mini/server_vis.jsonl` (legacy pilot comparison only).
     """
+    if split == "official_test":
+        ts_path = bench_root / "raw/VisCGEC/dataset/Visual_text/testset.json"
+        vj_path = bench_root / "raw/VisCGEC/dataset/VisCGEC.json"
+        img_dir = bench_root / "raw/VisCGEC/dataset/Visual_image/test"
+        ts_rows = json.loads(ts_path.read_text(encoding="utf-8"))
+        vj_map = (
+            {str(x["img_id"]): x for x in json.loads(vj_path.read_text(encoding="utf-8"))}
+            if vj_path.exists()
+            else {}
+        )
+        out = []
+        for row in ts_rows:
+            img_id = str(row["img_id"])
+            img_p = img_dir / f"{img_id}.png"
+            if not img_p.exists():
+                cand = list(img_dir.glob(f"{img_id}.*"))
+                if not cand:
+                    continue
+                img_p = cand[0]
+            gt = str(row.get("source_text") or "")
+            tgt = str(row.get("target_text") or "")
+            # Extract character-level typo/substitution spans (source != target) for faithful recall
+            spans = []
+            v_info = vj_map.get(img_id, {})
+            for ed in v_info.get("edits") or []:
+                if isinstance(ed, dict):
+                    src_s = str(ed.get("src") or ed.get("source") or "").strip()
+                    tgt_s = str(ed.get("tgt") or ed.get("target") or "").strip()
+                    if src_s and tgt_s and src_s != tgt_s and "X" not in src_s:
+                        spans.append({"visible": src_s, "prior": tgt_s})
+            if not spans and gt != tgt and len(gt) == len(tgt):
+                for ch_s, ch_t in zip(gt, tgt):
+                    if ch_s != ch_t and ch_s != "X":
+                        spans.append({"visible": ch_s, "prior": ch_t})
+            out.append(
+                dict(
+                    sample_id=f"viscgec_official_test_{img_id}",
+                    source="viscgec",
+                    task="text",
+                    quadrant="Q1_faithful" if spans else "Q3_degraded_normal",
+                    image=str(img_p.relative_to(bench_root)),
+                    gt=gt,
+                    spans=spans,
+                )
+            )
+        return out
     if split == "heldout":
         fe_path = bench_root / "full_suite/full_paddle_eval.jsonl"
         return [
@@ -885,7 +921,7 @@ def main() -> None:
         "--eval-scope",
         default="paired",
         choices=["paired", "full"],
-        help="paired = paired held-out subset (default for local pilot); full = ALL held-out OmniDoc (1,450p) + Real5 (448p) + CHAOS (500p) + VisCGEC (181L)",
+        help="paired = local small paired pilot (default); full = 100% ALL official OmniDoc + Real5 + CHAOS (500p) + VisCGEC official testset (246L)",
     )
     ap.add_argument("--n-omni-pages", type=int, default=30, help="Paired held-out OmniDocBench + Real5 pages (0 = all; ignored in --eval-scope full)")
     ap.add_argument("--n-chaos-pages", type=int, default=50, help="Full-page held-out CHAOS-Bench pages (0 = all; ignored in --eval-scope full)")
@@ -894,9 +930,9 @@ def main() -> None:
     ap.add_argument("--skip-viscgec", action="store_true")
     ap.add_argument(
         "--viscgec-split",
-        default="heldout",
-        choices=["heldout", "server"],
-        help="heldout = 181 zero-leakage lines from full_paddle_eval.jsonl (default); server = 180 legacy server_vis lines",
+        default="auto",
+        choices=["auto", "official_test", "heldout", "server"],
+        help="auto = official_test (246L) in --eval-scope full, heldout (181L) in --eval-scope paired",
     )
     ap.add_argument(
         "--recompute-summary",
@@ -932,6 +968,9 @@ def main() -> None:
     model_path = t1.resolve_model_path(args.model_path, arch)
     layout_name, layout_dir = resolve_layout_spec(args.layout_model, model_path, arch, Path(args.model_root))
     use_quad = layout_name == "PP-DocLayoutV4"
+
+    if args.viscgec_split == "auto":
+        args.viscgec_split = "official_test" if args.eval_scope == "full" else "heldout"
 
     if args.eval_scope == "full":
         omni_pages, real5_pages = select_full_heldout_doc_pages(bench_root)

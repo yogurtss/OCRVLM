@@ -20,7 +20,7 @@
 基于跨三架构（PaddleOCR-VL / OvisOCR3 / OXR-1.0）的机制定位（中层 **Visual-Copy**、晚层 **L13 Visual-Lookahead 覆写头** 与 **L13/15/17 晚层 MLP 终审放大器**）及分词边界劫持分析，**CRVC** 将确定性排版等价规则从推理期外挂转入训练期细粒度信用分配：
 - **极轻分层微调 + 动态门控双通路（0.077%–0.248% 参数）**：提供静态合并档（`crvc_targeted` `0.077%`、`crvc_circuit` `0.157%`、`crvc_circuit_mid` `0.218%`，1.00× 原生贪心推理）以及**视觉置信度动态门控双通路 `crvc_vcgate`**（`0.248%` 参数，[vc_gate.py](src/ocr_mech/interventions/vc_gate.py)，支持推理期按 token 自动开关先验/忠实分支与连续 $\tau$ 调节）；
 - **无需错词位置标注（`focus_words`）**：通过冻结基座竞争差 $c_t$、预测熵清晰度门控 $s_t$ 与跨度级排版等价规则 $g_t$ 计算冲突信用 $\alpha_t = g_t s_t c_t$，在活跃冲突位点施加 token 级 DPO 错词抑制；
-- **零跳过结构模态纯 KL 分布锁 + 零泄漏中英反事实**：从隔离训练池按块裁切 OmniDocBench **结构模态短块（40 公式 + 40 表格，含 Real5 风格旋转/光照/模糊增广）**与 VisCGEC 正常行（108 行），仅施加前向 KL（`anchor_kl_weight=0.35`）；冲突集采用词长分层 720 条英文反事实 + 240 条中文 2/4 字 BPE 合词反事实（多 CJK 字体，与评测集零重合）+ 132 条真实 VisCGEC 错字行（共 1,280 条/轮）。
+- **严格零榜单污染训练策略（100% Zero-Shot 评测 OmniDoc / Real5 / CHAOS）**：**不使用任何 OmniDocBench、Real5 或 CHAOS 图像参与训练**；结构模态 KL 锚点全部由本地程序合成（40 张 `matplotlib.mathtext` 公式图 + 40 张 PIL 有框/三线中英表格图，含 40% Real5 风格旋转/光照/模糊退化），真实手写数据仅使用有官方划分的 **VisCGEC 官方 `train/` 集**；冲突集采用词长分层 720 条英文反事实（剔除全部 500 页 CHAOS 目标词）+ 240 条中文 2/4 字合词反事实 + 90 条重模糊正常退化句（`VC-Gate`）。
 
 ### 本地官方端到端 Pilot 实测（PaddleOCR-VL-1.8 + PP-DocLayoutV4，30 对高难分层整页，无 CDM）
 

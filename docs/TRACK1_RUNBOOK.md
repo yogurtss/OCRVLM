@@ -16,7 +16,7 @@
    - $c_t$：头号竞争错词与真值的对数概率差 $\Delta_t = \max_{v \neq y_t^*}\ell_t^{\text{ref}}(v) - \ell_t^{\text{ref}}(y_t^*)$；
    - $s_t$：预测熵清晰度门控（低熵高冲突重拳纠偏，高熵模糊歧义保留有益先验）；
    - $g_t \in \{0, 1\}$：跨度级确定性排版等价规则门控（屏蔽 LaTeX 数学跨度、HTML 标签与空白定界符，设 $w_t^{\text{CE}}=0, w_t^{\text{KL}}=1$）。
-3. **劫持错词 DPO 边界抑制 + 结构模态纯 KL 锚点**：在活跃冲突位点施加 token 级隐式奖励边界损失压制 $v_t^{\text{rival}}$；对严格隔离的正常/退化真实锚点（从 `full_train_pool.jsonl` 对应的 201 页按块裁切提取 **40 公式 + 40 表格**结构短块 + Real5 风格退化增广 + VisCGEC `Q3_degraded_normal` 108 行）施加**纯前向 KL 分布锁（`kl_only=True`，默认 `anchor_kl_weight=0.35`）**，共 1,280 条/轮。
+3. **劫持错词 DPO 边界抑制 + 100% 合成结构模态纯 KL 锚点（零 OmniDocBench / Real5 训练数据）**：在活跃冲突位点施加 token 级隐式奖励边界损失压制 $v_t^{\text{rival}}$；对无官方 train/test 划分的评测榜单（**OmniDocBench、Real5、CHAOS-Bench**）**严格零使用其任何图像**——结构 KL 锚点全部由本地合成 **40 张数学公式图 + 40 张有框/三线中英表格图**（含 40% Real5 风格退化增广）替代，真实手写仅使用具备官方划分的 **VisCGEC 官方 `train/` 集**（剔除 `valid/`、`test/` 及 `server_vis.jsonl`），施加纯前向 KL 分布锁（`kl_only=True`，默认 `anchor_kl_weight=0.35`）。
 4. **合并推理**：训练后执行 `merge_and_unload()`，推理期严格 **1.00× 原生贪心解码**。
 
 ---
@@ -69,14 +69,15 @@ export OCR_MODEL_OXR1=/path/to/OXR-1.0
 
 ## 4. 服务器全量训练、消融与完全对齐的全数据集端到端评测命令
 
-> **本地 vs. 服务器划分**：
-> - **本地开发/冒烟**：保持默认 `--eval-scope paired --n-omni-pages 30 --n-chaos-pages 50`（30 对高难分层页 + 50 页 CHAOS + 181 行零泄漏 VisCGEC）。
-> - **服务器端全量评测**：传入 **`--eval-scope full`**，自动在**全部零泄漏留出全量集**上运行官方端到端评测（不含 CDM）：
->   - **OmniDocBench Clear**：全部 **1,450 页**（剔除训练池 201 页）
->   - **Real5-OmniDocBench Screen-Photography**：全部 **448 页**（剔除训练池）
->   - **官方合并全文档集 `doc_all_e2e`**：`Clear + Real5` 合并全部 **1,898 页** 联合跑官方 `end2end_eval`
->   - **CHAOS-Bench Full-Page E2E**：全部 **500 页**（训练词表已严格剔除全部 500 页目标词）
->   - **VisCGEC Official**：全部 **181 行严格零泄漏留出集**（`--viscgec-split heldout`，与训练池 0 重合）
+> **本地 vs. 服务器划分与严格零污染策略**：
+> - **数据纯净性**：训练阶段 **0 张 OmniDocBench / Real5 / CHAOS 图片**（仅合成公式/表格 KL 锚点 + 合成中英反事实 + VisCGEC 官方 `train/` 集）。因此 OmniDocBench、Real5、CHAOS-Bench 全量评测均为 **100% 严格 Zero-Shot**，VisCGEC 严格遵循官方 `train → test` 划分。
+> - **本地开发/冒烟**：保持默认 `--eval-scope paired --n-omni-pages 30 --n-chaos-pages 50`（30 对高难分层页 + 50 页 CHAOS + 181 行 VisCGEC 留出集）。
+> - **服务器端全量评测**：传入 **`--eval-scope full`**，自动在**全部 100% 官方全量集**上运行官方端到端评测（不含 CDM）：
+>   - **OmniDocBench Clear**：磁盘上全部官方页面（本地 662 页；服务器完整镜像全部 1,355 / 1,651 页，100% Zero-Shot）
+>   - **Real5-OmniDocBench Screen-Photography**：磁盘上全部官方页面（全部 448+ 页，100% Zero-Shot）
+>   - **官方合并全文档集 `doc_all_e2e`**：`Clear + Real5` 全部页面联合跑官方 `end2end_eval`
+>   - **CHAOS-Bench Full-Page E2E**：全部 **500 页**（100% Zero-Shot，训练词表已剔除全部 500 页目标词）
+>   - **VisCGEC Official**：自动切换 `--viscgec-split official_test`，评测官方 `testset.json` 全部 **246 行**（`Visual_image/test/`）
 >   - 评测结束自动输出分数据集精度、官方合并全文档精度（`Doc All (Pooled)`）、全基准宏平均（`All-4 Macro`）与文档-忠实平衡总分（`Balanced Doc+Faith`）至 `<output>/e2e_summary.json` 与 `<output>/e2e_summary.md`。
 
 ### A. 多卡并行训练主方法与全套消融（仅训练、快速落盘 Adapter）

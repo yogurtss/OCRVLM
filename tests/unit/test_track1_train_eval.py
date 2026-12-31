@@ -304,3 +304,55 @@ def test_omni_block_anchors_extracts_all_three_modalities_strictly_disjoint(tmp_
     assert len(blocks_all) == 3
     assert {b["task"] for b in blocks_all} == {"text", "formula", "table"}
     assert all(b["gt"] != "LEAKED" and b["gt"] != "Ignored" for b in blocks_all)
+
+
+def test_training_dataset_uses_zero_omnidoc_and_renders_synth_structural_anchors(tmp_path):
+    import json
+    import random
+
+    m = _load_track1_module()
+    en_fonts, _ = m.discover_fonts()
+
+    # Create a fake train pool containing OmniDocBench + VisCGEC train + VisCGEC test rows
+    fs_dir = tmp_path / "full_suite"
+    fs_dir.mkdir(parents=True)
+    omni_img = tmp_path / "omni.png"
+    vis_tr_img = tmp_path / "raw/VisCGEC/dataset/Visual_image/train/1_1.png"
+    vis_te_img = tmp_path / "raw/VisCGEC/dataset/Visual_image/test/2_1.png"
+    vis_tr_img.parent.mkdir(parents=True)
+    vis_te_img.parent.mkdir(parents=True)
+    for p in (omni_img, vis_tr_img, vis_te_img):
+        p.write_bytes(b"png")
+
+    pool_rows = [
+        {"source": "omnidocbench", "quadrant": "Q2_normal_clear", "task": "document", "image": "omni.png", "gt": "OMNI"},
+        {"source": "viscgec", "quadrant": "Q3_degraded_normal", "task": "text", "image": "raw/VisCGEC/dataset/Visual_image/train/1_1.png", "gt": "正常手写"},
+        {"source": "viscgec", "quadrant": "Q1_faithful", "task": "text", "image": "raw/VisCGEC/dataset/Visual_image/test/2_1.png", "gt": "测试集不得泄露"},
+    ]
+    (fs_dir / "full_train_pool.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in pool_rows), encoding="utf-8")
+
+    recs = m.build_training_dataset(
+        bench_root=tmp_path,
+        forbidden=set(),
+        en_fonts=en_fonts,
+        zh_font=None,
+        difficulty="hard",
+        n_en_pairs=10,
+        n_real_anchor=80,
+        seed=7,
+    )
+    # ZERO OmniDocBench / Real5 records, ZERO VisCGEC test records!
+    assert all(r.get("source") != "omnidocbench" for r in recs)
+    assert all("/test/" not in str(r.get("image_path", "")) for r in recs)
+    assert any(r["kind"] == "synth_formula" for r in recs)
+    assert any(r["kind"] == "synth_table" for r in recs)
+    assert any(r.get("source") == "viscgec" and "/train/" in str(r.get("image_path", "")) for r in recs)
+
+    # Verify synthetic formula and table renderers produce valid RGB images
+    rng = random.Random(0)
+    f_rec = next(r for r in recs if r["kind"] == "synth_formula")
+    t_rec = next(r for r in recs if r["kind"] == "synth_table")
+    f_img = m.render_formula_block(f_rec["latex"], rng, degrade=True)
+    t_img = m.render_table_block(t_rec["headers"], t_rec["rows"], t_rec["font"], rng, degrade=True)
+    assert f_img.mode == "RGB" and f_img.width > 20 and f_img.height > 10
+    assert t_img.mode == "RGB" and t_img.width > 40 and t_img.height > 20
